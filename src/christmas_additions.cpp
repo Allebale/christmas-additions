@@ -2321,7 +2321,7 @@ struct ChristmasAdditions : sms::Mod {
 	// loads): music/christmas.ogg (the mod's own; made with AI), looping, in place of the stage's own music (its
 	// first music cancelled), through the game's audio->play_music (Allebale's game; others keep their own).
 	std::vector<short> musicPcm;
-	int musicRate = 0;
+	int musicRate = 0, musicLoop = 0;
 	bool musicTried = false, christmasLevel = false, musicOn = false;
 	uint32_t stageMusic = 0; // the stage's own (cancelled while ours plays)
 	bool canPlayMusic() const
@@ -2344,13 +2344,19 @@ struct ChristmasAdditions : sms::Mod {
 				for (int i = 0; i < frames; i++)
 					musicPcm[i * 2] = out[i * channels], musicPcm[i * 2 + 1] = out[i * channels + channels - 1];
 				info("Christmas music: %d s", frames / (musicRate ? musicRate : 1));
+				// where it loops back to (music/christmas.loop: a frame; past its opening bars)
+				if (FILE* f = fopen((std::string(api().core->mod_dir(handle())) + "/music/christmas.loop").c_str(), "r")) {
+					if (fscanf(f, "%d", &musicLoop) != 1 || musicLoop < 0 || musicLoop >= frames)
+						musicLoop = 0;
+					fclose(f);
+				}
 			} else
 				warn("no Christmas music (music/christmas.ogg)");
 			free(out);
 		}
 		if (musicPcm.empty())
 			return;
-		musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, 0, 1.0f) != 0;
+		musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, 1.0f) != 0;
 	}
 	void musicStop()
 	{
