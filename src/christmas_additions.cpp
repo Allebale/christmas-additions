@@ -3019,9 +3019,11 @@ struct ChristmasAdditions : sms::Mod {
 					drawGinger(g, 0);
 				continue;
 			}
-			if (!g.chasing && fierce && d2 < 1200.0f * 1200.0f && fabsf(mdy) < 400)
+			// (a gnome: only once Mario comes close; farther off he stands and throws snowballs, below)
+			const float chaseFrom = g.kind == 1 ? 700.0f : 1200.0f, chaseTill = g.kind == 1 ? 1100.0f : 1700.0f;
+			if (!g.chasing && fierce && d2 < chaseFrom * chaseFrom && fabsf(mdy) < 400)
 				g.chasing = true, g.kind == 1 ? gnomed(g.at) : sound(0x2826, g.at); // he's seen Mario: MSD_SE_EN_HMKRI_VO_ATTACK (a gnome: his cry)
-			if (g.chasing && (!fierce || d2 > 1700.0f * 1700.0f || hx * hx + hz * hz > 2500.0f * 2500.0f || fabsf(mdy) > 700)) {
+			if (g.chasing && (!fierce || d2 > chaseTill * chaseTill || hx * hx + hz * hz > 2500.0f * 2500.0f || fabsf(mdy) > 700)) {
 				g.chasing = false; // too far from Mario, or from home: back
 				g.target  = g.home;
 				g.wait    = 0;
@@ -3029,21 +3031,26 @@ struct ChristmasAdditions : sms::Mod {
 			g.speed = 0;
 			if (g.thrown > 0) {
 				// just threw Mario: stands and watches him fly (chasing, he walked in under him as he came down)
-			} else if (g.chasing && g.kind == 1 && (g.snowCool -= dt) <= 0 && d2 > 250.0f * 250.0f && d2 < 1300.0f * 1300.0f &&
-			           gnomeSnow.size() < 24) {
-				// a gnome farther off: stops and throws a snowball at him, in an arc to where he is
-				g.snowCool = 2.2f + frand(g.seed) * 1.5f;
-				g.swing    = 0.35f;
-				g.yaw      = atan2f(mdx, mdz);
-				const V from = add(g.at, v(sinf(g.yaw) * 20, 100, cosf(g.yaw) * 20));
-				const float dist = sqrtf(d2), speed = 1000.0f, t = dist / speed;
-				const V to = v(p.position.x, p.position.y + 80, p.position.z);
-				GnomeSnow b;
-				b.at   = from;
-				b.vel  = v((to.x - from.x) / t, (to.y - from.y + 0.5f * 1800.0f * t * t) / t, (to.z - from.z) / t);
-				b.life = 4.0f;
-				gnomeSnow.push_back(b);
-				sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
+			} else if (g.kind == 1 && fierce && !g.chasing && d2 < 3200.0f * 3200.0f && fabsf(mdy) < 900) {
+				// a gnome with Mario in sight, far off: stands his ground, turned to him, and throws snowballs at him,
+				// a sneaky shot from afar (he only runs at him once he comes close)
+				float dy = atan2f(mdx, mdz) - g.yaw;
+				while (dy > kPi) dy -= 2 * kPi;
+				while (dy < -kPi) dy += 2 * kPi;
+				g.yaw += dy * fminf(dt * 6, 1);
+				if ((g.snowCool -= dt) <= 0 && gnomeSnow.size() < 24 && fabsf(dy) < 0.4f) {
+					g.snowCool = 1.8f + frand(g.seed) * 1.4f;
+					g.swing    = 0.35f;
+					const V from = add(g.at, v(sinf(g.yaw) * 20, 100, cosf(g.yaw) * 20));
+					const float dist = sqrtf(d2), t = fminf(fmaxf(dist / 1500.0f, 0.45f), 2.0f); // time in the air
+					const V to = v(p.position.x, p.position.y + 80, p.position.z); // at where he is, in an arc
+					GnomeSnow sb;
+					sb.at   = from;
+					sb.vel  = v((to.x - from.x) / t, (to.y - from.y + 0.5f * 1800.0f * t * t) / t, (to.z - from.z) / t);
+					sb.life = t + 1.5f;
+					gnomeSnow.push_back(sb);
+					sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
+				}
 			} else if (g.chasing) {
 				if (d2 > 75.0f * 75.0f) // the water slows him, but he keeps coming
 					gingerStep(g, p.position.x, p.position.z, g.hurt > 0 ? 200.0f : 540.0f, g.hurt > 0 ? 3.0f : 7.0f, dt);
