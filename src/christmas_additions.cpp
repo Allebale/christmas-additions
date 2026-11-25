@@ -2087,34 +2087,39 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
-	// Santa: found once a stage by his marker ("Santa"), standing there. He turns to Mario when he comes near,
-	// waves, and says a few friendly things, one after another, while Mario stands by him; he can't be walked through.
+	// Santa: found once a stage by his name ("Santa": an NPC, such as a Pianta, whose own model is hidden, or an
+	// invisible coin), drawn where it stands. He turns to Mario when he comes near and waves; talked to (an NPC's
+	// talk, B), the game's balloon says his lines (SMS_EV_TALK's text), one after another.
 	SmsMesh santaMesh = 0, santaArms[2] = {0, 0};
 	bool santaHere = false;
 	int santaLooks = 0;
 	V santaAt = v(0, 0, 0);
 	float santaYaw = 0, santaWave = 0, santaTalk = -1, santaClock = -1;
 	int santaLine = 0;
-	const char* santaSays = nullptr; // what he says now (drawn in SMS_EV_DRAW), above his head
+	SmsObject santaObj = 0;
+	bool santaHidden = false; // the NPC's own model drawn tiny, its hat off
 	void santaTick(const SmsPlayer& p)
 	{
-		static const char* const kLines[] = {"Ho ho ho! Merry Christmas, Mario!", "Have you been good this year?",
-		                                     "Those presents are all for you. Go on, grab them!",
-		                                     "The gingerbread men are a little naughty this year...",
-		                                     "Mind the baubles, they go off with a bang!", "Ho ho ho!"};
-		const int kLineCount = (int)(sizeof kLines / sizeof kLines[0]);
-		santaSays = nullptr;
 		if (!santaHere && santaLooks < 8 && game().find_object && game().object_position) {
 			santaLooks++;
 			SmsObject o = game().find_object("Santa");
 			SmsVec3 at;
 			if (o && game().object_position(o, &at)) {
-				santaHere = true, santaAt = v(at.x, at.y, at.z), santaLooks = 99;
+				santaHere = true, santaObj = o, santaAt = v(at.x, at.y, at.z), santaLooks = 99, santaHidden = false;
 				info("Santa is here");
 			}
 		}
 		if (!santaHere)
 			return;
+		SmsVec3 now;
+		if (game().object_position(santaObj, &now))
+			santaAt = v(now.x, now.y, now.z); // an NPC may walk
+		if (!santaHidden && api().actor->set_model_scale && api().actor->set_model_scale(santaObj, 0.001f)) {
+			santaHidden = true;
+			if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
+				for (int i = 0; i < 4; i++)
+					parts->hide_worn(santaObj, i, 1); // a Pianta's hat
+		}
 		if (!santaMesh) {
 			Mesh b, a0, a1;
 			santaBody(b), santaArm(a0, -1), santaArm(a1, 1);
@@ -2136,20 +2141,6 @@ struct ChristmasAdditions : sms::Mod {
 			santaYaw += dy * fminf(dt * 3, 1);
 		}
 		santaWave = level && d < 900 ? fminf(santaWave + dt * 3, 1) : fmaxf(santaWave - dt * 2, 0);
-		if (level && d < 380) { // close by: a line every few seconds
-			if (santaTalk < 0)
-				santaTalk = 0, santaLine = santaLine % kLineCount;
-			santaTalk += dt;
-			if (santaTalk > 4.5f)
-				santaTalk = 0, santaLine = (santaLine + 1) % kLineCount;
-			santaSays = kLines[santaLine];
-		} else if (santaTalk >= 0 && d > 600)
-			santaTalk = -1, santaLine = (santaLine + 1) % kLineCount;
-		// solid: Mario kept out of him
-		if (d < 58 && d > 0.01f && p.position.y < santaAt.y + 215 && p.position.y > santaAt.y - 30 && player().set_position) {
-			SmsVec3 out = {santaAt.x + dx / d * 58, p.position.y, santaAt.z + dz / d * 58};
-			player().set_position(&out);
-		}
 		// drawn: a breath in and out, the right arm waving
 		const V right = v(cosf(santaYaw), 0, -sinf(santaYaw)), up = v(0, 1, 0), fwd = v(sinf(santaYaw), 0, cosf(santaYaw));
 		const float breath = 1 + 0.015f * sinf((float)t * 2.2f);
@@ -2817,7 +2808,7 @@ struct ChristmasAdditions : sms::Mod {
 			for (int i = 0; i < n; i++) {
 				SmsObject o = found[i];
 				float m[3][4];
-				if (!named(o, kMonte) || !parts->joint(o, "kubi", m))
+				if (o == santaObj || !named(o, kMonte) || !parts->joint(o, "kubi", m))
 					continue;
 				if (hats) {
 					if (canBare && !bare.count(o)) {
@@ -2907,15 +2898,13 @@ struct ChristmasAdditions : sms::Mod {
 		presentsTick(p);
 		if (setting("santa", 1))
 			santaTick(p);
-		else
-			santaSays = nullptr;
 	}
 
 	int load() override
 	{
 		optionBool("santa_hats", "Santa hats on Piantas", true);
 		optionBool("presents", "Coins are Christmas presents (in the HUD too)", true);
-		optionBool("santa", "Santa stands where a level puts him, and talks to Mario", true);
+		optionBool("santa", "Santa stands where a level puts him (an NPC named Santa)", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
 		optionBool("exit_return", "Back through a level's door, start beside it", true);
@@ -3032,12 +3021,19 @@ struct ChristmasAdditions : sms::Mod {
 				warn("too few models left for the bauble Bob-ombs (the game keeps 64 for all mods)");
 		}
 
-		// what Santa says, above his head
-		on(SMS_EV_DRAW, [this](SmsEvent&) {
-			if (!santaSays || !SMS_API_HAS(&api(), draw) || !api().draw->world_text)
+		// talking to Santa: his lines in the game's own balloon, the next one each message
+		on<SmsEvTalk>(SMS_EV_TALK, [this](SmsEvTalk& e) {
+			static const char* const kLines[] = {
+			    "Ho ho ho! Merry Christmas, Mario!", "Have you been good this year? I have a feeling you have!",
+			    "Those presents are all for you. Go on, grab them!",
+			    "The gingerbread men are a little naughty this year. Spray them and they melt!",
+			    "Mind the baubles, they go off with a bang!",
+			    "Rudolph is a good friend of yours, isn't he? Ho ho ho!"};
+			const int kCount = (int)(sizeof kLines / sizeof kLines[0]);
+			if (!santaHere || e.npc != santaObj || e.what != SMS_TALK_MESSAGE || !setting("santa", 1))
 				return;
-			const SmsVec3 at = {santaAt.x, santaAt.y + 270, santaAt.z};
-			api().draw->world_text(&at, 22, 0, SMS_RGB(255, 255, 255), SMS_TEXT_OUTLINE, santaSays);
+			e.text    = kLines[santaLine];
+			santaLine = (santaLine + 1) % kCount;
 		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
 			if (coinsStageLive) // the first of a new stage's: the last one's are gone
@@ -3052,7 +3048,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, santaHere = false, santaLooks = 0, santaTalk = -1, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
