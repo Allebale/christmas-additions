@@ -2097,6 +2097,7 @@ struct ChristmasAdditions : sms::Mod {
 	float santaYaw = 0, santaWave = 0, santaTalk = -1, santaClock = -1;
 	int santaLine = 0;
 	SmsObject santaObj = 0;
+	bool santaSpoke = false;
 	bool santaHidden = false; // the NPC's own model drawn tiny, its hat off
 	void santaTick(const SmsPlayer& p)
 	{
@@ -3030,9 +3031,20 @@ struct ChristmasAdditions : sms::Mod {
 			    "Mind the baubles, they go off with a bang!",
 			    "Rudolph is a good friend of yours, isn't he? Ho ho ho!"};
 			const int kCount = (int)(sizeof kLines / sizeof kLines[0]);
-			if (!santaHere || e.npc != santaObj || e.what != SMS_TALK_MESSAGE || !setting("santa", 1))
+			if (!santaHere || !e.npc || e.what != SMS_TALK_MESSAGE || !setting("santa", 1))
 				return;
+			if (e.npc != santaObj) { // the same NPC may come as another handle: by its name, or where it stands
+				const char* n = game().object_name ? game().object_name(e.npc) : nullptr;
+				SmsVec3 at;
+				const bool byName = n && !strcmp(n, "Santa");
+				const bool byPlace = !n && game().object_position(e.npc, &at) &&
+				                     (at.x - santaAt.x) * (at.x - santaAt.x) + (at.z - santaAt.z) * (at.z - santaAt.z) < 80 * 80;
+				if (!byName && !byPlace)
+					return;
+			}
 			e.text    = kLines[santaLine];
+			if (!santaSpoke)
+				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 			santaLine = (santaLine + 1) % kCount;
 		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
