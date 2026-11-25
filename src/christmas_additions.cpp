@@ -2928,7 +2928,9 @@ struct ChristmasAdditions : sms::Mod {
 			const float hx = g.at.x - g.home.x, hz = g.at.z - g.home.z;
 			// jumped on: Mario coming down onto his head
 			g.thrown -= dt;
-			if (fierce && g.thrown <= 0 && d2 < 75.0f * 75.0f && mdy > 110 && mdy < 270 && p.velocity.y < 0) {
+			// (not while a gnome holds Mario up over himself, nor just after his throw: held there, Mario counted as
+			// coming down on his head, and the gnome died of picking him up, Allebale)
+			if (fierce && g.hold <= 0 && g.thrown <= 0 && d2 < 75.0f * 75.0f && mdy > 110 && mdy < 270 && p.velocity.y < 0) {
 				g.dying = 0.001f, g.dieKind = 0;
 				addPuff(add(g.at, v(0, 90, 0)), 50);
 				sound(0x2803, g.at); // MSD_SE_EN_COMMON_DEAD (the watermelon's crash was too deep)
