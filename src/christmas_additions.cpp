@@ -1428,6 +1428,7 @@ struct ChristmasAdditions : sms::Mod {
 		int kind = 0; // 0 a gingerbread man, 1 a gnome
 		float hold = 0;   // a gnome holding Mario up over his head, about to throw him
 		float thrown = 0; // just threw him: not to be jumped on meanwhile (Mario may still come down near him)
+		float snowCool = 1.5f; // a gnome: till his next snowball
 	};
 	std::vector<Ginger> gingers;
 	std::vector<SmsObject> gingerCoins; // the level's "Gingerbread coin N", out of reach till one is dropped
@@ -1437,6 +1438,7 @@ struct ChristmasAdditions : sms::Mod {
 	double gingerClock = -1;
 	SmsMesh gBody = 0, gArm[2] = {}, gLeg[2] = {};
 	SmsMesh nBody = 0, nArm[2] = {}, nLeg[2] = {}; // the gnomes'
+	// (their snowballs: the mod's own snowball model, `ball`)
 	std::vector<int16_t> gnomedPcm; // the gnomes' cry (sounds/gnomed.raw: 16-bit mono at 32000 a second)
 	float gnomedRest = 0;
 	void gnomed(V at)
@@ -1464,6 +1466,45 @@ struct ChristmasAdditions : sms::Mod {
 			api().audio->play_clip(&gnomedPcm[0], (int)gnomedPcm.size(), 32000, vol), gnomedRest = 3.0f;
 	}
 	V lastEye = {0, 0, 0};
+	// gnomes' snowballs, flying: thrown in an arc at where Mario is, a point of health if one hits him, a puff of
+	// snow where it lands
+	struct GnomeSnow {
+		V at, vel;
+		float life;
+	};
+	std::vector<GnomeSnow> gnomeSnow;
+	void gnomeSnowTick(const SmsPlayer& p, float dt, bool canHurt)
+	{
+		for (size_t i = 0; i < gnomeSnow.size();) {
+			GnomeSnow& b = gnomeSnow[i];
+			b.vel.y -= 1800.0f * dt;
+			b.at = add(b.at, mul(b.vel, dt));
+			b.life -= dt;
+			bool done = b.life <= 0;
+			const float mx = p.position.x - b.at.x, my = p.position.y + 80 - b.at.y, mz = p.position.z - b.at.z;
+			if (!done && mx * mx + mz * mz < 55.0f * 55.0f && fabsf(my) < 90) { // it hit him
+				done = true;
+				if (canHurt && !p.invincible)
+					player().hurt(1);
+				sound(0x2802, b.at); // a soft splat
+			}
+			SmsGround gr;
+			memset(&gr, 0, sizeof gr);
+			gr.size = sizeof gr;
+			SmsVec3 probe = {b.at.x, b.at.y + 40, b.at.z};
+			if (!done && game().ground && game().ground(&probe, &gr) && b.at.y <= gr.floor + 8)
+				done = true; // on the ground
+			if (done) {
+				addPuff(b.at, 40);
+				gnomeSnow.erase(gnomeSnow.begin() + i);
+				continue;
+			}
+			const float sc = 2.6f;
+			const float m[3][4] = {{sc, 0, 0, b.at.x}, {0, sc, 0, b.at.y}, {0, 0, sc, b.at.z}};
+			draw(ball, m);
+			i++;
+		}
+	}
 	std::vector<Bomb> bombs;              // the level's bauble Bob-ombs, this stage
 	double bombClock = -1;
 	int baubleLooks = 0;
@@ -2988,6 +3029,21 @@ struct ChristmasAdditions : sms::Mod {
 			g.speed = 0;
 			if (g.thrown > 0) {
 				// just threw Mario: stands and watches him fly (chasing, he walked in under him as he came down)
+			} else if (g.chasing && g.kind == 1 && (g.snowCool -= dt) <= 0 && d2 > 250.0f * 250.0f && d2 < 1300.0f * 1300.0f &&
+			           gnomeSnow.size() < 24) {
+				// a gnome farther off: stops and throws a snowball at him, in an arc to where he is
+				g.snowCool = 2.2f + frand(g.seed) * 1.5f;
+				g.swing    = 0.35f;
+				g.yaw      = atan2f(mdx, mdz);
+				const V from = add(g.at, v(sinf(g.yaw) * 20, 100, cosf(g.yaw) * 20));
+				const float dist = sqrtf(d2), speed = 1000.0f, t = dist / speed;
+				const V to = v(p.position.x, p.position.y + 80, p.position.z);
+				GnomeSnow b;
+				b.at   = from;
+				b.vel  = v((to.x - from.x) / t, (to.y - from.y + 0.5f * 1800.0f * t * t) / t, (to.z - from.z) / t);
+				b.life = 4.0f;
+				gnomeSnow.push_back(b);
+				sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
 			} else if (g.chasing) {
 				if (d2 > 75.0f * 75.0f) // the water slows him, but he keeps coming
 					gingerStep(g, p.position.x, p.position.z, g.hurt > 0 ? 200.0f : 540.0f, g.hurt > 0 ? 3.0f : 7.0f, dt);
@@ -3043,6 +3099,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (show[i])
 					drawGinger(g, g.speed);
 			}
+			gnomeSnowTick(p, dt, canHurt);
 			drawPuddles();
 	}
 	// one gingerbread man drawn: walking (his limbs swinging), hit by water (trembling, melting lower and wider
@@ -3502,7 +3559,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
