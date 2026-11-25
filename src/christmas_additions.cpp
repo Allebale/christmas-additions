@@ -671,6 +671,59 @@ void intoFrame(Mesh& m, const RestFrame& f)
 }
 const Rgb kSanta = {196, 22, 32}, kFur = {248, 248, 250}, kBelt = {26, 24, 28}, kGold = {232, 184, 60},
           kHolly = {30, 120, 52};
+// Santa (the mod's own friendly NPC, standing where a level puts an invisible coin named "Santa"): a round red coat
+// trimmed in white fur, a belt, boots, a white beard and a hat. Built in his own frame, x to his right, y up, z
+// forward, his feet at the origin; his arms apart, each hanging from its shoulder, so he can wave.
+static void presentBox(Mesh& m, V c, V h, Rgb col);
+const Rgb kSantaSkin = {242, 200, 168}, kSantaBoot = {34, 28, 30}, kSantaCheek = {236, 128, 124};
+const float kSantaShoulderX = 40, kSantaShoulderY = 140, kSantaHeadY = 178;
+void santaBody(Mesh& m)
+{
+	for (int s = -1; s <= 1; s += 2) { // boots
+		m.cylinder(v(17.0f * s, 0, 0), v(17.0f * s, 36, 0), 13, 13, kSantaBoot, 12);
+		m.sphere(v(17.0f * s, 8, 8), 13, kSantaBoot, 12, 8);
+	}
+	m.cylinder(v(0, 30, 0), v(0, 44, 0), 44, 44, kFur, 20);    // the coat's furry hem
+	m.cylinder(v(0, 44, 0), v(0, 150, 0), 42, 34, kSanta, 20); // the coat
+	m.sphere(v(0, 92, 4), 46, kSanta, 20, 12);                 // a round belly
+	m.cylinder(v(0, 86, 4), v(0, 99, 4), 50, 50, kBelt, 24);   // the belt and its buckle
+	presentBox(m, v(0, 92.5f, 54), v(10, 8, 2), kGold);
+	presentBox(m, v(0, 92.5f, 55), v(5, 4, 2), kBelt);
+	for (int i = 0; i < 2; i++)                                // fur down his front, under and over the belt
+		m.cylinder(v(0, i ? 100.0f : 46.0f, i ? 48.0f : 44.0f), v(0, i ? 146.0f : 86.0f, i ? 36.0f : 49.0f), 6, 6, kFur, 8);
+	m.cylinder(v(0, 146, 0), v(0, 156, 0), 36, 30, kFur, 20); // fur round his collar
+	const float hy = kSantaHeadY;
+	m.sphere(v(0, hy, 0), 27, kSantaSkin, 18, 12);            // his head
+	m.sphere(v(0, hy - 18, 9), 25, kFur, 16, 10);             // a big white beard
+	m.sphere(v(0, hy - 34, 7), 18, kFur, 12, 8);
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(8.0f * s, hy - 5, 24), 8, kFur, 10, 6);      // a moustache
+		m.sphere(v(9.0f * s, hy + 6, 23), 3.2f, kCoal, 8, 5);   // eyes
+		m.sphere(v(15.0f * s, hy - 1, 20), 5, kSantaCheek, 8, 5); // rosy cheeks
+		m.cylinder(v(14.0f * s, hy + 13, 22), v(4.0f * s, hy + 14, 25), 2, 2, kFur, 6); // white eyebrows
+	}
+	m.sphere(v(0, hy + 1, 27), 5.5f, kSantaCheek, 10, 6);     // his nose
+	m.cylinder(v(0, hy + 14, 0), v(0, hy + 24, 0), 30, 30, kFur, 18); // the hat's fur band
+	std::vector<V> c;                                         // the hat, drooping back
+	std::vector<float> r;
+	for (int i = 0; i <= 8; i++) {
+		const float t = i / 8.0f;
+		c.push_back(v(0, hy + 23 + 46 * t - 14 * t * t, -26 * t * t));
+		r.push_back(27 * (1 - t) + 3);
+	}
+	m.tube(c, r, kSanta, 16);
+	m.sphere(c.back(), 9, kFur, 10, 6);                       // its bobble
+}
+// an arm from its shoulder (at the origin), down to a white-gloved hand: side -1 left, +1 right
+void santaArm(Mesh& m, int side)
+{
+	V hand = v(14.0f * side, -58, 8);
+	m.sphere(v(0, 0, 0), 15, kSanta, 10, 6);
+	m.cylinder(v(0, 0, 0), mul(hand, 0.8f), 15, 13, kSanta, 12);
+	m.cylinder(mul(hand, 0.78f), mul(hand, 0.9f), 15, 15, kFur, 12); // a furry cuff
+	m.sphere(hand, 11, kFur, 10, 6);
+}
+
 // a closed ring of points (an ellipse round y): side half-width a, front z0 + b, back z0 - b2, at height y,
 // the front `lift` higher than the back
 void ringTube(Mesh& m, float y, float a, float z0, float b, float b2, float lift, float r, Rgb col, int seg = 32)
@@ -2034,6 +2087,89 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// Santa: found once a stage by his marker ("Santa"), standing there. He turns to Mario when he comes near,
+	// waves, and says a few friendly things, one after another, while Mario stands by him; he can't be walked through.
+	SmsMesh santaMesh = 0, santaArms[2] = {0, 0};
+	bool santaHere = false;
+	int santaLooks = 0;
+	V santaAt = v(0, 0, 0);
+	float santaYaw = 0, santaWave = 0, santaTalk = -1, santaClock = -1;
+	int santaLine = 0;
+	const char* santaSays = nullptr; // what he says now (drawn in SMS_EV_DRAW), above his head
+	void santaTick(const SmsPlayer& p)
+	{
+		static const char* const kLines[] = {"Ho ho ho! Merry Christmas, Mario!", "Have you been good this year?",
+		                                     "Those presents are all for you. Go on, grab them!",
+		                                     "The gingerbread men are a little naughty this year...",
+		                                     "Mind the baubles, they go off with a bang!", "Ho ho ho!"};
+		const int kLineCount = (int)(sizeof kLines / sizeof kLines[0]);
+		santaSays = nullptr;
+		if (!santaHere && santaLooks < 8 && game().find_object && game().object_position) {
+			santaLooks++;
+			SmsObject o = game().find_object("Santa");
+			SmsVec3 at;
+			if (o && game().object_position(o, &at)) {
+				santaHere = true, santaAt = v(at.x, at.y, at.z), santaLooks = 99;
+				info("Santa is here");
+			}
+		}
+		if (!santaHere)
+			return;
+		if (!santaMesh) {
+			Mesh b, a0, a1;
+			santaBody(b), santaArm(a0, -1), santaArm(a1, 1);
+			santaMesh    = api().models->create(handle(), &b.corners[0], (int)b.corners.size());
+			santaArms[0] = api().models->create(handle(), &a0.corners[0], (int)a0.corners.size());
+			santaArms[1] = api().models->create(handle(), &a1.corners[0], (int)a1.corners.size());
+		}
+		const double t = api().core->time();
+		float dt = santaClock < 0 ? 0.0f : (float)(t - santaClock);
+		santaClock = (float)t;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		const float dx = p.position.x - santaAt.x, dz = p.position.z - santaAt.z, d = sqrtf(dx * dx + dz * dz);
+		const bool level = fabsf(p.position.y - santaAt.y) < 400;
+		if (level && d < 1500) { // turned to Mario
+			float dy = atan2f(dx, dz) - santaYaw;
+			while (dy > kPi) dy -= 2 * kPi;
+			while (dy < -kPi) dy += 2 * kPi;
+			santaYaw += dy * fminf(dt * 3, 1);
+		}
+		santaWave = level && d < 900 ? fminf(santaWave + dt * 3, 1) : fmaxf(santaWave - dt * 2, 0);
+		if (level && d < 380) { // close by: a line every few seconds
+			if (santaTalk < 0)
+				santaTalk = 0, santaLine = santaLine % kLineCount;
+			santaTalk += dt;
+			if (santaTalk > 4.5f)
+				santaTalk = 0, santaLine = (santaLine + 1) % kLineCount;
+			santaSays = kLines[santaLine];
+		} else if (santaTalk >= 0 && d > 600)
+			santaTalk = -1, santaLine = (santaLine + 1) % kLineCount;
+		// solid: Mario kept out of him
+		if (d < 58 && d > 0.01f && p.position.y < santaAt.y + 215 && p.position.y > santaAt.y - 30 && player().set_position) {
+			SmsVec3 out = {santaAt.x + dx / d * 58, p.position.y, santaAt.z + dz / d * 58};
+			player().set_position(&out);
+		}
+		// drawn: a breath in and out, the right arm waving
+		const V right = v(cosf(santaYaw), 0, -sinf(santaYaw)), up = v(0, 1, 0), fwd = v(sinf(santaYaw), 0, cosf(santaYaw));
+		const float breath = 1 + 0.015f * sinf((float)t * 2.2f);
+		const float bm[3][4] = {{right.x, up.x * breath, fwd.x, santaAt.x}, {right.y, up.y * breath, fwd.y, santaAt.y},
+		                        {right.z, up.z * breath, fwd.z, santaAt.z}};
+		draw(santaMesh, bm);
+		for (int side = 0; side < 2; side++) {
+			const float sgn = side ? 1.0f : -1.0f;
+			// out to the side a little, the right one up and waving
+			float a = 0.12f;
+			if (side == 1)
+				a += santaWave * (2.5f + 0.35f * sinf((float)t * 9));
+			const float c = cosf(sgn * a), sn = sinf(sgn * a);
+			const V ax = add(mul(right, c), mul(up, sn)), ay = add(mul(right, -sn), mul(up, c));
+			const V at = add(santaAt, add(mul(right, kSantaShoulderX * sgn), mul(up, kSantaShoulderY * breath)));
+			const float am[3][4] = {{ax.x, ay.x, fwd.x, at.x}, {ax.y, ay.y, fwd.y, at.y}, {ax.z, ay.z, fwd.z, at.z}};
+			draw(santaArms[side], am);
+		}
+	}
+
 	void bombsTick(const SmsPlayer& p)
 	{
 		const double t = api().core->time();
@@ -2769,12 +2905,17 @@ struct ChristmasAdditions : sms::Mod {
 		if (setting("baubles", 1))
 			bombsTick(p);
 		presentsTick(p);
+		if (setting("santa", 1))
+			santaTick(p);
+		else
+			santaSays = nullptr;
 	}
 
 	int load() override
 	{
 		optionBool("santa_hats", "Santa hats on Piantas", true);
 		optionBool("presents", "Coins are Christmas presents (in the HUD too)", true);
+		optionBool("santa", "Santa stands where a level puts him, and talks to Mario", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
 		optionBool("exit_return", "Back through a level's door, start beside it", true);
@@ -2891,6 +3032,13 @@ struct ChristmasAdditions : sms::Mod {
 				warn("too few models left for the bauble Bob-ombs (the game keeps 64 for all mods)");
 		}
 
+		// what Santa says, above his head
+		on(SMS_EV_DRAW, [this](SmsEvent&) {
+			if (!santaSays || !SMS_API_HAS(&api(), draw) || !api().draw->world_text)
+				return;
+			const SmsVec3 at = {santaAt.x, santaAt.y + 270, santaAt.z};
+			api().draw->world_text(&at, 22, 0, SMS_RGB(255, 255, 255), SMS_TEXT_OUTLINE, santaSays);
+		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
 			if (coinsStageLive) // the first of a new stage's: the last one's are gone
 				coinsSeen.clear(), coinsStageLive = false;
@@ -2904,7 +3052,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, santaHere = false, santaLooks = 0, santaTalk = -1, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
@@ -2968,6 +3116,22 @@ int main(int argc, char** argv)
 			gingerLeg(leg[s], s ? 1 : -1), gingerArm(arm[s], s ? 1 : -1);
 			frameAt(t, X, Y, Z, v(kHipX * sgn, kHipY, 0)), o.add(leg[s], t);
 			frameAt(t, X, Y, Z, v(kShoulderX * sgn, kShoulderY, 0)), o.add(arm[s], t);
+		}
+		fclose(o.f);
+	}
+	{ // Santa standing, his arms a little out (x his right, y up, z forward)
+		Obj o = {fopen((dir + "/santa.obj").c_str(), "w"), 0};
+		if (!o.f)
+			return 1;
+		fprintf(o.f, "# Christmas Additions: Santa (made by tools/editor-models.sh)\n");
+		float t[3][4];
+		Mesh body, arm[2];
+		santaBody(body);
+		frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, 0, 0)), o.add(body, t);
+		for (int s = 0; s < 2; s++) {
+			const float sgn = s ? 1.0f : -1.0f, c = cosf(0.12f), sn = sinf(sgn * 0.12f);
+			santaArm(arm[s], s ? 1 : -1);
+			frameAt(t, v(c, sn, 0), v(-sn, c, 0), v(0, 0, 1), v(kSantaShoulderX * sgn, kSantaShoulderY, 0)), o.add(arm[s], t);
 		}
 		fclose(o.f);
 	}
