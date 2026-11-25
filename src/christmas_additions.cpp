@@ -3053,7 +3053,27 @@ struct ChristmasAdditions : sms::Mod {
 				santaLine = (santaLine + 1) % kCount;
 			if (santaLine < 0)
 				santaLine = 0;
-			e.text = kLines[santaLine];
+			// wrapped here to 20 characters a line: the balloon's curved lines show fewer than its 30
+			static char wrapped[512];
+			int at = 0, col = 0;
+			for (const char* w = kLines[santaLine]; *w && at < (int)sizeof wrapped - 24;) {
+				while (*w == ' ')
+					w++;
+				int len = 0;
+				while (w[len] && w[len] != ' ')
+					len++;
+				if (!len)
+					break;
+				if (col > 0 && col + 1 + len > 20)
+					wrapped[at++] = '\n', col = 0;
+				else if (col > 0)
+					wrapped[at++] = ' ', col++;
+				for (int k = 0; k < len && at < (int)sizeof wrapped - 2; k++)
+					wrapped[at++] = w[k], col++;
+				w += len;
+			}
+			wrapped[at] = 0;
+			e.text = wrapped;
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 		});
