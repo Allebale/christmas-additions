@@ -632,6 +632,7 @@ void gingerLeg(Mesh& m, int side)
 // Garden gnomes (the mod's own enemies, walking and chasing as the gingerbread men do, where a level marks with
 // invisible coins named "Gnome N"): a round blue tunic, a big white beard, a round nose and a tall red pointed
 // hat; brown boots. Built on the gingerbread men's joints (hips, shoulders) so they walk the same, drawn round.
+const float kGnomeScale = 0.48f; // drawn this size: about 140 tall with his hat, Mario 160 (Allebale)
 const Rgb kGnomeHat = {206, 30, 36}, kGnomeCoat = {52, 96, 186}, kGnomeBelt = {74, 48, 30}, kGnomeSkin = {244, 196, 160},
           kGnomeBeard = {244, 244, 246}, kGnomeBoot = {96, 58, 30}, kGnomeTrousers = {58, 120, 64}, kGnomeNose = {236, 140, 130};
 void gnomeBody(Mesh& m)
@@ -2930,7 +2931,8 @@ struct ChristmasAdditions : sms::Mod {
 			g.thrown -= dt;
 			// (not while a gnome holds Mario up over himself, nor just after his throw: held there, Mario counted as
 			// coming down on his head, and the gnome died of picking him up, Allebale)
-			if (fierce && g.hold <= 0 && g.thrown <= 0 && d2 < 75.0f * 75.0f && mdy > 110 && mdy < 270 && p.velocity.y < 0) {
+			const float headLow = g.kind == 1 ? 50.0f : 110.0f, headHigh = g.kind == 1 ? 180.0f : 270.0f; // where his head is
+			if (fierce && g.hold <= 0 && g.thrown <= 0 && d2 < 75.0f * 75.0f && mdy > headLow && mdy < headHigh && p.velocity.y < 0) {
 				g.dying = 0.001f, g.dieKind = 0;
 				addPuff(add(g.at, v(0, 90, 0)), 50);
 				sound(0x2803, g.at); // MSD_SE_EN_COMMON_DEAD (the watermelon's crash was too deep)
@@ -2945,7 +2947,7 @@ struct ChristmasAdditions : sms::Mod {
 				g.hold -= dt;
 				const V fwd = v(sinf(g.yaw), 0, cosf(g.yaw));
 				const float k = 1.0f - g.hold / 0.6f;
-				SmsVec3 at = {g.at.x + fwd.x * 20, g.at.y + 150 + 90 * k, g.at.z + fwd.z * 20}, still = {0, 0, 0};
+				SmsVec3 at = {g.at.x + fwd.x * 20, g.at.y + 95 + 60 * k, g.at.z + fwd.z * 20}, still = {0, 0, 0};
 				if (g.hold > 0) {
 					player().set_position(&at);
 					player().set_velocity(&still);
@@ -3043,6 +3045,8 @@ struct ChristmasAdditions : sms::Mod {
 	void drawGinger(const Ginger& g, float speed)
 	{
 		float sy = 1.0f, sw = 1.0f;                         // his height and width, times his own
+		if (g.kind == 1)                                    // a gnome: a little smaller than Mario
+			sy = sw = kGnomeScale;
 		const float thin = g.kind == 1 ? 1.0f : 0.62f;      // how thick a cookie is (a gnome is round)
 		const float soak = g.wet / 5.0f;                    // 0 dry, 1 melted
 		sy -= 0.25f * soak, sw += 0.12f * soak;
@@ -3581,7 +3585,7 @@ int main(int argc, char** argv)
 		if (!o.f)
 			return 1;
 		fprintf(o.f, "# Christmas Additions: a gnome (made by tools/editor-models.sh)\n");
-		const V X = v(1, 0, 0), Y = v(0, 1, 0), Z = v(0, 0, 1);
+		const V X = v(kGnomeScale, 0, 0), Y = v(0, kGnomeScale, 0), Z = v(0, 0, kGnomeScale);
 		float t[3][4];
 		Mesh body, arm[2], leg[2];
 		gnomeBody(body);
@@ -3589,8 +3593,8 @@ int main(int argc, char** argv)
 		for (int s = 0; s < 2; s++) {
 			const float sgn = s ? 1.0f : -1.0f;
 			gnomeLeg(leg[s], s ? 1 : -1), gnomeArm(arm[s], s ? 1 : -1);
-			frameAt(t, X, Y, Z, v(kHipX * sgn, kHipY, 0)), o.add(leg[s], t);
-			frameAt(t, X, Y, Z, v(kShoulderX * sgn, kShoulderY, 0)), o.add(arm[s], t);
+			frameAt(t, X, Y, Z, mul(v(kHipX * sgn, kHipY, 0), kGnomeScale)), o.add(leg[s], t);
+			frameAt(t, X, Y, Z, mul(v(kShoulderX * sgn, kShoulderY, 0), kGnomeScale)), o.add(arm[s], t);
 		}
 		fclose(o.f);
 	}
