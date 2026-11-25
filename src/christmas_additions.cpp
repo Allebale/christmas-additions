@@ -394,17 +394,24 @@ void present(Mesh& m, int kind)
 	presentBox(m, v(0, -lid * 0.5f + 0.2f, 0), v(H - 1.0f, H - lid * 0.5f + 0.2f, band), k.ribbon);
 	presentBox(m, v(0, H - lid * 0.5f, 0), v(band, lid * 0.5f + 0.3f, H + 2.0f), k.ribbon);     // and over the lid
 	presentBox(m, v(0, H - lid * 0.5f, 0), v(H + 2.0f, lid * 0.5f + 0.3f, band), k.ribbon);
-	for (int s = -1; s <= 1; s += 2) { // the bow: two loops and their tails
-		std::vector<V> c;
-		std::vector<float> r;
-		for (int i = 0; i <= 16; i++) {
-			const float t = 2 * kPi * i / 16;
-			c.push_back(v(s * (9 + 8 * cosf(t)), H + 6 + 7 * sinf(t) + 3, 2.5f * sinf(t)));
-			r.push_back(2.6f);
+	// the bow: two loops leaning out (few corners: the game draws only so many of a mod's a moment) and its knot
+	for (int s = -1; s <= 1; s += 2) {
+		const V o = v(s * 7.5f, H + 8, 0), out = norm(v(s * 1.0f, 0.75f, 0)), side = v(0, 0, 1), up = cross(out, side);
+		Mesh loop;
+		presentBox(loop, v(0, 0, 0), v(7.5f, 2.2f, 4.5f), k.ribbon);
+		for (size_t i = 0; i < loop.corners.size(); i += 3) {
+			V p3[3];
+			for (int j = 0; j < 3; j++) {
+				const SmsCorner& q = loop.corners[i + j];
+				p3[j] = add(o, add(add(mul(out, q.x), mul(up, q.y * (s > 0 ? -1.0f : 1.0f))), mul(side, q.z)));
+			}
+			if (s > 0)
+				m.tri(p3[0], p3[2], p3[1], k.ribbon);
+			else
+				m.tri(p3[0], p3[1], p3[2], k.ribbon);
 		}
-		m.tube(c, r, k.ribbon, 8, false);
 	}
-	m.sphere(v(0, H + 6, 0), 5, k.ribbon, 10, 6); // its knot
+	presentBox(m, v(0, H + 5, 0), v(4, 4, 4), k.ribbon); // its knot
 }
 
 // The HUD's picture of one (the coin counter's coin, the blue coins' one): a present seen from the front, a little
@@ -1938,11 +1945,11 @@ struct ChristmasAdditions : sms::Mod {
 		SmsObject o;
 		int kind;   // 0 coin, 1 red, 2 blue
 		bool taken;
-		int marker; // -1 not looked at yet, 0 a coin, 1 a marker
+		int marker;  // -1 not looked at yet, 0 a coin, 1 a marker
+		bool hidden; // its own model drawn tiny (a present in its place)
 	};
 	std::vector<CoinSeen> coinsSeen;
 	std::vector<SmsCorner> presentModel[3], presentBuf;
-	bool coinModelHidden[3] = {false, false, false};
 	bool hudPresents = false; // the HUD's coin pictures asked for
 	bool coinsStageLive = false; // the stage's coins all made (its next coin made is a new stage's)
 	static bool markerName(const char* n)
@@ -1953,7 +1960,12 @@ struct ChristmasAdditions : sms::Mod {
 			return true;
 		return !strncmp(n, "Gingerbread ", 12) && strncmp(n, "Gingerbread coin", 16) != 0;
 	}
-	~ChristmasAdditions() { presentsHud(false); } // the HUD's own coins again from the next stage
+	~ChristmasAdditions() // the coins' own models back, the HUD's own coins again from the next stage
+	{
+		for (size_t i = 0; i < coinsSeen.size(); i++)
+			showCoin(coinsSeen[i], true);
+		presentsHud(false);
+	}
 	void presentsHud(bool on)
 	{
 		if (!parts || parts->size < offsetof(SmsPartsApi, hud_picture) + sizeof(void*) || !parts->hud_picture || on == hudPresents)
@@ -1969,25 +1981,19 @@ struct ChristmasAdditions : sms::Mod {
 		presentPicture(px, 2);
 		parts->hud_picture("d_ic", &px[0], 64, 64);
 	}
-	void showCoinModels(bool shown)
+	// a coin's own model shown or not (drawn tiny): only the presents drawn hide theirs, so a coin too far for one
+	// stays a coin (the game draws only so many of the mods' corners a moment: the nearest get presents)
+	void showCoin(CoinSeen& c, bool shown)
 	{
-		for (size_t i = 0; i < coinsSeen.size(); i++) {
-			CoinSeen& c = coinsSeen[i];
-			if (coinModelHidden[c.kind] == !shown || c.taken)
-				continue;
-			if (parts->hide(c.o, "", shown ? 0 : 1) > 0)
-				coinModelHidden[c.kind] = !shown;
-		}
+		if (c.hidden == !shown)
+			return;
+		if (api().actor->set_model_scale && api().actor->set_model_scale(c.o, shown ? 1.0f : 0.001f))
+			c.hidden = !shown;
 	}
 	void presentsTick(const SmsPlayer& p)
 	{
 		const bool on = setting("presents", 1) != 0;
 		presentsHud(on);
-		if (!on) {
-			showCoinModels(true);
-			return;
-		}
-		showCoinModels(false);
 		if (presentModel[0].empty())
 			for (int k = 0; k < 3; k++) {
 				Mesh m;
@@ -1995,24 +2001,31 @@ struct ChristmasAdditions : sms::Mod {
 				presentModel[k] = m.corners;
 			}
 		const V eye = viewPoint(p);
+		std::vector<V> where(coinsSeen.size(), v(1e9f, 1e9f, 1e9f));
+		for (size_t i = 0; i < coinsSeen.size(); i++) {
+			CoinSeen& c = coinsSeen[i];
+			if (!on || c.taken)
+				continue;
+			if (c.marker < 0)
+				c.marker = game().object_name && markerName(game().object_name(c.o)) ? 1 : 0;
+			if (c.marker || (api().actor->flags(c.o) & (SMS_ACTOR_FLAG_DEAD | SMS_ACTOR_FLAG_HIDDEN)))
+				continue;
+			SmsVec3 at;
+			if (game().object_position(c.o, &at))
+				where[i] = v(at.x, at.y, at.z);
+		}
+		const int most = (int)(12000 / (presentModel[0].size() ? presentModel[0].size() : 1)); // corners a tick, of 24000 for all mods
+		const std::vector<char> show = nearest(where, eye, most, 6000);
 		const float spin = (float)fmod(api().core->time() * 2.2, 2 * kPi);
 		presentBuf.clear();
 		for (size_t i = 0; i < coinsSeen.size(); i++) {
 			CoinSeen& c = coinsSeen[i];
 			if (c.taken)
 				continue;
-			if (c.marker < 0)
-				c.marker = game().object_name && markerName(game().object_name(c.o)) ? 1 : 0;
-			if (c.marker)
+			showCoin(c, !show[i]);
+			if (!show[i])
 				continue;
-			if (api().actor->flags(c.o) & (SMS_ACTOR_FLAG_DEAD | SMS_ACTOR_FLAG_HIDDEN))
-				continue;
-			SmsVec3 at;
-			if (!game().object_position(c.o, &at))
-				continue;
-			const float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
-			if (dx * dx + dy * dy + dz * dz > 9000.0f * 9000.0f)
-				continue;
+			const V at = where[i];
 			const float a = spin + (float)(i % 7) * 0.9f, ca = cosf(a), sa = sinf(a);
 			const std::vector<SmsCorner>& model = presentModel[c.kind];
 			for (size_t k = 0; k < model.size(); k++) {
@@ -2887,7 +2900,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (coinsStageLive) // the first of a new stage's: the last one's are gone
 				coinsSeen.clear(), coinsStageLive = false;
 			if (e.kind >= SMS_ITEM_COIN && e.kind <= SMS_ITEM_BLUE_COIN && coinsSeen.size() < 4096) {
-				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1};
+				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1, false};
 				coinsSeen.push_back(c);
 			}
 		});
@@ -2896,7 +2909,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
