@@ -2908,7 +2908,8 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				g.hurt = 0.25f;
 				g.dry  = 4.0f;
-				g.chasing = true;   // and he is cross
+				if (g.kind == 0 || g.wet >= 2.0f)
+					g.chasing = true; // and he is cross (a gnome: once soaked half through)
 				if (g.wet >= 5.0f && g.kind == 1) { // a gnome soaked through: he topples over, falling apart
 					g.dying = 0.001f, g.dieKind = 0;
 					addPuff(add(g.at, v(0, 90, 0)), 50);
@@ -3021,7 +3022,8 @@ struct ChristmasAdditions : sms::Mod {
 			}
 			// (a gnome: only once Mario comes close; farther off he stands and throws snowballs, below)
 			const float chaseFrom = g.kind == 1 ? 700.0f : 1200.0f, chaseTill = g.kind == 1 ? 1100.0f : 1700.0f;
-			if (!g.chasing && fierce && d2 < chaseFrom * chaseFrom && fabsf(mdy) < 400)
+			const bool weak = g.kind == 1 && g.wet >= 2.0f; // a gnome soaked half through: cornered, he fights
+			if (!g.chasing && fierce && (g.kind == 0 || weak) && d2 < chaseFrom * chaseFrom && fabsf(mdy) < 400)
 				g.chasing = true, g.kind == 1 ? gnomed(g.at) : sound(0x2826, g.at); // he's seen Mario: MSD_SE_EN_HMKRI_VO_ATTACK (a gnome: his cry)
 			if (g.chasing && (!fierce || d2 > chaseTill * chaseTill || hx * hx + hz * hz > 2500.0f * 2500.0f || fabsf(mdy) > 700)) {
 				g.chasing = false; // too far from Mario, or from home: back
@@ -3031,6 +3033,12 @@ struct ChristmasAdditions : sms::Mod {
 			g.speed = 0;
 			if (g.thrown > 0) {
 				// just threw Mario: stands and watches him fly (chasing, he walked in under him as he came down)
+			} else if (g.kind == 1 && fierce && !g.chasing && d2 < 650.0f * 650.0f && fabsf(mdy) < 400 &&
+			           hx * hx + hz * hz < 2600.0f * 2600.0f) {
+				// a gnome with Mario close (and still well): runs away from him, back to throwing from afar
+				const float dl = sqrtf(d2) + 0.01f;
+				if (!gingerStep(g, g.at.x - mdx / dl * 400, g.at.z - mdz / dl * 400, 560.0f, 9.0f, dt))
+					gingerStep(g, g.at.x - mdz / dl * 400, g.at.z + mdx / dl * 400, 560.0f, 9.0f, dt); // a wall: aside
 			} else if (g.kind == 1 && fierce && !g.chasing && d2 < 3200.0f * 3200.0f && fabsf(mdy) < 900) {
 				// a gnome with Mario in sight, far off: stands his ground, turned to him, and throws snowballs at him,
 				// a sneaky shot from afar (he only runs at him once he comes close)
