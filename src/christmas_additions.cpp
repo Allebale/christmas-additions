@@ -629,6 +629,51 @@ void gingerLeg(Mesh& m, int side)
 	icingWave(m, mul(foot, 0.8f), 26, 17.5f);
 }
 
+// Garden gnomes (the mod's own enemies, walking and chasing as the gingerbread men do, where a level marks with
+// invisible coins named "Gnome N"): a round blue tunic, a big white beard, a round nose and a tall red pointed
+// hat; brown boots. Built on the gingerbread men's joints (hips, shoulders) so they walk the same, drawn round.
+const Rgb kGnomeHat = {206, 30, 36}, kGnomeCoat = {52, 96, 186}, kGnomeBelt = {74, 48, 30}, kGnomeSkin = {244, 196, 160},
+          kGnomeBeard = {244, 244, 246}, kGnomeBoot = {96, 58, 30}, kGnomeTrousers = {58, 120, 64}, kGnomeNose = {236, 140, 130};
+void gnomeBody(Mesh& m)
+{
+	const float headY = kShoulderY + 30;
+	m.cylinder(v(0, kHipY - 12, 0), v(0, kShoulderY + 4, 0), 40, 31, kGnomeCoat, 18); // a round tunic
+	m.sphere(v(0, kHipY - 6, 0), 40, kGnomeCoat, 16, 8);
+	m.cylinder(v(0, kHipY + 4, 0), v(0, kHipY + 14, 0), 41, 40, kGnomeBelt, 18);    // a belt
+	presentBox(m, v(0, kHipY + 9, 41), v(7, 6, 2), Rgb{226, 190, 70});
+	m.sphere(v(0, headY, 0), 30, kGnomeSkin, 16, 10);                                // his face
+	m.sphere(v(0, headY - 24, 14), 30, kGnomeBeard, 14, 10);                        // a big beard down his front
+	m.sphere(v(0, headY - 50, 18), 21, kGnomeBeard, 12, 8);
+	m.sphere(v(0, headY - 4, 30), 9, kGnomeNose, 10, 6);                             // a round nose
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(10.0f * s, headY + 7, 26), 3.4f, kCoal, 8, 5);                     // small eyes
+		m.sphere(v(9.0f * s, headY - 9, 29), 6, kGnomeBeard, 8, 5);                   // moustache
+	}
+	m.cylinder(v(0, headY + 10, 0), v(0, headY + 18, 0), 32, 32, kGnomeHat, 18);  // the hat's brim
+	std::vector<V> c;                                                                // its tall point, leaning back
+	std::vector<float> r;
+	for (int i = 0; i <= 10; i++) {
+		const float t = i / 10.0f;
+		c.push_back(v(0, headY + 16 + 95 * t, -18 * t * t));
+		r.push_back(31 * (1 - t) + 1.5f);
+	}
+	m.tube(c, r, kGnomeHat, 16);
+}
+void gnomeArm(Mesh& m, int side)
+{
+	V hand = v(26.0f * side, -44, 6);
+	m.cylinder(v(0, 0, 0), hand, 13, 11, kGnomeCoat, 12);
+	m.sphere(v(0, 0, 0), 13, kGnomeCoat, 10, 6);
+	m.sphere(hand, 11, kGnomeSkin, 10, 6);
+}
+void gnomeLeg(Mesh& m, int side)
+{
+	V foot = v(6.0f * side, -kHipY + 16, 0);
+	m.cylinder(v(0, 0, 0), mul(foot, 0.75f), 14, 13, kGnomeTrousers, 12);
+	m.cylinder(mul(foot, 0.7f), foot, 15, 15, kGnomeBoot, 12);
+	m.sphere(add(foot, v(0, -2, 8)), 15, kGnomeBoot, 12, 8);
+}
+
 // Rudolph's antlers, ears and nose. Made in Yoshi's model's own rest pose (yoshi_model.bmd: x his left,
 // y up, z forward; feet at 0, the top of his head at about 168, the tip of his snout at z 63, its nose
 // point null_nose at 0 144 56), then put into his head joint's frame ("jnt_head", at 0 101 0 at rest:
@@ -1379,6 +1424,7 @@ struct ChristmasAdditions : sms::Mod {
 		int dieKind = 0;                     // 0 jumped on (falls apart), 1 melted
 		bool chasing = false;
 		unsigned seed = 1;
+		int kind = 0; // 0 a gingerbread man, 1 a gnome
 	};
 	std::vector<Ginger> gingers;
 	std::vector<SmsObject> gingerCoins; // the level's "Gingerbread coin N", out of reach till one is dropped
@@ -1387,6 +1433,34 @@ struct ChristmasAdditions : sms::Mod {
 	float gingerRest = 0; // after any of them hits Mario: none swings again till this runs out
 	double gingerClock = -1;
 	SmsMesh gBody = 0, gArm[2] = {}, gLeg[2] = {};
+	SmsMesh nBody = 0, nArm[2] = {}, nLeg[2] = {}; // the gnomes'
+	std::vector<int16_t> gnomedPcm; // the gnomes' cry (sounds/gnomed.raw: 16-bit mono at 32000 a second)
+	float gnomedRest = 0;
+	void gnomed(V at)
+	{
+		if (gnomedRest > 0 || !SMS_API_HAS(&api(), audio) || api().audio->size < offsetof(SmsAudioApi, play_clip) + sizeof(void*) ||
+		    !api().audio->play_clip)
+			return;
+		if (gnomedPcm.empty()) {
+			if (FILE* f = fopen((std::string(api().core->mod_dir(handle())) + "/sounds/gnomed.raw").c_str(), "rb")) {
+				int16_t buf[4096];
+				size_t got;
+				while ((got = fread(buf, 2, 4096, f)) > 0)
+					gnomedPcm.insert(gnomedPcm.end(), buf, buf + got);
+				fclose(f);
+			}
+			if (gnomedPcm.empty())
+				gnomedPcm.push_back(0);
+		}
+		if (gnomedPcm.size() < 2)
+			return;
+		const V eye = lastEye;
+		const float d = sqrtf((at.x - eye.x) * (at.x - eye.x) + (at.y - eye.y) * (at.y - eye.y) + (at.z - eye.z) * (at.z - eye.z));
+		const float vol = d < 600 ? 1.0f : d > 3600 ? 0.0f : 1.0f - (d - 600) / 3000;
+		if (vol > 0.05f)
+			api().audio->play_clip(&gnomedPcm[0], (int)gnomedPcm.size(), 32000, vol), gnomedRest = 3.0f;
+	}
+	V lastEye = {0, 0, 0};
 	std::vector<Bomb> bombs;              // the level's bauble Bob-ombs, this stage
 	double bombClock = -1;
 	int baubleLooks = 0;
@@ -2098,6 +2172,8 @@ struct ChristmasAdditions : sms::Mod {
 			return false;
 		if (!strncmp(n, "Bauble ", 7))
 			return true;
+		if (!strncmp(n, "Gnome ", 6))
+			return true;
 		return !strncmp(n, "Gingerbread ", 12) && strncmp(n, "Gingerbread coin", 16) != 0;
 	}
 	~ChristmasAdditions() // the coins' own models back, the HUD's own coins again from the next stage
@@ -2315,7 +2391,7 @@ struct ChristmasAdditions : sms::Mod {
 			api().models->draw(starMesh[sh.collected ? 1 : 0], SMS_FRAME_WORLD, 0, m);
 		}
 	}
-	static constexpr float kShineMiddle = 110; // a Shine's middle above its place (its glow ring, Allebale)
+	static constexpr float kShineMiddle = 70; // a Shine's middle above its place (its glow ring, Allebale)
 
 	// Christmas music in a Christmas level (one with this mod's Santa, gingerbread men or baubles, found as it
 	// loads): music/christmas.ogg (the mod's own; made with AI), looping, in place of the stage's own music (its
@@ -2370,7 +2446,8 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (!game().find_object)
 			return false;
-		return game().find_object("Santa") || game().find_object("Gingerbread 1") || game().find_object("Bauble 1");
+		return game().find_object("Santa") || game().find_object("Gingerbread 1") || game().find_object("Bauble 1") ||
+		       game().find_object("Gnome 1");
 	}
 
 	void bombsTick(const SmsPlayer& p)
@@ -2690,6 +2767,24 @@ struct ChristmasAdditions : sms::Mod {
 				g.wait = frand(g.seed) * 2;
 				gingers.push_back(g);
 			}
+			int gnomes = 0;
+			for (int i = 0; i < 32; i++) { // the gnomes: the same, "Gnome N"
+				char name[24];
+				snprintf(name, sizeof name, "Gnome %d", i);
+				SmsObject o = game().find_object(name);
+				SmsVec3 at;
+				if (!o || !game().object_position(o, &at))
+					continue;
+				Ginger g;
+				g.kind = 1;
+				g.home = g.at = g.target = v(at.x, at.y, at.z);
+				g.seed = 613u * (unsigned)(i + 7);
+				g.yaw  = frand(g.seed) * 2 * kPi;
+				g.wait = frand(g.seed) * 2;
+				gingers.push_back(g), gnomes++;
+			}
+			if (gnomes)
+				info("%d gnomes", gnomes);
 			if (!gingers.empty()) {
 				gingerCoins.clear(), nextCoin = 0;
 				for (int i = 0; i < 64; i++) {
@@ -2707,8 +2802,9 @@ struct ChristmasAdditions : sms::Mod {
 		std::vector<V> where;
 		for (size_t i = 0; i < gingers.size(); i++)
 			where.push_back(gingers[i].gone > 0 ? v(1e9f, 1e9f, 1e9f) : gingers[i].at);
-		const std::vector<char> show = nearest(where, viewPoint(p), 4, 4000); // (5 models each)
-		gingerRest -= dt;
+		const std::vector<char> show = nearest(where, viewPoint(p), 16, 6000); // (5 models each; the game draws 1024 of the mods' a moment)
+		gingerRest -= dt, gnomedRest -= dt;
+		lastEye = viewPoint(p);
 		const bool canHurt = SMS_API_HAS(&api(), player) && player().size >= offsetof(SmsPlayerApi, hurt) + sizeof(void*) && player().hurt;
 		for (size_t i = 0; i < gingers.size(); i++) {
 			Ginger& g = gingers[i];
@@ -2760,7 +2856,7 @@ struct ChristmasAdditions : sms::Mod {
 				g.wet += dt * 2.0f; // (the stream reaches him a tick in two)
 				if (g.hiss <= 0)
 					sound(0x291E, g.at), g.hiss = 0.35f; // MSD_SE_EN_TORI_WATER_HIT (a light splash: the Poihana's was a deep bass, Allebale)
-				if (g.drip <= 0) { // dripping: a little puddle of sugary water by his feet now and then
+				if (g.drip <= 0 && g.kind == 0) { // dripping: a little puddle of sugary water by his feet now and then
 					const float a = frand(g.seed) * 2 * kPi, rr = frand(g.seed) * 30;
 					addPuddle(v(g.at.x + rr * sinf(a), g.at.y, g.at.z + rr * cosf(a)), 26 + frand(g.seed) * 16, 9, 0.4f,
 					          kSyrup, 150, g.seed);
@@ -2769,6 +2865,12 @@ struct ChristmasAdditions : sms::Mod {
 				g.hurt = 0.25f;
 				g.dry  = 4.0f;
 				g.chasing = true;   // and he is cross
+				if (g.wet >= 5.0f && g.kind == 1) { // a gnome soaked through: he topples over, falling apart
+					g.dying = 0.001f, g.dieKind = 0;
+					addPuff(add(g.at, v(0, 90, 0)), 50);
+					sound(0x2803, g.at); // MSD_SE_EN_COMMON_DEAD
+					continue;
+				}
 				if (g.wet >= 5.0f) {
 					g.dying = 0.001f, g.dieKind = 1;
 					sound(0x283A, g.at); // MSD_SE_EN_MAMEGESO_MELT
@@ -2835,7 +2937,7 @@ struct ChristmasAdditions : sms::Mod {
 				continue;
 			}
 			if (!g.chasing && fierce && d2 < 1200.0f * 1200.0f && fabsf(mdy) < 400)
-				g.chasing = true, sound(0x2826, g.at); // he's seen Mario: MSD_SE_EN_HMKRI_VO_ATTACK
+				g.chasing = true, g.kind == 1 ? gnomed(g.at) : sound(0x2826, g.at); // he's seen Mario: MSD_SE_EN_HMKRI_VO_ATTACK (a gnome: his cry)
 			if (g.chasing && (!fierce || d2 > 1700.0f * 1700.0f || hx * hx + hz * hz > 2500.0f * 2500.0f || fabsf(mdy) > 700)) {
 				g.chasing = false; // too far from Mario, or from home: back
 				g.target  = g.home;
@@ -2856,6 +2958,8 @@ struct ChristmasAdditions : sms::Mod {
 					gingerRest = 4.0f;
 					g.swing    = 0.35f;
 					sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
+					if (g.kind == 1)
+						gnomedRest = 0, gnomed(g.at); // gnomed
 					if (canHurt && !p.invincible) {
 						// a point of health, then knocked back off his feet, away from him (the game's own
 						// knocked-back fall, as a wall hit too hard gives), facing him
@@ -2898,7 +3002,7 @@ struct ChristmasAdditions : sms::Mod {
 	void drawGinger(const Ginger& g, float speed)
 	{
 		float sy = 1.0f, sw = 1.0f;                         // his height and width, times his own
-		const float thin = 0.62f;                           // how thick a cookie is
+		const float thin = g.kind == 1 ? 1.0f : 0.62f;      // how thick a cookie is (a gnome is round)
 		const float soak = g.wet / 5.0f;                    // 0 dry, 1 melted
 		sy -= 0.25f * soak, sw += 0.12f * soak;
 		float shake = g.hurt > 0 ? 4.0f * sinf(g.hurt * 70.0f) : 0.0f;
@@ -2963,14 +3067,14 @@ struct ChristmasAdditions : sms::Mod {
 		// alongside they were read before it, and the body never lay down; Allebale saw it standing in the air)
 		const V bodyAt = fly(base, v(0, 0.3f, 0), 0.4f, 23.0f * sw, bx, bz);
 		frame(m, bodyAt, bx, bz);
-		draw(gBody, m);
+		draw(g.kind == 1 ? nBody : gBody, m);
 		for (int side = 0; side < 2; side++) {
 			const float sgn = side ? 1.0f : -1.0f;
 			V hip = add(base, add(mul(right, kHipX * sgn * sw), mul(up, kHipY * sy)));
 			float lx = swing * (side ? 1 : -1), lz = 0.6f * spread * sgn;
 			V hipAt = fly(hip, add(mul(right, sgn * 0.8f), mul(fwd, 0.3f)), sgn, 12.0f * sw, lx, lz);
 			frame(m, hipAt, lx, lz);
-			draw(gLeg[side], m);
+			draw(g.kind == 1 ? nLeg[side] : gLeg[side], m);
 			V shoulder = add(base, add(mul(right, kShoulderX * sgn * sw), mul(up, kShoulderY * sy)));
 			float armSwing = -swing * 0.8f * (side ? 1 : -1), armOut = 0;
 			if (g.swing > 0 && side == 1) // his right arm swung at Mario: up and forward, then down
@@ -2981,7 +3085,7 @@ struct ChristmasAdditions : sms::Mod {
 				armSwing = 0, armOut = 1.3f * spread * sgn;
 			V shAt = fly(shoulder, add(mul(right, sgn * 1.0f), mul(fwd, -0.4f)), -sgn, 11.0f * sw, armSwing, armOut);
 			frame(m, shAt, armSwing, armOut);
-			draw(gArm[side], m);
+			draw(g.kind == 1 ? nArm[side] : gArm[side], m);
 		}
 	}
 
@@ -3216,6 +3320,15 @@ struct ChristmasAdditions : sms::Mod {
 			gLeg[0] = api().models->create(handle(), &l0.corners[0], (int)l0.corners.size());
 			gLeg[1] = api().models->create(handle(), &l1.corners[0], (int)l1.corners.size());
 		}
+		nBody = make(gnomeBody);
+		{
+			Mesh a0, a1, l0, l1;
+			gnomeArm(a0, -1), gnomeArm(a1, 1), gnomeLeg(l0, -1), gnomeLeg(l1, 1);
+			nArm[0] = api().models->create(handle(), &a0.corners[0], (int)a0.corners.size());
+			nArm[1] = api().models->create(handle(), &a1.corners[0], (int)a1.corners.size());
+			nLeg[0] = api().models->create(handle(), &l0.corners[0], (int)l0.corners.size());
+			nLeg[1] = api().models->create(handle(), &l1.corners[0], (int)l1.corners.size());
+		}
 		buttons = make(snowmanButtons); // (the snowmen's first: the game keeps 64 models for all mods together)
 		arms    = make(snowmanArms);
 		{
@@ -3417,6 +3530,24 @@ int main(int argc, char** argv)
 			const float sgn = s ? 1.0f : -1.0f, c = cosf(0.12f), sn = sinf(sgn * 0.12f);
 			santaArm(arm[s], s ? 1 : -1);
 			frameAt(t, v(c, sn, 0), v(-sn, c, 0), v(0, 0, 1), v(kSantaShoulderX * sgn, kSantaShoulderY, 0)), o.add(arm[s], t);
+		}
+		fclose(o.f);
+	}
+	{ // a gnome standing, as the gingerbread man (x his right, y up, z forward), round
+		Obj o = {fopen((dir + "/gnome.obj").c_str(), "w"), 0};
+		if (!o.f)
+			return 1;
+		fprintf(o.f, "# Christmas Additions: a gnome (made by tools/editor-models.sh)\n");
+		const V X = v(1, 0, 0), Y = v(0, 1, 0), Z = v(0, 0, 1);
+		float t[3][4];
+		Mesh body, arm[2], leg[2];
+		gnomeBody(body);
+		frameAt(t, X, Y, Z, v(0, 0, 0)), o.add(body, t);
+		for (int s = 0; s < 2; s++) {
+			const float sgn = s ? 1.0f : -1.0f;
+			gnomeLeg(leg[s], s ? 1 : -1), gnomeArm(arm[s], s ? 1 : -1);
+			frameAt(t, X, Y, Z, v(kHipX * sgn, kHipY, 0)), o.add(leg[s], t);
+			frameAt(t, X, Y, Z, v(kShoulderX * sgn, kShoulderY, 0)), o.add(arm[s], t);
 		}
 		fclose(o.f);
 	}
