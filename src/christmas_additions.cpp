@@ -1945,11 +1945,13 @@ struct ChristmasAdditions : sms::Mod {
 		SmsObject o;
 		int kind;   // 0 coin, 1 red, 2 blue
 		bool taken;
-		int marker;  // -1 not looked at yet, 0 a coin, 1 a marker
-		bool hidden; // its own model drawn tiny (a present in its place)
+		int marker; // -1 not looked at yet, 0 a coin, 1 a marker
 	};
 	std::vector<CoinSeen> coinsSeen;
-	std::vector<SmsCorner> presentModel[3], presentBuf;
+	SmsMesh presentMesh[3] = {0, 0, 0};
+	bool presentsTried = false;
+	bool coinModelHidden[3] = {false, false, false};
+	static constexpr float kCoinMiddle = 50; // a coin's middle above its place
 	bool hudPresents = false; // the HUD's coin pictures asked for
 	bool coinsStageLive = false; // the stage's coins all made (its next coin made is a new stage's)
 	static bool markerName(const char* n)
@@ -1962,8 +1964,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	~ChristmasAdditions() // the coins' own models back, the HUD's own coins again from the next stage
 	{
-		for (size_t i = 0; i < coinsSeen.size(); i++)
-			showCoin(coinsSeen[i], true);
+		showCoinModels(true);
 		presentsHud(false);
 	}
 	void presentsHud(bool on)
@@ -1981,62 +1982,56 @@ struct ChristmasAdditions : sms::Mod {
 		presentPicture(px, 2);
 		parts->hud_picture("d_ic", &px[0], 64, 64);
 	}
-	// a coin's own model shown or not (drawn tiny): only the presents drawn hide theirs, so a coin too far for one
-	// stays a coin (the game draws only so many of the mods' corners a moment: the nearest get presents)
-	void showCoin(CoinSeen& c, bool shown)
+	// the coins' own models (one shared by every coin of a kind) hidden or shown again
+	void showCoinModels(bool shown)
 	{
-		if (c.hidden == !shown)
-			return;
-		if (api().actor->set_model_scale && api().actor->set_model_scale(c.o, shown ? 1.0f : 0.001f))
-			c.hidden = !shown;
+		for (size_t i = 0; i < coinsSeen.size(); i++) {
+			CoinSeen& c = coinsSeen[i];
+			if (coinModelHidden[c.kind] == !shown || c.taken || c.marker == 1)
+				continue;
+			if (parts->hide(c.o, "", shown ? 0 : 1) > 0)
+				coinModelHidden[c.kind] = !shown;
+		}
 	}
 	void presentsTick(const SmsPlayer& p)
 	{
 		const bool on = setting("presents", 1) != 0;
 		presentsHud(on);
-		if (presentModel[0].empty())
+		if (on && !presentMesh[0] && !presentsTried) {
+			presentsTried = true;
 			for (int k = 0; k < 3; k++) {
 				Mesh m;
 				present(m, k);
-				presentModel[k] = m.corners;
+				presentMesh[k] = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
 			}
-		const V eye = viewPoint(p);
-		std::vector<V> where(coinsSeen.size(), v(1e9f, 1e9f, 1e9f));
-		for (size_t i = 0; i < coinsSeen.size(); i++) {
-			CoinSeen& c = coinsSeen[i];
-			if (!on || c.taken)
-				continue;
-			if (c.marker < 0)
-				c.marker = game().object_name && markerName(game().object_name(c.o)) ? 1 : 0;
-			if (c.marker || (api().actor->flags(c.o) & (SMS_ACTOR_FLAG_DEAD | SMS_ACTOR_FLAG_HIDDEN)))
-				continue;
-			SmsVec3 at;
-			if (game().object_position(c.o, &at))
-				where[i] = v(at.x, at.y, at.z);
+			if (!presentMesh[2])
+				warn("too few models left for the presents (the game keeps so many for all mods): coins stay coins");
 		}
-		const int most = (int)(12000 / (presentModel[0].size() ? presentModel[0].size() : 1)); // corners a tick, of 24000 for all mods
-		const std::vector<char> show = nearest(where, eye, most, 6000);
+		const bool drawn = on && presentMesh[2];
+		showCoinModels(!drawn);
+		if (!drawn)
+			return;
+		const V eye = viewPoint(p);
 		const float spin = (float)fmod(api().core->time() * 2.2, 2 * kPi);
-		presentBuf.clear();
 		for (size_t i = 0; i < coinsSeen.size(); i++) {
 			CoinSeen& c = coinsSeen[i];
 			if (c.taken)
 				continue;
-			showCoin(c, !show[i]);
-			if (!show[i])
+			if (c.marker < 0)
+				c.marker = game().object_name && markerName(game().object_name(c.o)) ? 1 : 0;
+			if (c.marker || !presentMesh[c.kind] || (api().actor->flags(c.o) & (SMS_ACTOR_FLAG_DEAD | SMS_ACTOR_FLAG_HIDDEN)))
 				continue;
-			const V at = where[i];
+			SmsVec3 at;
+			if (!game().object_position(c.o, &at))
+				continue;
+			const float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+			if (dx * dx + dy * dy + dz * dz > 12000.0f * 12000.0f)
+				continue;
+			// turning about y; its middle where the coin's is (a coin stands on its place)
 			const float a = spin + (float)(i % 7) * 0.9f, ca = cosf(a), sa = sinf(a);
-			const std::vector<SmsCorner>& model = presentModel[c.kind];
-			for (size_t k = 0; k < model.size(); k++) {
-				SmsCorner q = model[k];
-				const float x = q.x * ca + q.z * sa, z = -q.x * sa + q.z * ca;
-				q.x = at.x + x, q.y = at.y + q.y, q.z = at.z + z;
-				presentBuf.push_back(q);
-			}
+			const float m[3][4] = {{ca, 0, sa, at.x}, {0, 1, 0, at.y + kCoinMiddle}, {-sa, 0, ca, at.z}};
+			api().models->draw(presentMesh[c.kind], SMS_FRAME_WORLD, 0, m);
 		}
-		if (!presentBuf.empty())
-			api().models->draw_triangles(&presentBuf[0], (int)presentBuf.size());
 	}
 
 	void bombsTick(const SmsPlayer& p)
@@ -2900,7 +2895,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (coinsStageLive) // the first of a new stage's: the last one's are gone
 				coinsSeen.clear(), coinsStageLive = false;
 			if (e.kind >= SMS_ITEM_COIN && e.kind <= SMS_ITEM_BLUE_COIN && coinsSeen.size() < 4096) {
-				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1, false};
+				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1};
 				coinsSeen.push_back(c);
 			}
 		});
@@ -2909,7 +2904,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
