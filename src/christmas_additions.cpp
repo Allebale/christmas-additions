@@ -2321,7 +2321,7 @@ struct ChristmasAdditions : sms::Mod {
 	// loads): music/christmas.ogg (the mod's own; made with AI), looping, in place of the stage's own music (its
 	// first music cancelled), through the game's audio->play_music (Allebale's game; others keep their own).
 	std::vector<short> musicPcm;
-	int musicRate = 0, musicLoop = 0;
+	int musicRate = 0, musicLoop = 0, musicVolume = 50;
 	bool musicTried = false, christmasLevel = false, musicOn = false;
 	uint32_t stageMusic = 0; // the stage's own (cancelled while ours plays)
 	bool canPlayMusic() const
@@ -2356,7 +2356,9 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (musicPcm.empty())
 			return;
-		musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, 1.0f) != 0;
+		musicVolume = setting("music_volume", 50);
+		musicOn     = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop,
+		                                      musicVolume / 100.0f) != 0;
 	}
 	void musicStop()
 	{
@@ -3109,6 +3111,10 @@ struct ChristmasAdditions : sms::Mod {
 		starsTick(p);
 		if (musicOn && !setting("music", 1))
 			musicStop();
+		else if (musicOn && setting("music_volume", 50) != musicVolume) { // the slider moved: the same music, its new volume
+			musicVolume = setting("music_volume", 50);
+			api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f);
+		}
 		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty())
 			musicStart();
 		if (setting("santa", 1))
@@ -3121,6 +3127,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("presents", "Coins are Christmas presents (in the HUD too)", true);
 		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
+		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
 		optionBool("santa", "Santa stands where a level puts him (an NPC named Santa)", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
