@@ -2950,18 +2950,18 @@ struct ChristmasAdditions : sms::Mod {
 				} else {
 					// let go well in front of him first, so Mario can't come down on him (that was a stomp: the
 					// gnome died of his own throw, Allebale)
-					SmsVec3 off = {g.at.x + fwd.x * 140, g.at.y + 200, g.at.z + fwd.z * 140}, clear = off;
+					SmsVec3 off = {g.at.x + fwd.x * 220, g.at.y + 220, g.at.z + fwd.z * 220}, clear = off;
 					if (game().out_of_walls)
 						game().out_of_walls(&off, 40.0f, &clear, nullptr);
 					player().set_position(&clear);
-					g.thrown = 2.0f;
+					g.thrown = 3.5f;
 					if (player().set_yaw) // thrown the way the gnome faces, Mario facing back at him
 						player().set_yaw(atan2f(-fwd.x, -fwd.z) * 57.29578f);
 					if (player().set_status)
 						player().set_status(0x208B3, 0); // the game's knocked-back fall
 					if (player().set_forward_speed)
-						player().set_forward_speed(-60.0f);
-					SmsVec3 fly = {fwd.x * 60.0f, 70.0f, fwd.z * 60.0f};
+						player().set_forward_speed(-90.0f);
+					SmsVec3 fly = {fwd.x * 90.0f, 80.0f, fwd.z * 90.0f};
 					player().set_velocity(&fly);
 					sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
 				}
@@ -2977,7 +2977,9 @@ struct ChristmasAdditions : sms::Mod {
 				g.wait    = 0;
 			}
 			g.speed = 0;
-			if (g.chasing) {
+			if (g.thrown > 0) {
+				// just threw Mario: stands and watches him fly (chasing, he walked in under him as he came down)
+			} else if (g.chasing) {
 				if (d2 > 75.0f * 75.0f) // the water slows him, but he keeps coming
 					gingerStep(g, p.position.x, p.position.z, g.hurt > 0 ? 200.0f : 540.0f, g.hurt > 0 ? 3.0f : 7.0f, dt);
 				else
