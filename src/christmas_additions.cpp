@@ -2954,7 +2954,7 @@ struct ChristmasAdditions : sms::Mod {
 				} else {
 					// let go well in front of him first, so Mario can't come down on him (that was a stomp: the
 					// gnome died of his own throw, Allebale)
-					SmsVec3 off = {g.at.x + fwd.x * 160, g.at.y + 150, g.at.z + fwd.z * 160}, clear = off;
+					SmsVec3 off = {g.at.x + fwd.x * 160, g.at.y + 100, g.at.z + fwd.z * 160}, clear = off;
 					if (game().out_of_walls)
 						game().out_of_walls(&off, 40.0f, &clear, nullptr);
 					player().set_position(&clear);
@@ -2965,7 +2965,7 @@ struct ChristmasAdditions : sms::Mod {
 						player().set_status(0x208B3, 0); // the game's knocked-back fall
 					if (player().set_forward_speed)
 						player().set_forward_speed(-55.0f);
-					SmsVec3 fly = {fwd.x * 55.0f, 45.0f, fwd.z * 55.0f};
+					SmsVec3 fly = {fwd.x * 55.0f, 20.0f, fwd.z * 55.0f}; // (let go at his hands' height: a small arc)
 					player().set_velocity(&fly);
 					sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
 				}
