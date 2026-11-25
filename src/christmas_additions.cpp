@@ -360,6 +360,8 @@ void bombPiece(Mesh& m, Rgb col)
 	}
 }
 
+extern "C" int stb_vorbis_decode_filename(const char* filename, int* channels, int* sample_rate, short** output);
+
 // Christmas presents in place of coins (the game's own coins hidden, these drawn where each is, turning as coins
 // do): a box with a lid, a ribbon both ways round it and a bow on top. Its frame y up, its middle at the origin.
 // Coins gold with a red ribbon, red coins red with gold, blue coins blue with silver.
@@ -2100,6 +2102,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	~ChristmasAdditions() // the coins' own models back, the HUD's own coins again from the next stage
 	{
+		musicStop();
 		showCoinModels(true);
 		presentsHud(false);
 		starsHud(false);
@@ -2312,7 +2315,55 @@ struct ChristmasAdditions : sms::Mod {
 			api().models->draw(starMesh[sh.collected ? 1 : 0], SMS_FRAME_WORLD, 0, m);
 		}
 	}
-	static constexpr float kShineMiddle = 0; // a Shine's middle above its place
+	static constexpr float kShineMiddle = 110; // a Shine's middle above its place (its glow ring, Allebale)
+
+	// Christmas music in a Christmas level (one with this mod's Santa, gingerbread men or baubles, found as it
+	// loads): music/christmas.ogg (the mod's own; made with AI), looping, in place of the stage's own music (its
+	// first music cancelled), through the game's audio->play_music (Allebale's game; others keep their own).
+	std::vector<short> musicPcm;
+	int musicRate = 0;
+	bool musicTried = false, christmasLevel = false, musicOn = false;
+	uint32_t stageMusic = 0; // the stage's own (cancelled while ours plays)
+	bool canPlayMusic() const
+	{
+		return SMS_API_HAS(&api(), audio) && api().audio->size >= offsetof(SmsAudioApi, play_music) + sizeof(void*) &&
+		       api().audio->play_music;
+	}
+	void musicStart()
+	{
+		if (musicOn || !canPlayMusic() || !setting("music", 1))
+			return;
+		if (!musicTried) {
+			musicTried = true;
+			const std::string path = std::string(api().core->mod_dir(handle())) + "/music/christmas.ogg";
+			int channels = 0;
+			short* out   = nullptr;
+			const int frames = stb_vorbis_decode_filename(path.c_str(), &channels, &musicRate, &out);
+			if (frames > 0 && out && (channels == 1 || channels == 2)) {
+				musicPcm.resize((size_t)frames * 2);
+				for (int i = 0; i < frames; i++)
+					musicPcm[i * 2] = out[i * channels], musicPcm[i * 2 + 1] = out[i * channels + channels - 1];
+				info("Christmas music: %d s", frames / (musicRate ? musicRate : 1));
+			} else
+				warn("no Christmas music (music/christmas.ogg)");
+			free(out);
+		}
+		if (musicPcm.empty())
+			return;
+		musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, 0, 1.0f) != 0;
+	}
+	void musicStop()
+	{
+		if (musicOn && canPlayMusic())
+			api().audio->play_music(nullptr, 0, 0, 0, 0);
+		musicOn = false;
+	}
+	bool christmasMarkers()
+	{
+		if (!game().find_object)
+			return false;
+		return game().find_object("Santa") || game().find_object("Gingerbread 1") || game().find_object("Bauble 1");
+	}
 
 	void bombsTick(const SmsPlayer& p)
 	{
@@ -3050,6 +3101,10 @@ struct ChristmasAdditions : sms::Mod {
 			bombsTick(p);
 		presentsTick(p);
 		starsTick(p);
+		if (musicOn && !setting("music", 1))
+			musicStop();
+		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty())
+			musicStart();
 		if (setting("santa", 1))
 			santaTick(p);
 	}
@@ -3059,6 +3114,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("santa_hats", "Santa hats on Piantas", true);
 		optionBool("presents", "Coins are Christmas presents (in the HUD too)", true);
 		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
+		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionBool("santa", "Santa stands where a level puts him (an NPC named Santa)", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
@@ -3230,6 +3286,21 @@ struct ChristmasAdditions : sms::Mod {
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 		});
+		// the stage's own music left out while the Christmas music plays (its first, the stage's; again later)
+		on<SmsEvMusic>(SMS_EV_MUSIC, [this](SmsEvMusic& e) -> int {
+			if (!e.start)
+				return SMS_CONTINUE;
+			if (!christmasLevel)
+				christmasLevel = christmasMarkers();
+			if (christmasLevel && !musicOn)
+				musicStart();
+			if (!musicOn)
+				return SMS_CONTINUE;
+			if (!stageMusic)
+				stageMusic = e.id;
+			return e.id == stageMusic ? SMS_CANCEL : SMS_CONTINUE;
+		});
+		on(SMS_EV_STAGE_LEAVING, [this](SmsEvent&) { musicStop(), christmasLevel = false, stageMusic = 0; });
 		on<SmsEvShineSetup>(SMS_EV_SHINE_SETUP, [this](SmsEvShineSetup& e) {
 			if (shinesStageLive) // the first of a new stage's
 				shinesSeen.clear(), shinesStageLive = false;
@@ -3253,7 +3324,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });

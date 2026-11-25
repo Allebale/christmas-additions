@@ -1513,6 +1513,12 @@ typedef struct SmsAudioApi {
 	   volume, `volume` 1 as recorded. Copied: the mod's memory may go. A
 	   few at once; the oldest makes way. 1 played. */
 	int (*play_clip)(const int16_t* pcm, int frames, int rate, float volume);
+	/* (Check size reaches it; Allebale's game, snowman-enemy.) Music of the mod's own: 16-bit stereo PCM
+	   (left, right interleaved; `frames` pairs at `rate` a second), played over the game's sound at the
+	   music's volume, `volume` 1 as recorded, looping from its end back to frame `loop_from`, held still
+	   while the game is paused. Copied. One at a time: a new one takes the place of the last; NULL stops
+	   it. (To have it in place of a stage's own music, cancel that in SMS_EV_MUSIC.) 1 done. */
+	int (*play_music)(const int16_t* lr, int frames, int rate, int loop_from, float volume);
 } SmsAudioApi;
 
 /* The game's own objects, for mods built against the decomp's headers with
