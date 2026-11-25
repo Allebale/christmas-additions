@@ -2095,9 +2095,10 @@ struct ChristmasAdditions : sms::Mod {
 	int santaLooks = 0;
 	V santaAt = v(0, 0, 0);
 	float santaYaw = 0, santaWave = 0, santaTalk = -1, santaClock = -1;
-	int santaLine = 0;
+	int santaLine = -1; // the line said last (the first talk says line 0)
 	SmsObject santaObj = 0;
 	bool santaSpoke = false;
+	int talkLogs = 0;
 	bool santaHidden = false; // the NPC's own model drawn tiny, its hat off
 	void santaTick(const SmsPlayer& p)
 	{
@@ -3031,21 +3032,30 @@ struct ChristmasAdditions : sms::Mod {
 			    "Mind the baubles, they go off with a bang!",
 			    "Rudolph is a good friend of yours, isn't he? Ho ho ho!"};
 			const int kCount = (int)(sizeof kLines / sizeof kLines[0]);
-			if (!santaHere || !e.npc || e.what != SMS_TALK_MESSAGE || !setting("santa", 1))
+			if (talkLogs < 12) { // what talks there were (for finding why Santa might not talk)
+				talkLogs++;
+				const char* n = e.npc && game().object_name ? game().object_name(e.npc) : nullptr;
+				info("talk %s with %s", e.what == SMS_TALK_START ? "starts" : e.what == SMS_TALK_MESSAGE ? "message" : "ends",
+				     n ? n : "(no name)");
+			}
+			if (!santaHere || !e.npc || e.what == SMS_TALK_END || !setting("santa", 1))
 				return;
 			if (e.npc != santaObj) { // the same NPC may come as another handle: by its name, or where it stands
 				const char* n = game().object_name ? game().object_name(e.npc) : nullptr;
 				SmsVec3 at;
 				const bool byName = n && !strcmp(n, "Santa");
-				const bool byPlace = !n && game().object_position(e.npc, &at) &&
+				const bool byPlace = game().object_position(e.npc, &at) &&
 				                     (at.x - santaAt.x) * (at.x - santaAt.x) + (at.z - santaAt.z) * (at.z - santaAt.z) < 80 * 80;
 				if (!byName && !byPlace)
 					return;
 			}
-			e.text    = kLines[santaLine];
+			if (e.what == SMS_TALK_START) // each talk his next line
+				santaLine = (santaLine + 1) % kCount;
+			if (santaLine < 0)
+				santaLine = 0;
+			e.text = kLines[santaLine];
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
-			santaLine = (santaLine + 1) % kCount;
 		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
 			if (coinsStageLive) // the first of a new stage's: the last one's are gone
