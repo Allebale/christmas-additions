@@ -1429,6 +1429,7 @@ struct ChristmasAdditions : sms::Mod {
 		float hold = 0;   // a gnome holding Mario up over his head, about to throw him
 		float thrown = 0; // just threw him: not to be jumped on meanwhile (Mario may still come down near him)
 		float snowCool = 1.5f; // a gnome: till his next snowball
+		bool cornered = false; // a gnome soaked half through: he fights now, chasing Mario till one of them is done
 	};
 	std::vector<Ginger> gingers;
 	std::vector<SmsObject> gingerCoins; // the level's "Gingerbread coin N", out of reach till one is dropped
@@ -2856,7 +2857,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (!setting("enemies_once", 0))
 					g.gone -= dt;
 				if (g.gone <= 0)
-					g.at = g.target = g.home, g.chasing = false, g.wait = 1, g.wet = 0, g.push = v(0, 0, 0);
+					g.at = g.target = g.home, g.chasing = false, g.wait = 1, g.wet = 0, g.push = v(0, 0, 0), g.cornered = false;
 				continue;
 			}
 			if (g.dying > 0) { // his end: drawn as it goes, then gone
@@ -2908,7 +2909,9 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				g.hurt = 0.25f;
 				g.dry  = 4.0f;
-				if (g.kind == 0 || g.wet >= 2.0f)
+				if (g.kind == 1 && g.wet >= 2.0f)
+					g.cornered = true;
+				if (g.kind == 0 || g.cornered)
 					g.chasing = true; // and he is cross (a gnome: once soaked half through)
 				if (g.wet >= 5.0f && g.kind == 1) { // a gnome soaked through: he topples over, falling apart
 					g.dying = 0.001f, g.dieKind = 0;
@@ -3021,11 +3024,12 @@ struct ChristmasAdditions : sms::Mod {
 				continue;
 			}
 			// (a gnome: only once Mario comes close; farther off he stands and throws snowballs, below)
-			const float chaseFrom = g.kind == 1 ? 700.0f : 1200.0f, chaseTill = g.kind == 1 ? 1100.0f : 1700.0f;
-			const bool weak = g.kind == 1 && g.wet >= 2.0f; // a gnome soaked half through: cornered, he fights
+			// (a cornered gnome: from as far as he sees Mario, and on after him wherever he goes)
+			const float chaseFrom = g.kind == 1 ? 3200.0f : 1200.0f, chaseTill = g.kind == 1 ? 4500.0f : 1700.0f;
+			const bool weak = g.kind == 1 && g.cornered; // a gnome soaked half through: cornered, he fights
 			if (!g.chasing && fierce && (g.kind == 0 || weak) && d2 < chaseFrom * chaseFrom && fabsf(mdy) < 400)
 				g.chasing = true, g.kind == 1 ? gnomed(g.at) : sound(0x2826, g.at); // he's seen Mario: MSD_SE_EN_HMKRI_VO_ATTACK (a gnome: his cry)
-			if (g.chasing && (!fierce || d2 > chaseTill * chaseTill || hx * hx + hz * hz > 2500.0f * 2500.0f || fabsf(mdy) > 700)) {
+			if (g.chasing && (!fierce || d2 > chaseTill * chaseTill || (g.kind == 0 && hx * hx + hz * hz > 2500.0f * 2500.0f) || fabsf(mdy) > 700)) {
 				g.chasing = false; // too far from Mario, or from home: back
 				g.target  = g.home;
 				g.wait    = 0;
@@ -3033,8 +3037,7 @@ struct ChristmasAdditions : sms::Mod {
 			g.speed = 0;
 			if (g.thrown > 0) {
 				// just threw Mario: stands and watches him fly (chasing, he walked in under him as he came down)
-			} else if (g.kind == 1 && fierce && !g.chasing && d2 < 650.0f * 650.0f && fabsf(mdy) < 400 &&
-			           hx * hx + hz * hz < 2600.0f * 2600.0f) {
+			} else if (g.kind == 1 && fierce && !g.chasing && d2 < 650.0f * 650.0f && fabsf(mdy) < 400) {
 				// a gnome with Mario close (and still well): runs away from him, back to throwing from afar
 				const float dl = sqrtf(d2) + 0.01f;
 				if (!gingerStep(g, g.at.x - mdx / dl * 400, g.at.z - mdz / dl * 400, 560.0f, 9.0f, dt))
