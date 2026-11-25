@@ -1425,7 +1425,8 @@ struct ChristmasAdditions : sms::Mod {
 		bool chasing = false;
 		unsigned seed = 1;
 		int kind = 0; // 0 a gingerbread man, 1 a gnome
-		float hold = 0; // a gnome holding Mario up over his head, about to throw him
+		float hold = 0;   // a gnome holding Mario up over his head, about to throw him
+		float thrown = 0; // just threw him: not to be jumped on meanwhile (Mario may still come down near him)
 	};
 	std::vector<Ginger> gingers;
 	std::vector<SmsObject> gingerCoins; // the level's "Gingerbread coin N", out of reach till one is dropped
@@ -2926,7 +2927,8 @@ struct ChristmasAdditions : sms::Mod {
 			const float d2 = mdx * mdx + mdz * mdz;
 			const float hx = g.at.x - g.home.x, hz = g.at.z - g.home.z;
 			// jumped on: Mario coming down onto his head
-			if (fierce && d2 < 75.0f * 75.0f && mdy > 110 && mdy < 270 && p.velocity.y < 0) {
+			g.thrown -= dt;
+			if (fierce && g.thrown <= 0 && d2 < 75.0f * 75.0f && mdy > 110 && mdy < 270 && p.velocity.y < 0) {
 				g.dying = 0.001f, g.dieKind = 0;
 				addPuff(add(g.at, v(0, 90, 0)), 50);
 				sound(0x2803, g.at); // MSD_SE_EN_COMMON_DEAD (the watermelon's crash was too deep)
@@ -2946,6 +2948,13 @@ struct ChristmasAdditions : sms::Mod {
 					player().set_position(&at);
 					player().set_velocity(&still);
 				} else {
+					// let go well in front of him first, so Mario can't come down on him (that was a stomp: the
+					// gnome died of his own throw, Allebale)
+					SmsVec3 off = {g.at.x + fwd.x * 140, g.at.y + 200, g.at.z + fwd.z * 140}, clear = off;
+					if (game().out_of_walls)
+						game().out_of_walls(&off, 40.0f, &clear, nullptr);
+					player().set_position(&clear);
+					g.thrown = 2.0f;
 					if (player().set_yaw) // thrown the way the gnome faces, Mario facing back at him
 						player().set_yaw(atan2f(-fwd.x, -fwd.z) * 57.29578f);
 					if (player().set_status)
