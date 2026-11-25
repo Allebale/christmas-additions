@@ -414,6 +414,89 @@ void present(Mesh& m, int kind)
 	presentBox(m, v(0, H + 5, 0), v(4, 4, 4), k.ribbon); // its knot
 }
 
+// A Christmas star in place of a Shine (a tree-top star of gold): five points, bevelled (each point a ridge,
+// the middle raised front and back), in its own frame x right, y up, z toward the viewer, its middle at the
+// origin. Collected (the file has it), it is pale and see-through, as the game's own Shine is then.
+const float kStarR = 62, kStarInner = 27, kStarDepth = 17;
+void christmasStar(Mesh& m, bool collected)
+{
+	const Rgb gold = collected ? Rgb{190, 210, 240} : Rgb{240, 192, 60}, light = collected ? Rgb{220, 232, 250} : Rgb{255, 222, 110};
+	V rim[10];
+	for (int i = 0; i < 10; i++) {
+		const float a = kPi / 2 + i * kPi / 5, rr = i % 2 ? kStarInner : kStarR;
+		rim[i] = v(cosf(a) * rr, sinf(a) * rr, 0);
+	}
+	const V front = v(0, 0, kStarDepth), back = v(0, 0, -kStarDepth);
+	for (int i = 0; i < 10; i++) {
+		const V a = rim[i], b = rim[(i + 1) % 10];
+		const Rgb c = i % 2 ? gold : light; // a point's two faces catch the light apart
+		m.tri(front, a, b, c);
+		m.tri(back, b, a, c);
+	}
+	if (collected)
+		for (size_t i = 0; i < m.corners.size(); i++)
+			m.corners[i].a = 130;
+}
+
+// The HUD's picture of a Christmas star (the Shine counter's): front on, its points lit on one side, 64 x 64
+static void starPicture(std::vector<uint8_t>& px)
+{
+	const int N = 64;
+	px.assign(N * N * 4, 0);
+	for (int y = 0; y < N; y++)
+		for (int x = 0; x < N; x++) {
+			float sr = 0, sg = 0, sb = 0, sa = 0;
+			for (int sy = 0; sy < 4; sy++)
+				for (int sx = 0; sx < 4; sx++) {
+					const float fx = (x + (sx + 0.5f) / 4) / N * 2 - 1, fy = 1 - (y + (sy + 0.5f) / 4) / N * 2 - 0.04f;
+					// inside the star (a polygon of its 10 corners), and which half of a point it is in
+					float px10[10], py10[10];
+					for (int i = 0; i < 10; i++) {
+						const float an = kPi / 2 + i * kPi / 5, rr = i % 2 ? 0.40f : 0.94f;
+						px10[i] = cosf(an) * rr, py10[i] = sinf(an) * rr - 0.06f;
+					}
+					bool in = false;
+					for (int i = 0, j = 9; i < 10; j = i++)
+						if ((py10[i] > fy) != (py10[j] > fy) &&
+						    fx < (px10[j] - px10[i]) * (fy - py10[i]) / (py10[j] - py10[i]) + px10[i])
+							in = !in;
+					if (!in)
+						continue;
+					float a = atan2f(fy + 0.06f, fx) - kPi / 2;
+					while (a < 0)
+						a += 2 * kPi;
+					const float seg = kPi / 5;
+					const bool litSide = fmodf(a, 2 * seg) < seg; // each point: one half lit, one in shade
+					const float d = sqrtf(fx * fx + (fy + 0.06f) * (fy + 0.06f));
+					float shade = (litSide ? 1.1f : 0.8f) - 0.12f * d;
+					sr += fminf(255, 240 * shade), sg += fminf(255, 192 * shade), sb += fminf(255, 60 * shade), sa += 1;
+				}
+			uint8_t* o = &px[(y * N + x) * 4];
+			if (sa > 0)
+				o[0] = (uint8_t)(sr / sa), o[1] = (uint8_t)(sg / sa), o[2] = (uint8_t)(sb / sa);
+			o[3] = (uint8_t)(255 * sa / 16);
+		}
+	std::vector<uint8_t> a(N * N);
+	for (int i = 0; i < N * N; i++)
+		a[i] = px[i * 4 + 3];
+	for (int y = 0; y < N; y++) // a dark outline round it, as the HUD's own pictures have
+		for (int x = 0; x < N; x++) {
+			uint8_t* o = &px[(y * N + x) * 4];
+			int most = 0;
+			for (int dy = -2; dy <= 2; dy++)
+				for (int dx = -2; dx <= 2; dx++) {
+					const int xx = x + dx, yy = y + dy;
+					if (xx >= 0 && yy >= 0 && xx < N && yy < N && a[yy * N + xx] > most)
+						most = a[yy * N + xx];
+				}
+			if (o[3] < most) {
+				const float f = o[3] / 255.0f;
+				o[0] = (uint8_t)(o[0] * f + 60 * (1 - f)), o[1] = (uint8_t)(o[1] * f + 36 * (1 - f)), o[2] = (uint8_t)(o[2] * f + 8 * (1 - f));
+				o[3] = (uint8_t)most;
+			}
+		}
+}
+
 // The HUD's picture of one (the coin counter's coin, the blue coins' one): a present seen from the front, a little
 // from above, 64 x 64, its edges soft
 static void presentPicture(std::vector<uint8_t>& px, int kind)
@@ -2019,6 +2102,10 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		showCoinModels(true);
 		presentsHud(false);
+		starsHud(false);
+		for (size_t i = 0; i < shinesSeen.size(); i++)
+			if (shinesSeen[i].hidden)
+				parts->hide(shinesSeen[i].o, "", 0);
 	}
 	void presentsHud(bool on)
 	{
@@ -2162,6 +2249,70 @@ struct ChristmasAdditions : sms::Mod {
 			draw(santaArms[side], am);
 		}
 	}
+
+	// Shines as Christmas stars: every Shine the stage makes (SMS_EV_SHINE_SETUP) drawn as one where it is,
+	// turning, while it is out; the Shine's own model hidden; the HUD's Shine picture ("s_ic") a star too.
+	struct ShineSeen {
+		SmsObject o;
+		bool collected, hidden;
+	};
+	std::vector<ShineSeen> shinesSeen;
+	bool shinesStageLive = false, hudStar = false;
+	int shineSetups = 0, coinSetups = 0; // made since the last stage loaded
+	// a stage loaded with no Shines (or coins) of its own: the last stage's are gone
+	void staleAfterLoad()
+	{
+		if (!shineSetups)
+			shinesSeen.clear();
+		if (!coinSetups)
+			coinsSeen.clear();
+		shineSetups = coinSetups = 0;
+	}
+	SmsMesh starMesh[2] = {0, 0};
+	void starsHud(bool on)
+	{
+		if (!parts || parts->size < offsetof(SmsPartsApi, hud_picture) + sizeof(void*) || !parts->hud_picture || on == hudStar)
+			return;
+		hudStar = on;
+		if (!on) {
+			parts->hud_picture("s_ic", nullptr, 0, 0);
+			return;
+		}
+		std::vector<uint8_t> px;
+		starPicture(px);
+		parts->hud_picture("s_ic", &px[0], 64, 64);
+	}
+	void starsTick(const SmsPlayer& p)
+	{
+		const bool on = setting("stars", 1) != 0;
+		starsHud(on);
+		if (on && !starMesh[0])
+			for (int k = 0; k < 2; k++) {
+				Mesh m;
+				christmasStar(m, k == 1);
+				starMesh[k] = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+			}
+		const bool drawn = on && starMesh[1];
+		const float spin = (float)fmod(api().core->time() * 1.6, 2 * kPi);
+		const V eye = viewPoint(p);
+		for (size_t i = 0; i < shinesSeen.size(); i++) {
+			ShineSeen& sh = shinesSeen[i];
+			if (sh.hidden != drawn && parts->hide(sh.o, "", drawn ? 1 : 0) > 0)
+				sh.hidden = drawn;
+			if (!drawn || (api().actor->flags(sh.o) & (SMS_ACTOR_FLAG_DEAD | SMS_ACTOR_FLAG_HIDDEN)))
+				continue;
+			SmsVec3 at;
+			if (!game().object_position(sh.o, &at))
+				continue;
+			const float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+			if (dx * dx + dy * dy + dz * dz > 20000.0f * 20000.0f)
+				continue;
+			const float ca = cosf(spin), sa = sinf(spin);
+			const float m[3][4] = {{ca, 0, sa, at.x}, {0, 1, 0, at.y + kShineMiddle}, {-sa, 0, ca, at.z}};
+			api().models->draw(starMesh[sh.collected ? 1 : 0], SMS_FRAME_WORLD, 0, m);
+		}
+	}
+	static constexpr float kShineMiddle = 0; // a Shine's middle above its place
 
 	void bombsTick(const SmsPlayer& p)
 	{
@@ -2898,6 +3049,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (setting("baubles", 1))
 			bombsTick(p);
 		presentsTick(p);
+		starsTick(p);
 		if (setting("santa", 1))
 			santaTick(p);
 	}
@@ -2906,6 +3058,7 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		optionBool("santa_hats", "Santa hats on Piantas", true);
 		optionBool("presents", "Coins are Christmas presents (in the HUD too)", true);
+		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
 		optionBool("santa", "Santa stands where a level puts him (an NPC named Santa)", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
@@ -3077,9 +3230,19 @@ struct ChristmasAdditions : sms::Mod {
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 		});
+		on<SmsEvShineSetup>(SMS_EV_SHINE_SETUP, [this](SmsEvShineSetup& e) {
+			if (shinesStageLive) // the first of a new stage's
+				shinesSeen.clear(), shinesStageLive = false;
+			shineSetups++;
+			if (e.object && shinesSeen.size() < 256) {
+				ShineSeen sh = {e.object, e.collected != 0, false};
+				shinesSeen.push_back(sh);
+			}
+		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
 			if (coinsStageLive) // the first of a new stage's: the last one's are gone
 				coinsSeen.clear(), coinsStageLive = false;
+			coinSetups++;
 			if (e.kind >= SMS_ITEM_COIN && e.kind <= SMS_ITEM_BLUE_COIN && coinsSeen.size() < 4096) {
 				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1};
 				coinsSeen.push_back(c);
@@ -3090,7 +3253,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
@@ -3194,6 +3357,19 @@ int main(int argc, char** argv)
 		fclose(o.f);
 	}
 	if (argc > 2) { // a look at the presents (not shipped): present0..2.obj and present0..2.rgba
+		{
+			Obj o = {fopen((std::string(argv[2]) + "/star.obj").c_str(), "w"), 0};
+			Mesh m;
+			christmasStar(m, false);
+			float t[3][4];
+			frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, 0, 0)), o.add(m, t);
+			fclose(o.f);
+			std::vector<uint8_t> px;
+			starPicture(px);
+			FILE* f = fopen((std::string(argv[2]) + "/star.rgba").c_str(), "wb");
+			fwrite(&px[0], 1, px.size(), f);
+			fclose(f);
+		}
 		for (int k = 0; k < 3; k++) {
 			char name[64];
 			snprintf(name, sizeof name, "%s/present%d.obj", argv[2], k);

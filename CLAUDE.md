@@ -40,6 +40,11 @@ Next, in order:
   coin and blue coin pictures ("c_ic", "d_ic") through parts->hud_picture (game b9a9a38, SDK 664da12). Markers
   ("Gingerbread N", "Bauble N") left out.
 
+- **Shines as Christmas stars** (Nov 25, option On): SMS_EV_SHINE_SETUP's Shines drawn as a bevelled gold star
+  (pale see-through once collected), their model hidden with parts->hide; the HUD's "s_ic" a star.
+- **Santa** (Nov 25): an NPC named "Santa" (a Pianta), hidden (set_model_scale, hide_worn), Santa drawn there;
+  his lines in the game's balloon (SmsEvTalk.text, game 1b23fca), wrapped by the mod to 20 characters.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
