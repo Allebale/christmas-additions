@@ -2950,6 +2950,10 @@ struct ChristmasAdditions : sms::Mod {
 				// Mario's feet on the gnome's raised hands (about 90 up: his shoulders at 70, arms straight up), lifted a little
 				SmsVec3 at = {g.at.x + fwd.x * 8, g.at.y + 82 + 12 * k, g.at.z + fwd.z * 8}, still = {0, 0, 0};
 				if (g.hold > 0) {
+					// in the air (a jump's status), or the game stands him back on the ground under the gnome's
+					// hands each tick: he was never seen held, the gnome inside him (Allebale)
+					if (player().set_status && (p.status & 0x800u) == 0)
+						player().set_status(0x02000880, 0);
 					player().set_position(&at);
 					player().set_velocity(&still);
 				} else {
