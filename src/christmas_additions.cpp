@@ -1425,6 +1425,7 @@ struct ChristmasAdditions : sms::Mod {
 		bool chasing = false;
 		unsigned seed = 1;
 		int kind = 0; // 0 a gingerbread man, 1 a gnome
+		float hold = 0; // a gnome holding Mario up over his head, about to throw him
 	};
 	std::vector<Ginger> gingers;
 	std::vector<SmsObject> gingerCoins; // the level's "Gingerbread coin N", out of reach till one is dropped
@@ -2936,6 +2937,29 @@ struct ChristmasAdditions : sms::Mod {
 				player().set_velocity(&up);
 				continue;
 			}
+			if (g.hold > 0) { // a gnome holding Mario up: lifting him over his head, then a throw, far
+				g.hold -= dt;
+				const V fwd = v(sinf(g.yaw), 0, cosf(g.yaw));
+				const float k = 1.0f - g.hold / 0.6f;
+				SmsVec3 at = {g.at.x + fwd.x * 20, g.at.y + 150 + 90 * k, g.at.z + fwd.z * 20}, still = {0, 0, 0};
+				if (g.hold > 0) {
+					player().set_position(&at);
+					player().set_velocity(&still);
+				} else {
+					if (player().set_yaw) // thrown the way the gnome faces, Mario facing back at him
+						player().set_yaw(atan2f(-fwd.x, -fwd.z) * 57.29578f);
+					if (player().set_status)
+						player().set_status(0x208B3, 0); // the game's knocked-back fall
+					if (player().set_forward_speed)
+						player().set_forward_speed(-60.0f);
+					SmsVec3 fly = {fwd.x * 60.0f, 70.0f, fwd.z * 60.0f};
+					player().set_velocity(&fly);
+					sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
+				}
+				if (show[i])
+					drawGinger(g, 0);
+				continue;
+			}
 			if (!g.chasing && fierce && d2 < 1200.0f * 1200.0f && fabsf(mdy) < 400)
 				g.chasing = true, g.kind == 1 ? gnomed(g.at) : sound(0x2826, g.at); // he's seen Mario: MSD_SE_EN_HMKRI_VO_ATTACK (a gnome: his cry)
 			if (g.chasing && (!fierce || d2 > 1700.0f * 1700.0f || hx * hx + hz * hz > 2500.0f * 2500.0f || fabsf(mdy) > 700)) {
@@ -2960,7 +2984,11 @@ struct ChristmasAdditions : sms::Mod {
 					sound(0x3867, g.at); // MSD_SE_OBJ_SWING1
 					if (g.kind == 1)
 						gnomedRest = 0, gnomed(g.at); // gnomed
-					if (canHurt && !p.invincible) {
+					if (canHurt && !p.invincible && g.kind == 1 && player().set_position) {
+						// a gnome: picks him up over his head, then throws him (below)
+						player().hurt(1);
+						g.hold = 0.6f, g.cool = 6.0f, gingerRest = 5.0f;
+					} else if (canHurt && !p.invincible) {
 						// a point of health, then knocked back off his feet, away from him (the game's own
 						// knocked-back fall, as a wall hit too hard gives), facing him
 						player().hurt(1);
@@ -3079,6 +3107,8 @@ struct ChristmasAdditions : sms::Mod {
 			float armSwing = -swing * 0.8f * (side ? 1 : -1), armOut = 0;
 			if (g.swing > 0 && side == 1) // his right arm swung at Mario: up and forward, then down
 				armSwing = -2.4f * (g.swing / 0.35f), armOut = 0.3f;
+			if (g.hold > 0) // holding Mario up over his head: both arms straight up
+				armSwing = -3.0f, armOut = 0.25f * sgn;
 			if (g.hurt > 0) // flinching from the water: arms up over him
 				armSwing = -2.0f, armOut = 0.4f * sgn;
 			if (spread > 0) // splatted: arms flung out wide
