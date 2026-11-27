@@ -1955,7 +1955,10 @@ struct ChristmasAdditions : sms::Mod {
 			drawOn(mario, "jnt_leg_R2", sLegR);
 			drawOn(mario, "jnt_leg_L2", sLegL);
 		}
-		if (fludd && xf)
+		// the ribbon only on a FLUDD Mario wears (none before he finds it, or once a stage takes it away)
+		SmsPlayer pl = SmsPlayer();
+		pl.size      = sizeof pl;
+		if (fludd && xf && player().get && player().get(&pl) && pl.valid && pl.has_fludd)
 			drawOn(fludd, "jnt_G_main", fluddDeco);
 	}
 
