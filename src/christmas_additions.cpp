@@ -63,10 +63,18 @@ const float kPi = 3.14159265f;
 struct Mesh {
 	std::vector<SmsCorner> corners;
 	V light;
-	Mesh() : light(norm(v(0.75f, 0.5f, 0.3f))) {}
+	const float (*xf)[4]; // a frame every corner goes through first (rows x, y, z; the last column a move), or none
+	Mesh() : light(norm(v(0.75f, 0.5f, 0.3f))), xf(0) {}
+	static V through(const float (*t)[4], V p)
+	{
+		return v(t[0][0] * p.x + t[0][1] * p.y + t[0][2] * p.z + t[0][3], t[1][0] * p.x + t[1][1] * p.y + t[1][2] * p.z + t[1][3],
+		         t[2][0] * p.x + t[2][1] * p.y + t[2][2] * p.z + t[2][3]);
+	}
 
 	void tri(V a, V b, V c, Rgb col)
 	{
+		if (xf)
+			a = through(xf, a), b = through(xf, b), c = through(xf, c);
 		V n       = norm(cross(sub(b, a), sub(c, a)));
 		float lit = dot(n, light);
 		float s   = 0.55f + 0.45f * (lit > 0 ? lit : 0.0f);
@@ -968,6 +976,224 @@ void deerTail(Mesh& m)
 {
 	ellipsoid(m, v(0, -18, -10), 18, 30, 12, kDeerPale, 10, 7);
 	ellipsoid(m, v(0, -4, -6), 14, 14, 9, kDeerFur, 8, 5);
+}
+// Santa's elves (the mod's own friendly NPCs, where a level puts NPCs named "Elf N", or "Sitting elf N" on a
+// seat): Mario's size, a tunic with a zigzag hem, a black belt with a gold buckle, red and white striped
+// stockings, curly-toed shoes with bells, a zigzag collar; a head of its own (it turns and nods) with pointed
+// ears, rosy cheeks and a long floppy hat with a pompom. Their own frame: x right, y up, z the way they look,
+// the ground at y 0 (a sitting one's seat at kElfSeat).
+const Rgb kElfSkin = {244, 204, 170}, kElfCheek = {236, 140, 130}, kElfHair = {150, 92, 42}, kElfShoe = {112, 62, 34},
+          kElfBell = {240, 196, 64}, kElfStripe = {206, 30, 42}, kElfBelt = {30, 28, 30}, kElfWhite = {248, 248, 250};
+const Rgb kElfCoat[2] = {{34, 140, 66}, {200, 32, 44}}, kElfTrim[2] = {{206, 32, 44}, {34, 140, 66}};
+const float kElfSeat = 46, kElfNeckY = 112, kElfSitNeckY = 104;
+// a leg along points (hip to ankle): green thigh-high tights, then a striped stocking, then a curly shoe
+static void elfLeg(Mesh& m, V hip, V knee, V ankle, V toe, Rgb coat)
+{
+	m.cylinder(hip, knee, 9.5f, 8, coat, 10);
+	m.sphere(knee, 8, coat, 8, 5);
+	for (int i = 0; i < 4; i++) { // the stocking in bands
+		const float t0 = i / 4.0f, t1 = (i + 1) / 4.0f;
+		m.cylinder(add(knee, mul(sub(ankle, knee), t0)), add(knee, mul(sub(ankle, knee), t1)), 7.5f - i * 0.4f, 7.2f - i * 0.4f,
+		           i % 2 ? kElfWhite : kElfStripe, 10);
+	}
+	// the shoe: from the heel to a toe that curls up, a bell on its tip
+	const V fwd = norm(v(toe.x - ankle.x, 0, toe.z - ankle.z));
+	std::vector<V> c;
+	std::vector<float> r;
+	c.push_back(add(ankle, mul(fwd, -6))), r.push_back(8);
+	c.push_back(add(ankle, mul(fwd, 6))), r.push_back(9);
+	c.push_back(add(mul(add(ankle, toe), 0.5f), v(0, -1, 0))), r.push_back(7);
+	c.push_back(toe), r.push_back(4.5f);
+	c.push_back(add(toe, add(mul(fwd, 5), v(0, 7, 0)))), r.push_back(3);
+	c.push_back(add(toe, add(mul(fwd, 2), v(0, 12, 0)))), r.push_back(1.8f);
+	m.tube(c, r, kElfShoe, 9);
+	m.sphere(add(toe, add(mul(fwd, 1), v(0, 15, 0))), 3.2f, kElfBell, 6, 4);
+}
+// the body from the hips up (hips at y), its hem, belt, collar and arms reaching to `handL`, `handR`
+static void elfTorso(Mesh& m, float y, V handL, V handR, int look)
+{
+	const Rgb coat = kElfCoat[look & 1], trim = kElfTrim[look & 1];
+	m.cylinder(v(0, y - 6, 0), v(0, y + 50, 0), 19, 15, coat, 14);   // the tunic
+	m.sphere(v(0, y + 6, 1), 19, coat, 14, 8);                       // round at the hips
+	for (int k = 0; k < 12; k++) {                                   // the zigzag hem
+		const float a = 2 * kPi * k / 12, a1 = 2 * kPi * (k + 0.5f) / 12, a2 = 2 * kPi * (k + 1) / 12;
+		const V p0 = v(sinf(a) * 21, y - 2, cosf(a) * 21), p2 = v(sinf(a2) * 21, y - 2, cosf(a2) * 21);
+		const V tip = v(sinf(a1) * 23, y - 13, cosf(a1) * 23);
+		m.tri(p0, tip, p2, trim), m.tri(p0, p2, tip, trim);
+	}
+	m.cylinder(v(0, y + 16, 0), v(0, y + 23, 0), 18.5f, 18, kElfBelt, 14); // the belt
+	presentBox(m, v(0, y + 19.5f, 18.5f), v(5, 4.5f, 1.2f), kElfBell);       // its buckle
+	for (int k = 0; k < 10; k++) {                                         // the collar, points down
+		const float a = 2 * kPi * k / 10, a1 = 2 * kPi * (k + 0.5f) / 10, a2 = 2 * kPi * (k + 1) / 10;
+		const V p0 = v(sinf(a) * 15, y + 52, cosf(a) * 15), p2 = v(sinf(a2) * 15, y + 52, cosf(a2) * 15);
+		const V tip = v(sinf(a1) * 19, y + 42, cosf(a1) * 19);
+		m.tri(p0, tip, p2, k % 2 ? kElfWhite : trim), m.tri(p0, p2, tip, k % 2 ? kElfWhite : trim);
+	}
+	m.cylinder(v(0, y + 50, 0), v(0, y + 58, 0), 6.5f, 6, kElfSkin, 8); // the neck
+	for (int s = -1; s <= 1; s += 2) {
+		const V shoulder = v(s * 16.0f, y + 45, 0), hand = s < 0 ? handL : handR;
+		const V elbow = add(mul(add(shoulder, hand), 0.5f), v(s * 5.0f, 0, -3));
+		m.sphere(shoulder, 6.5f, coat, 8, 5);
+		m.cylinder(shoulder, elbow, 6, 5.5f, coat, 9);
+		m.sphere(elbow, 5.5f, coat, 7, 4);
+		m.cylinder(elbow, add(elbow, mul(sub(hand, elbow), 0.8f)), 5.5f, 5, coat, 9);
+		m.cylinder(add(elbow, mul(sub(hand, elbow), 0.72f)), add(elbow, mul(sub(hand, elbow), 0.86f)), 6.5f, 6.5f, kElfWhite, 9);
+		m.sphere(hand, 5.2f, kElfSkin, 8, 5);
+	}
+}
+void elfStanding(Mesh& m, int look)
+{
+	const Rgb coat = kElfCoat[look & 1];
+	for (int s = -1; s <= 1; s += 2)
+		elfLeg(m, v(s * 8.0f, 58, 0), v(s * 8.5f, 32, 1), v(s * 8.5f, 7, 0), v(s * 9.5f, 4, 20), coat);
+	elfTorso(m, 54, v(-21, 60, 5), v(21, 60, 5), look);
+}
+void elfSitting(Mesh& m, int look)
+{
+	const Rgb coat = kElfCoat[look & 1];
+	const float y = kElfSeat + 4;
+	for (int s = -1; s <= 1; s += 2) // thighs along the seat, shins down, feet a little apart
+		elfLeg(m, v(s * 8.0f, y, 2), v(s * 9.0f, y + 1, 30), v(s * 10.0f, 7, 36), v(s * 11.0f, 4, 55), coat);
+	elfTorso(m, y, v(-11, y + 9, 28), v(11, y + 9, 28), look); // hands on the knees
+}
+// The head about its neck (0 0 0), looking along +z
+void elfHead(Mesh& m, int look)
+{
+	const Rgb coat = kElfCoat[look & 1], trim = kElfTrim[look & 1];
+	m.sphere(v(0, 20, 1), 18, kElfSkin, 16, 10);                     // the head
+	ellipsoid(m, v(0, 15, 6), 15, 13, 14, kElfSkin, 12, 7);          // round cheeks and chin
+	m.sphere(v(0, 18, 19.5f), 3.6f, kElfCheek, 8, 5);                // the nose
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(s * 6.5f, 23, 15.5f), 2.6f, kElfBelt, 7, 4);      // eyes
+		m.sphere(v(s * 7.0f, 24, 17.5f), 0.9f, kWhite, 4, 3);
+		m.cylinder(v(s * 9.0f, 28.5f, 15), v(s * 4.0f, 29.5f, 16.5f), 1.0f, 0.8f, kElfHair, 4); // brows
+		m.sphere(v(s * 10.5f, 15, 13.5f), 3.6f, kElfCheek, 7, 4);    // rosy cheeks
+		std::vector<V> c;                                            // pointed ears out to the side
+		std::vector<float> r;
+		c.push_back(v(s * 16.0f, 20, 0)), r.push_back(4.5f);
+		c.push_back(v(s * 23.0f, 25, -2)), r.push_back(3);
+		c.push_back(v(s * 30.0f, 32, -5)), r.push_back(0.8f);
+		m.tube(c, r, kElfSkin, 7);
+		ellipsoid(m, v(s * 13.0f, 30, -4), 6, 6, 8, kElfHair, 8, 5); // hair over the ears
+	}
+	m.cylinder(v(0, 31, 4), v(0, 36, 2), 19.5f, 19.5f, kElfWhite, 16); // the hat's brim, white fur
+	std::vector<V> c;                                                // the hat: long, flopping back and over
+	std::vector<float> r;
+	c.push_back(v(0, 35, 2)), r.push_back(18.5f);
+	c.push_back(v(0, 48, -1)), r.push_back(14);
+	c.push_back(v(0, 60, -7)), r.push_back(9.5f);
+	c.push_back(v(2, 68, -16)), r.push_back(6);
+	c.push_back(v(5, 70, -27)), r.push_back(3.5f);
+	c.push_back(v(8, 64, -36)), r.push_back(1.5f);
+	m.tube(c, r, coat, 12);
+	m.cylinder(v(0, 52, -3), v(0, 55, -4), 12.5f, 12, trim, 12);     // a band round it
+	m.sphere(v(8.5f, 61, -38), 6, kElfWhite, 9, 6);                  // the pompom
+}
+
+// Santa's sleigh (the "Sleigh" marker; "Tipped sleigh": knocked over on its side, the sack and the presents
+// spilled out on the snow): its frame x right, y up, z forward, the runners on the ground at y 0, as big as
+// Christmas Mountain's (two thousand units long).
+const Rgb kSleighRed = {200, 26, 40}, kSleighDark = {150, 18, 30}, kSleighGold = {236, 190, 64}, kSack = {176, 132, 86},
+          kSackDark = {130, 94, 60}, kSeat = {120, 22, 40};
+static void sleighBody(Mesh& m)
+{
+	presentBox(m, v(0, 300, -50), v(420, 140, 800), kSleighRed);       // the body, its floor inside
+	for (int sd = -1; sd <= 1; sd += 2) { // and its sides up to the rails
+		presentBox(m, v(sd * 405.0f, 470, -50), v(15, 40, 800), kSleighRed);
+		presentBox(m, v(0, 470, -50 + sd * 785.0f), v(420, 40, 15), kSleighRed);
+	}
+	for (int sd = -1; sd <= 1; sd += 2) { // gold rails round the top (open: the floor inside, red, lower)
+		presentBox(m, v(sd * 420.0f, 528, -50), v(26, 18, 820), kSleighGold);
+		presentBox(m, v(0, 528, -50 + sd * 800.0f), v(440, 18, 26), kSleighGold);
+	}
+	for (int sd = -1; sd <= 1; sd += 2) // and round the foot
+		presentBox(m, v(sd * 425.0f, 170, -50), v(12, 14, 810), kSleighGold), presentBox(m, v(0, 170, -50 + sd * 805.0f), v(432, 14, 12), kSleighGold);
+	presentBox(m, v(0, 760, -780), v(420, 260, 90), kSleighRed);       // the seat's back, high
+	presentBox(m, v(0, 1030, -780), v(440, 20, 110), kSleighGold);
+	presentBox(m, v(0, 560, -560), v(380, 40, 160), kSeat);            // the seat, velvet
+	// the front: rising and curling back over
+	std::vector<V> c;
+	std::vector<float> r;
+	for (int s = -1; s <= 1; s += 2) {
+		c.clear(), r.clear();
+		c.push_back(v(s * 380.0f, 30, -950)), r.push_back(32);           // a runner, curling up at the front
+		c.push_back(v(s * 380.0f, 25, 200)), r.push_back(32);
+		c.push_back(v(s * 380.0f, 40, 700)), r.push_back(32);
+		c.push_back(v(s * 380.0f, 140, 1000)), r.push_back(30);
+		c.push_back(v(s * 380.0f, 340, 1080)), r.push_back(28);
+		c.push_back(v(s * 380.0f, 520, 1000)), r.push_back(26);
+		c.push_back(v(s * 380.0f, 560, 860)), r.push_back(24);
+		c.push_back(v(s * 380.0f, 470, 790)), r.push_back(22);
+		m.tube(c, r, kSleighGold, 10);
+		for (int k = 0; k < 3; k++) // struts up to the body
+			m.cylinder(v(s * 380.0f, 30, -650 + k * 520.0f), v(s * 380.0f, 170, -650 + k * 520.0f), 22, 22, kSleighGold, 8);
+		c.clear(), r.clear();                                           // the body's front curl
+		c.push_back(v(s * 300.0f, 520, 650)), r.push_back(60);
+		c.push_back(v(s * 300.0f, 700, 860)), r.push_back(55);
+		c.push_back(v(s * 300.0f, 880, 840)), r.push_back(48);
+		c.push_back(v(s * 300.0f, 930, 700)), r.push_back(38);
+		c.push_back(v(s * 300.0f, 860, 610)), r.push_back(30);
+		m.tube(c, r, kSleighRed, 12);
+		m.sphere(v(s * 300.0f, 850, 600), 34, kSleighGold, 10, 6);
+	}
+	presentBox(m, v(0, 560, 700), v(310, 120, 60), kSleighRed);         // between the curls
+	for (int s = -1; s <= 1; s += 2) // gold swirls on the sides
+		for (int k = 0; k < 3; k++)
+			m.sphere(v(s * 424.0f, 360, -520 + k * 420.0f), 46, kSleighGold, 10, 6), m.sphere(v(s * 430.0f, 360, -520 + k * 420.0f), 26, kSleighDark, 8, 5);
+}
+// the sack of presents (its bottom at the origin), and a present of `size` (one of the coins' three looks)
+static void sack(Mesh& m, float open)
+{
+	ellipsoid(m, v(0, 300, 0), 330, 300, 300, kSack, 16, 11);
+	m.cylinder(v(0, 560, 0), v(0, 640 + open * 60, 0), 120, 150 + open * 60, kSack, 14); // its neck, tied (or open)
+	m.cylinder(v(0, 560, 0), v(0, 600, 0), 130, 130, kSackDark, 14);
+	for (int k = 0; k < 5; k++) // gathered folds
+		m.cylinder(v(cosf(k * 1.26f) * 200, 120, sinf(k * 1.26f) * 200), v(cosf(k * 1.26f) * 120, 560, sinf(k * 1.26f) * 120), 30, 20, kSackDark, 6);
+}
+static void bigPresent(Mesh& m, V at, float size, float yaw, float tilt, int kind)
+{
+	// turned `yaw` about y, then tipped `tilt` about its own x; its middle `size` above `at` (half its side `size`)
+	const float k = size / kPresentHalf, c = cosf(yaw) * k, s = sinf(yaw) * k, ct = cosf(tilt), st = sinf(tilt);
+	const float t[3][4] = {{c, s * st, s * ct, at.x}, {0, k * ct, -k * st, at.y + size}, {-s, c * st, c * ct, at.z}};
+	const float (*was)[4] = m.xf;
+	if (was) { // through the mesh's frame as well
+		float both[3][4];
+		for (int i = 0; i < 3; i++)
+			for (int j = 0; j < 4; j++)
+				both[i][j] = was[i][0] * t[0][j] + was[i][1] * t[1][j] + was[i][2] * t[2][j] + (j == 3 ? was[i][3] : 0);
+		m.xf = both;
+		present(m, kind);
+	}
+	else {
+		m.xf = t;
+		present(m, kind);
+	}
+	m.xf = was;
+}
+void sleighUpright(Mesh& m)
+{
+	sleighBody(m);
+	const float t[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 440}, {0, 0, 1, -330}};
+	m.xf = t, sack(m, 0), m.xf = 0;
+	bigPresent(m, v(-220, 440, 250), 150, 0.3f, 0, 0);
+	bigPresent(m, v(230, 440, 330), 120, -0.5f, 0, 1);
+	bigPresent(m, v(40, 740, 260), 100, 0.9f, 0.2f, 2);
+}
+void sleighTipped(Mesh& m)
+{
+	// on its right side: turned about its length so its top faces -x, lying on the snow
+	const float a = 1.62f, ca = cosf(a), sa = sinf(a);
+	const float t[3][4] = {{ca, -sa, 0, -40}, {sa, ca, 0, 430}, {0, 0, 1, 0}};
+	m.xf = t, sleighBody(m), m.xf = 0;
+	// the sack thrown out, lying open on its side, presents tumbling out of it and all about
+	const float s1[3][4] = {{0, -1, 0, -1250}, {1, 0, 0, 300}, {0, 0, 1, -350}};
+	m.xf = s1, sack(m, 1), m.xf = 0;
+	static const float kSpill[][6] = {{-1950, 0, -200, 120, 0.4f, 0},   {-2250, 0, 150, 90, 1.2f, 0.4f},  {-1750, 0, 420, 100, 2.0f, 0},
+	                                  {-2500, 0, -500, 80, 0.7f, 0.9f}, {-1500, 0, -900, 110, 2.6f, 0},   {-2050, 0, -1000, 70, 0.2f, 1.2f},
+	                                  {-900, 0, 900, 95, 1.0f, 0.3f},   {-2700, 0, 600, 75, 2.9f, 0},     {-1300, 0, 1300, 85, 0.5f, 0.6f},
+	                                  {-600, 0, -1350, 100, 1.9f, 0},   {-2900, 0, -150, 65, 0.1f, 1.57f}, {-1600, 210, -150, 70, 0.8f, 0.5f}};
+	for (size_t i = 0; i < sizeof kSpill / sizeof kSpill[0]; i++)
+		bigPresent(m, v(kSpill[i][0], kSpill[i][1], kSpill[i][2]), kSpill[i][3] * 1.5f, kSpill[i][4], kSpill[i][5], (int)(i % 3));
 }
 void santaArm(Mesh& m, int side)
 {
@@ -2730,6 +2956,206 @@ struct ChristmasAdditions : sms::Mod {
 		fwd   = add(mul(f0, cp), mul(y, sp));
 		up    = add(mul(y, cp), mul(f0, -sp));
 	}
+	// Santa's elves: NPCs named "Elf N" (standing) or "Sitting elf N" (on a seat at kElfSeat), hidden as Santa
+	// is, drawn there as elves of Mario's size facing the way the level turned them. They breathe, look about, and
+	// turn their heads to Mario when he comes close; talked to, they say their lines (worried while gnomes
+	// trouble the stage, cheerful otherwise). Odd numbers wear green, even ones red.
+	struct Elf {
+		SmsObject o;
+		V at;
+		float yaw, headYaw, headPitch, phase;
+		bool sitting, hidden;
+		int look;
+	};
+	std::vector<Elf> elves;
+	int elfLooks = 0, elfLine = -1, grumpyLine = -1;
+	SmsMesh elfMesh[2][2] = {{0, 0}, {0, 0}}, elfHeadMesh[2] = {0, 0}; // [sitting][look]; heads by look
+	float elfClock = -1;
+	// the gnomes of this stage (markers "Gnome N"): while there are some, Santa, the elves and grumpy Piantas
+	// talk about them
+	int gnomeLooks = 0;
+	bool gnomeStage = false;
+	bool gnomesHere()
+	{
+		if (gnomeLooks < 8 && game().find_object) {
+			gnomeLooks++;
+			for (int i = 0; i < 32 && !gnomeStage; i++) {
+				char name[24];
+				snprintf(name, sizeof name, "Gnome %d", i);
+				gnomeStage = game().find_object(name) != 0;
+			}
+			if (gnomeStage)
+				gnomeLooks = 99;
+		}
+		return gnomeStage;
+	}
+	bool isElf(SmsObject o) const
+	{
+		for (size_t i = 0; i < elves.size(); i++)
+			if (elves[i].o == o)
+				return true;
+		return false;
+	}
+	void elfTick(const SmsPlayer& p)
+	{
+		if (elfLooks < 8 && game().find_object && game().object_position) {
+			elfLooks++;
+			for (int sit = 0; sit < 2; sit++)
+				for (int i = 0; i < 24; i++) {
+					char name[32];
+					snprintf(name, sizeof name, sit ? "Sitting elf %d" : "Elf %d", i);
+					SmsObject o = game().find_object(name);
+					SmsVec3 at;
+					if (!o || isElf(o) || !game().object_position(o, &at))
+						continue;
+					Elf e;
+					e.o = o, e.at = v(at.x, at.y, at.z), e.sitting = sit != 0, e.hidden = false, e.look = (i + 1) & 1;
+					e.yaw = objectYaw(e.at) * kPi / 180, e.headYaw = 0, e.headPitch = 0, e.phase = i * 2.3f + sit * 7.1f;
+					elves.push_back(e);
+				}
+			if (!elves.empty())
+				elfLooks = 99, info("%d elves here", (int)elves.size());
+		}
+		if (elves.empty())
+			return;
+		const double t = api().core->time();
+		float dt = elfClock < 0 ? 0.0f : (float)(t - elfClock);
+		elfClock = (float)t;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		const bool worried = gnomesHere();
+		for (size_t i = 0; i < elves.size(); i++) {
+			Elf& e = elves[i];
+			const int s = e.sitting ? 1 : 0, k = e.look;
+			if (!elfMesh[s][k]) {
+				Mesh b, h;
+				s ? elfSitting(b, k) : elfStanding(b, k);
+				elfMesh[s][k] = api().models->create(handle(), &b.corners[0], (int)b.corners.size());
+				if (!elfHeadMesh[k]) {
+					elfHead(h, k);
+					elfHeadMesh[k] = api().models->create(handle(), &h.corners[0], (int)h.corners.size());
+				}
+				if (!elfMesh[s][k] || !elfHeadMesh[k])
+					warn("too few models left for the elves (the game keeps 64 for all mods)");
+			}
+			if (!e.hidden && api().actor->set_model_scale && api().actor->set_model_scale(e.o, 0.001f)) {
+				e.hidden = true;
+				if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
+					for (int w = 0; w < 4; w++)
+						parts->hide_worn(e.o, w, 1);
+			}
+			const float ft = (float)t + e.phase;
+			// looking about (worried ones glance about more and hang their heads now and then), or at Mario
+			float wantYaw = 0.45f * sinf(ft * 0.37f) + 0.15f * sinf(ft * 1.1f), wantPitch = 0.06f * sinf(ft * 0.6f);
+			if (worried && fmodf(ft, 9.0f) > 6.0f)
+				wantPitch = -0.38f, wantYaw *= 0.3f;
+			const float dx = p.position.x - e.at.x, dz = p.position.z - e.at.z;
+			if (dx * dx + dz * dz < 700.0f * 700.0f && fabsf(p.position.y - e.at.y) < 300) {
+				float a = atan2f(dx, dz) - e.yaw;
+				while (a > kPi) a -= 2 * kPi;
+				while (a < -kPi) a += 2 * kPi;
+				wantYaw = fmaxf(-1.2f, fminf(1.2f, a)), wantPitch = 0.15f;
+			}
+			e.headYaw += (wantYaw - e.headYaw) * fminf(dt * 3, 1);
+			e.headPitch += (wantPitch - e.headPitch) * fminf(dt * 3, 1);
+			const float breath = 1 + 0.02f * sinf(ft * 2.0f);
+			V right, u, fwd;
+			deerFrame(e.yaw, 0, right, u, fwd);
+			const float bm[3][4] = {{right.x, 0, fwd.x, e.at.x}, {0, breath, 0, e.at.y}, {right.z, 0, fwd.z, e.at.z}};
+			draw(elfMesh[s][k], bm);
+			V hr, hu, hf;
+			deerFrame(e.yaw + e.headYaw, e.headPitch, hr, hu, hf);
+			const V neck = add(e.at, v(0, (e.sitting ? kElfSitNeckY : kElfNeckY) * breath, 0));
+			const float hm[3][4] = {{hr.x, hu.x, hf.x, neck.x}, {hr.y, hu.y, hf.y, neck.y}, {hr.z, hu.z, hf.z, neck.z}};
+			draw(elfHeadMesh[k], hm);
+		}
+	}
+
+	// Santa's sleigh: where a level puts an invisible coin named "Sleigh" (upright, presents in it) or "Tipped
+	// sleigh" (knocked over, its sack and presents spilled on the snow), turned as the coin is
+	SmsMesh sleighMesh[2] = {0, 0};
+	struct SleighAt {
+		V at;
+		float yaw;
+		int kind;
+	};
+	std::vector<SleighAt> sleighs;
+	int sleighLooks = 0;
+	void sleighTick(const SmsPlayer& p)
+	{
+		if (sleighLooks < 8 && game().find_object && game().object_position) {
+			sleighLooks++;
+			static const char* const kNames[2] = {"Sleigh", "Tipped sleigh"};
+			for (int k = 0; k < 2; k++) {
+				SmsObject o = game().find_object(kNames[k]);
+				SmsVec3 at;
+				if (!o || !game().object_position(o, &at))
+					continue;
+				SleighAt s;
+				s.at = v(at.x, at.y, at.z), s.yaw = objectYaw(s.at) * kPi / 180, s.kind = k;
+				sleighs.push_back(s);
+			}
+			if (!sleighs.empty())
+				sleighLooks = 99, info("Santa's sleigh is here");
+		}
+		const V eye = viewPoint(p);
+		for (size_t i = 0; i < sleighs.size(); i++) {
+			const SleighAt& s = sleighs[i];
+			if (!sleighMesh[s.kind]) {
+				Mesh m;
+				s.kind ? sleighTipped(m) : sleighUpright(m);
+				sleighMesh[s.kind] = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+				if (!sleighMesh[s.kind])
+					warn("too few models left for Santa's sleigh (the game keeps 64 for all mods)");
+			}
+			const float dx = s.at.x - eye.x, dz = s.at.z - eye.z;
+			if (dx * dx + dz * dz > 30000.0f * 30000.0f)
+				continue;
+			V right, u, fwd;
+			deerFrame(s.yaw, 0, right, u, fwd);
+			const float m[3][4] = {{right.x, 0, fwd.x, s.at.x}, {0, 1, 0, s.at.y}, {right.z, 0, fwd.z, s.at.z}};
+			draw(sleighMesh[s.kind], m);
+		}
+	}
+
+	// what an elf or a grumpy Pianta (an NPC named "Grumpy Pianta N") says, or 0 for other NPCs
+	const char* friendTalk(SmsObject npc, bool start)
+	{
+		const char* n = game().object_name ? game().object_name(npc) : nullptr;
+		bool elf = isElf(npc) || (n && (!strncmp(n, "Elf ", 4) || !strncmp(n, "Sitting elf ", 12)));
+		if (!elf && !(n && !strncmp(n, "Grumpy Pianta", 13))) {
+			SmsVec3 at; // the same NPC may come as another handle: an elf where it stands
+			if (!game().object_position(npc, &at))
+				return 0;
+			for (size_t i = 0; i < elves.size() && !elf; i++)
+				elf = (at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60;
+			if (!elf)
+				return 0;
+		}
+		static const char* const kElfWorried[] = {
+		    "The gnomes won't let us into the workshop! How will we make the presents?",
+		    "If we make no presents, the children will be so sad on Christmas morning...",
+		    "My teddy bear is half sewn on my bench, and I can't even get to it!",
+		    "Every child should get a present. Please help us, Mario!"};
+		static const char* const kElfHappy[] = {"Back to the workshop! There are so many presents to wrap!",
+		                                         "Merry Christmas, Mario! Want to help us paint toy trains?",
+		                                         "The children are going to love this year's presents!"};
+		static const char* const kGrumpy[] = {
+		    "Those gnomes are so mean! They threw snowballs at me all morning!",
+		    "I sat down to eat and a gnome threw a snowball into my surstromming!",
+		    "They are always causing trouble. Someone should teach them a lesson!",
+		    "A gnome stole my shrimp and laughed at me. The nerve!"};
+		static const char* const kCalm[] = {"Ahh, peace and quiet at last. Pass the surstromming!",
+		                                    "Shrimp, herring and lobster. Now THAT is Christmas!"};
+		const bool g = gnomesHere();
+		const char* const* lines = elf ? (g ? kElfWorried : kElfHappy) : (g ? kGrumpy : kCalm);
+		const int count = elf ? (g ? 4 : 3) : (g ? 4 : 2);
+		int& at = elf ? elfLine : grumpyLine;
+		if (start)
+			at = (at + 1) % count;
+		return lines[at < 0 ? 0 : at % count];
+	}
+
 	// what a reindeer does when Mario talks to it (its name first), or 0 when the NPC is none of them
 	const char* deerTalk(SmsObject npc, bool start)
 	{
@@ -3660,7 +4086,7 @@ struct ChristmasAdditions : sms::Mod {
 			for (int i = 0; i < n; i++) {
 				SmsObject o = found[i];
 				float m[3][4];
-				if (o == santaObj || isDeer(o) || !named(o, kMonte) || !parts->joint(o, "kubi", m))
+				if (o == santaObj || isDeer(o) || isElf(o) || !named(o, kMonte) || !parts->joint(o, "kubi", m))
 					continue;
 				if (hats) {
 					if (canBare && !bare.count(o)) {
@@ -3758,7 +4184,7 @@ struct ChristmasAdditions : sms::Mod {
 		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty())
 			musicStart();
 		if (setting("santa", 1))
-			santaTick(p), deerTick(p);
+			santaTick(p), deerTick(p), elfTick(p), sleighTick(p);
 	}
 
 	int load() override
@@ -3768,7 +4194,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
-		optionBool("santa", "Santa and his reindeer, where a level puts NPCs named Santa or Reindeer", true);
+		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
 		optionBool("exit_return", "Back through a level's door, start beside it", true);
@@ -3917,6 +4343,10 @@ struct ChristmasAdditions : sms::Mod {
 				e.text = wrap20(does);
 				return;
 			}
+			if (const char* says = friendTalk(e.npc, e.what == SMS_TALK_START)) { // an elf, a grumpy Pianta
+				e.text = wrap20(says);
+				return;
+			}
 			if (!santaHere)
 				return;
 			if (e.npc != santaObj) { // the same NPC may come as another handle: by its name, or where it stands
@@ -3928,11 +4358,19 @@ struct ChristmasAdditions : sms::Mod {
 				if (!byName && !byPlace)
 					return;
 			}
+			// with gnomes about (on the castle's roof), he asks Mario to chase them off
+			static const char* const kGnomeLines[] = {
+			    "Mario! Thank goodness! The gnomes on the castle roof pelted me with snowballs!",
+			    "They tipped my sleigh over too! My elves are too scared to go to the workshop.",
+			    "Please chase the gnomes off the roof, so my elves can make presents again!",
+			    "Or else there will be no presents this Christmas! Ho... ho... oh dear."};
+			const bool gnomes = gnomesHere();
+			const int count = gnomes ? 4 : kCount;
 			if (e.what == SMS_TALK_START) // each talk his next line
-				santaLine = (santaLine + 1) % kCount;
-			if (santaLine < 0)
+				santaLine = (santaLine + 1) % count;
+			if (santaLine < 0 || santaLine >= count)
 				santaLine = 0;
-			e.text = wrap20(kLines[santaLine]);
+			e.text = wrap20(gnomes ? kGnomeLines[santaLine] : kLines[santaLine]);
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 		});
@@ -3974,7 +4412,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, deer.clear(), deerLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
@@ -4094,6 +4532,36 @@ int main(int argc, char** argv)
 		for (int s = -1; s <= 1; s += 2)
 			frameAt(t, v(0, R, 0), v(0, 0, R), v(R, 0, 0), v(0.42f * R * s, 0.16f * R, 0)), o.add(foot, t);
 		fclose(o.f);
+	}
+	{ // the elves (green), standing and sitting (the seat at kElfSeat), and a reindeer, and the sleighs
+		const char* const kFiles[5] = {"elf.obj", "elf-sitting.obj", "reindeer.obj", "sleigh.obj", "sleigh-tipped.obj"};
+		const char* const kWhat[5] = {"an elf", "an elf sitting", "a reindeer", "Santa's sleigh", "Santa's sleigh tipped over"};
+		for (int k = 0; k < 5; k++) {
+			Obj o = {fopen((dir + "/" + kFiles[k]).c_str(), "w"), 0};
+			if (!o.f)
+				return 1;
+			fprintf(o.f, "# Christmas Additions: %s (made by tools/editor-models.sh)\n", kWhat[k]);
+			float t[3][4];
+			Mesh a, b, c, d;
+			if (k < 2) {
+				k ? elfSitting(a, 1) : elfStanding(a, 1);
+				elfHead(b, 1);
+				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, 0, 0)), o.add(a, t);
+				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, k ? kElfSitNeckY : kElfNeckY, 0)), o.add(b, t);
+			}
+			else if (k == 2) {
+				deerBody(a), deerNeck(b), deerHead(c, false), deerTail(d);
+				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, 0, 0)), o.add(a, t);
+				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, kDeerShoulderY, kDeerShoulderZ)), o.add(b, t);
+				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, kDeerShoulderY + kDeerNeckY, kDeerShoulderZ + kDeerNeckZ)), o.add(c, t);
+				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, kDeerTailY, kDeerTailZ)), o.add(d, t);
+			}
+			else {
+				k == 3 ? sleighUpright(a) : sleighTipped(a);
+				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, 0, 0)), o.add(a, t);
+			}
+			fclose(o.f);
+		}
 	}
 	if (argc > 2) { // a look at the presents (not shipped): present0..2.obj and present0..2.rgba
 		{

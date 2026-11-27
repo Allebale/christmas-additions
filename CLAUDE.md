@@ -48,6 +48,12 @@ Next, in order:
   hidden as Santa is; a reindeer drawn there (body, neck, head, tail: 4 models), facing the object's turn, breathing,
   looking about, grazing every 14 s, tail flicks, head to Mario when close; talked to, a line of what it does.
   Under the "santa" option. Christmas Mountain's stable has 6 (the generator's blocky ones gone).
+- **Elves, the sleigh, gnome talk** (Nov 28): NPCs named "Elf N" / "Sitting elf N" (seat at kElfSeat 46) drawn
+  as Mario-sized elves (odd green, even red; body and head models), invisible coins "Sleigh" / "Tipped sleigh"
+  drawn as Santa's sleigh (tipped: on its side, sack and presents spilled); no collision. While a stage has "Gnome N"
+  markers, Santa asks Mario to chase the gnomes off the roof, elves worry, NPCs named "Grumpy Pianta N" complain
+  (their lines replaced). All under the "santa" option. Mesh has an optional frame (xf) for turned pieces.
+  Christmas Mountain episode 1: tipped sleigh, Santa in the stable, elves and Piantas at the awnings.
 
 ## Later (Allebale, Nov 20: "add later")
 

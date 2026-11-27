@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes mod/editor/gingerbread.obj and bauble.obj (the world editor's look of this mod's enemies) from the
+# Writes mod/editor/*.obj (the world editor's look of this mod's enemies) from the
 # same code the game draws them with. Run it after changing their looks, and commit the files.
 set -e
 cd "$(dirname "$0")/.."
