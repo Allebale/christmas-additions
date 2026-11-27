@@ -1662,8 +1662,11 @@ struct ChristmasAdditions : sms::Mod {
 		snowyGround = game().find_object("Snowy ground") != nullptr;
 		snowfall    = game().find_object("Snowfall") != nullptr;
 		icyGround   = game().find_object("Icy ground") != nullptr;
-		if (snowyGround || snowfall || icyGround)
+		if (snowyGround || snowfall || icyGround) {
 			markerLooks = 99; // found: done for this stage
+			info("this stage's markers:%s%s%s", snowyGround ? " Snowy ground" : "", snowfall ? " Snowfall" : "",
+			     icyGround ? " Icy ground" : "");
+		}
 	}
 
 	// Ice ("ice", Off): in a level marked "Icy ground", its ground of the World editor's Ice type (the game's
@@ -1674,6 +1677,7 @@ struct ChristmasAdditions : sms::Mod {
 		float px = 0, pz = 0, gx = 0, gz = 0;
 	} skate;
 	static const uint32_t kIceType = 0x0003;
+	uint32_t lastFloorType = 0xFFFFFFFFu; // the ground type under Mario last logged
 	bool onIce(const SmsPlayer& m)
 	{
 		if (m.on_yoshi || m.in_water || m.position.y > m.floor.y + 12.0f || !game().ground)
@@ -1681,7 +1685,14 @@ struct ChristmasAdditions : sms::Mod {
 		SmsGround g = SmsGround();
 		g.size      = sizeof g;
 		const SmsVec3 at = {m.position.x, m.position.y + 30.0f, m.position.z};
-		return game().ground(&at, &g) && !g.water && (g.floor_type & 0xFF0F) == kIceType;
+		if (!game().ground(&at, &g) || g.water)
+			return false;
+		if (g.floor_type != lastFloorType) { // (what he walks on, for a level's maker)
+			lastFloorType = g.floor_type;
+			info("ice: ground type 0x%04X under Mario%s", (unsigned)g.floor_type,
+			     (g.floor_type & 0xFF0F) == kIceType ? " (ice)" : "");
+		}
+		return (g.floor_type & 0xFF0F) == kIceType;
 	}
 	// Mario carried on from where he was to (tx, tz) a little at a time, kept out of walls; a wall takes the
 	// way into it out of the glide
