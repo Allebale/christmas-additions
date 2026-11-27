@@ -1517,7 +1517,7 @@ struct ChristmasAdditions : sms::Mod {
 	// ---------------------------------------------------------------- snow
 	SmsTexture printTex = 0, puffTex = 0, flakeTex = 0, puddleTex = 0;
 	std::vector<Puddle> puddles;
-	bool snowyGround = false, snowfall = false; // this stage's markers
+	bool snowyGround = false, snowfall = false, icyGround = false; // this stage's markers
 	int markerLooks = 0;                         // looked for them this many times this stage
 	float now = 0;
 	std::vector<Print> prints;
@@ -1661,14 +1661,96 @@ struct ChristmasAdditions : sms::Mod {
 		markerLooks++;
 		snowyGround = game().find_object("Snowy ground") != nullptr;
 		snowfall    = game().find_object("Snowfall") != nullptr;
-		if (snowyGround || snowfall)
+		icyGround   = game().find_object("Icy ground") != nullptr;
+		if (snowyGround || snowfall || icyGround)
 			markerLooks = 99; // found: done for this stage
+	}
+
+	// Ice ("ice", Off): in a level marked "Icy ground", its ground of the World editor's Ice type (the game's
+	// "never slips", 0x0003) is slippery. Mario keeps going the way he was, turning to where he runs only
+	// slowly, and glides on after he lets go, as on FLUDD Weapons' black goop but at his own speed.
+	struct Skate {
+		bool have = false, gliding = false;
+		float px = 0, pz = 0, gx = 0, gz = 0;
+	} skate;
+	static const uint32_t kIceType = 0x0003;
+	bool onIce(const SmsPlayer& m)
+	{
+		if (m.on_yoshi || m.in_water || m.position.y > m.floor.y + 12.0f || !game().ground)
+			return false;
+		SmsGround g = SmsGround();
+		g.size      = sizeof g;
+		const SmsVec3 at = {m.position.x, m.position.y + 30.0f, m.position.z};
+		return game().ground(&at, &g) && !g.water && (g.floor_type & 0xFF0F) == kIceType;
+	}
+	// Mario carried on from where he was to (tx, tz) a little at a time, kept out of walls; a wall takes the
+	// way into it out of the glide
+	void skateTo(const SmsPlayer& m, float tx, float tz)
+	{
+		const bool walls = game().size >= offsetof(SmsGameApi, out_of_walls) + sizeof(void*) && game().out_of_walls;
+		float x = m.position.x, z = m.position.z;
+		const float ax = tx - x, az = tz - z, along = sqrtf(ax * ax + az * az);
+		const int steps = along > 18.0f ? (int)(along / 18.0f) + 1 : 1;
+		for (int k = 0; k < steps; k++) {
+			float nx = x + ax / steps, nz = z + az / steps;
+			bool hit = false;
+			static const float kHeights[2] = {30.0f, 80.0f};
+			for (int h = 0; walls && h < 2; h++) {
+				const SmsVec3 at = {nx, m.position.y + kHeights[h], nz};
+				SmsVec3 out, n;
+				if (!game().out_of_walls(&at, 50.0f, &out, &n))
+					continue;
+				nx = out.x, nz = out.z;
+				const float into = skate.gx * n.x + skate.gz * n.z;
+				if (into < 0.0f)
+					skate.gx -= n.x * into, skate.gz -= n.z * into;
+				hit = true;
+			}
+			x = nx, z = nz;
+			if (hit)
+				break;
+		}
+		const SmsVec3 to = {x, m.position.y, z};
+		player().set_position(&to);
+	}
+	void ice(float dt)
+	{
+		SmsPlayer m;
+		memset(&m, 0, sizeof m);
+		m.size = sizeof m;
+		if (!icyGround || config().get_int(handle(), "ice", 0) == 0 || !player().get || !player().get(&m) || !m.valid ||
+		    !player().set_position) {
+			skate.have = skate.gliding = false;
+			return;
+		}
+		const float dx = m.position.x - skate.px, dz = m.position.z - skate.pz;
+		const bool sane = skate.have && fabsf(dx) < 300.0f && fabsf(dz) < 300.0f;
+		const bool air  = m.position.y > m.floor.y + 12.0f && !m.in_water;
+		if (sane && !air && onIce(m)) {
+			if (!skate.gliding)
+				skate.gx = dx, skate.gz = dz, skate.gliding = true;
+			// his own steps change the glide only slowly: half way in 0.6 s
+			const float k = 1.0f - powf(0.5f, dt / 0.6f);
+			skate.gx += (dx - skate.gx) * k;
+			skate.gz += (dz - skate.gz) * k;
+		} else if (sane && skate.gliding && air) {
+			// off the ice in a jump: on as the game moves him
+			skate.gliding = false;
+		} else
+			skate.gliding = false;
+		if (skate.gliding && (fabsf(skate.gx) > 0.05f || fabsf(skate.gz) > 0.05f)) {
+			skateTo(m, skate.px + skate.gx, skate.pz + skate.gz);
+			player().get(&m);
+		}
+		skate.px = m.position.x, skate.pz = m.position.z;
+		skate.have = true;
 	}
 
 	void snow(float dt)
 	{
 		now += dt;
 		lookForMarkers();
+		ice(dt);
 		const bool stepsOn = config().get_int(handle(), "snow_steps", 1) != 0;
 		const int fall     = config().get_int(handle(), "snowfall", 1); // 0 off, 1 snowy levels, 2 everywhere
 		SmsPlayer p;
@@ -3379,11 +3461,13 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("gingerbread_chase", "Gingerbread men chase and hit Mario (jump on them)", true);
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
+		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
 		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
 
 		// snow: the stage's markers looked for again, its prints and puffs gone with it
 		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) {
-			markerLooks = 0, snowyGround = snowfall = false;
+			markerLooks = 0, snowyGround = snowfall = icyGround = false;
+			skate = Skate();
 			prints.clear(), puffs.clear(), lastValid = false;
 		});
 		if (SMS_API_HAS(&api(), models)) {
