@@ -44,6 +44,10 @@ Next, in order:
   (pale see-through once collected), their model hidden with parts->hide; the HUD's "s_ic" a star.
 - **Santa** (Nov 25): an NPC named "Santa" (a Pianta), hidden (set_model_scale, hide_worn), Santa drawn there;
   his lines in the game's balloon (SmsEvTalk.text, game 1b23fca), wrapped by the mod to 20 characters.
+- **Reindeer** (Nov 27): NPCs named "Reindeer Dasher" (Dancer, Prancer, Vixen, Comet, Cupid, Donner, Blitzen),
+  hidden as Santa is; a reindeer drawn there (body, neck, head, tail: 4 models), facing the object's turn, breathing,
+  looking about, grazing every 14 s, tail flicks, head to Mario when close; talked to, a line of what it does.
+  Under the "santa" option. Christmas Mountain's stable has 6 (the generator's blocky ones gone).
 
 ## Later (Allebale, Nov 20: "add later")
 

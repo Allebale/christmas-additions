@@ -846,6 +846,129 @@ void santaBody(Mesh& m)
 	m.sphere(c.back(), 9, kFur, 10, 6);                       // its bobble
 }
 // an arm from its shoulder (at the origin), down to a white-gloved hand: side -1 left, +1 right
+// The reindeer by Santa's stable (the mod's own friendly NPCs, standing where a level puts NPCs named
+// "Reindeer <name>"): a deer's barrel of a body on slim legs with dark hooves, a pale ruff under the neck and a
+// white rump, and a head of its own (it turns, looks about and grazes) with branching antlers; a short white
+// tail that flicks. Their own frame: x right, y up, z the way they look; the ground at y 0.
+const Rgb kDeerFur = {128, 92, 62}, kDeerLeg = {78, 58, 42}, kDeerHoof = {40, 32, 28},
+          kDeerPale = {226, 212, 188}, kDeerMuzzle = {150, 116, 86}, kDeerNose = {38, 30, 28}, kDeerEye = {18, 14, 12},
+          kDeerAntler = {196, 170, 128}, kDeerRuff = {206, 186, 156}, kDeerEar = {110, 80, 56};
+// a ball stretched to radii (rx, ry, rz)
+void ellipsoid(Mesh& m, V c, float rx, float ry, float rz, Rgb col, int seg = 14, int rings = 9)
+{
+	for (int i = 0; i < rings; i++) {
+		float a0 = kPi * i / rings - kPi / 2, a1 = kPi * (i + 1) / rings - kPi / 2;
+		for (int k = 0; k < seg; k++) {
+			float b0 = 2 * kPi * k / seg, b1 = 2 * kPi * (k + 1) / seg;
+			V p00 = add(c, v(cosf(a0) * cosf(b0) * rx, sinf(a0) * ry, cosf(a0) * sinf(b0) * rz));
+			V p01 = add(c, v(cosf(a0) * cosf(b1) * rx, sinf(a0) * ry, cosf(a0) * sinf(b1) * rz));
+			V p10 = add(c, v(cosf(a1) * cosf(b0) * rx, sinf(a1) * ry, cosf(a1) * sinf(b0) * rz));
+			V p11 = add(c, v(cosf(a1) * cosf(b1) * rx, sinf(a1) * ry, cosf(a1) * sinf(b1) * rz));
+			m.quad(p00, p10, p11, p01, col);
+		}
+	}
+}
+const float kDeerShoulderY = 340, kDeerShoulderZ = 150, kDeerNeckY = 130, kDeerNeckZ = 105, kDeerTailY = 335, kDeerTailZ = -232;
+void deerBody(Mesh& m)
+{
+	ellipsoid(m, v(0, 305, 0), 92, 100, 205, kDeerFur, 18, 11);      // the barrel
+	ellipsoid(m, v(0, 318, 130), 90, 112, 105, kDeerFur, 16, 10);    // the chest, deep
+	ellipsoid(m, v(0, 312, -140), 88, 102, 95, kDeerFur, 16, 10);    // the haunches
+	ellipsoid(m, v(0, 268, 20), 70, 52, 170, kDeerPale, 14, 8);      // a paler belly
+	ellipsoid(m, v(0, 318, -205), 62, 78, 38, kDeerPale, 12, 8);     // the white rump
+	std::vector<V> c;
+	std::vector<float> r;
+	// legs: a thick upper leg, a slim shank, a knobbly joint, a hoof split in two
+	for (int k = 0; k < 4; k++) {
+		const float sx = (k & 1) ? 1.0f : -1.0f, front = k < 2 ? 1.0f : 0.0f;
+		const float x = 48 * sx, z = front ? 150.0f : -150.0f;
+		c.clear(), r.clear();
+		if (front) {
+			c.push_back(v(x, 290, z - 5)), r.push_back(38);
+			c.push_back(v(x, 200, z + 5)), r.push_back(26);
+			c.push_back(v(x * 0.95f, 140, z + 8)), r.push_back(17);
+			c.push_back(v(x * 0.95f, 125, z + 8)), r.push_back(19);  // the knee
+			c.push_back(v(x * 0.92f, 60, z + 6)), r.push_back(12);
+			c.push_back(v(x * 0.92f, 26, z + 12)), r.push_back(13);
+		}
+		else {
+			c.push_back(v(x, 300, z + 10)), r.push_back(48);
+			c.push_back(v(x, 220, z - 20)), r.push_back(32);
+			c.push_back(v(x * 0.95f, 160, z - 45)), r.push_back(17);
+			c.push_back(v(x * 0.95f, 145, z - 48)), r.push_back(18);  // the hock
+			c.push_back(v(x * 0.92f, 70, z - 22)), r.push_back(12);
+			c.push_back(v(x * 0.92f, 26, z - 10)), r.push_back(13);
+		}
+		std::vector<V> up(c.begin(), c.begin() + 3), low(c.begin() + 2, c.end());
+		std::vector<float> ru(r.begin(), r.begin() + 3), rl(r.begin() + 2, r.end());
+		m.tube(up, ru, kDeerFur, 12);
+		m.tube(low, rl, kDeerLeg, 10);
+		const V foot = c.back();
+		for (int h = -1; h <= 1; h += 2) { // the cloven hoof
+			const V at = add(foot, v(h * 6.0f, 0, 6));
+			m.cylinder(v(at.x, 0, at.z), v(at.x, 26, at.z - 4), 10, 8, kDeerHoof, 8);
+			m.sphere(v(at.x, 4, at.z + 6), 9, kDeerHoof, 8, 5);
+		}
+		ellipsoid(m, add(foot, v(0, 18, -2)), 16, 14, 16, kDeerPale, 10, 6); // a pale band above the hoof
+	}
+}
+// The neck, about the shoulder (0 0 0), up and forward to the head's joint (kDeerNeckY, kDeerNeckZ); the pale
+// ruff hanging under it
+void deerNeck(Mesh& m)
+{
+	std::vector<V> c;
+	std::vector<float> r;
+	c.push_back(v(0, -10, -12)), r.push_back(80);
+	c.push_back(v(0, 55, 55)), r.push_back(66);
+	c.push_back(v(0, 105, 90)), r.push_back(54);
+	c.push_back(v(0, kDeerNeckY + 15, kDeerNeckZ + 8)), r.push_back(46);
+	m.tube(c, r, kDeerFur, 14);
+	ellipsoid(m, v(0, 5, 72), 60, 84, 56, kDeerRuff, 14, 9);
+	ellipsoid(m, v(0, -40, 60), 42, 46, 36, kDeerRuff, 10, 6);
+}
+// The head, about its neck joint (0 0 0): it looks along +z
+void deerHead(Mesh& m, bool redNose)
+{
+	ellipsoid(m, v(0, 22, 20), 46, 46, 56, kDeerFur, 16, 10);        // the skull
+	std::vector<V> c;
+	std::vector<float> r;
+	c.push_back(v(0, 18, 45)), r.push_back(40);
+	c.push_back(v(0, 6, 105)), r.push_back(32);
+	c.push_back(v(0, -4, 148)), r.push_back(27);
+	m.tube(c, r, kDeerMuzzle, 14, false);                              // the long face
+	ellipsoid(m, v(0, -4, 148), 28, 26, 24, kDeerMuzzle, 12, 8);
+	ellipsoid(m, v(0, -18, 138), 22, 12, 22, kDeerPale, 10, 6);      // the chin, pale
+	ellipsoid(m, v(0, 0, 166), redNose ? 20.0f : 18.0f, redNose ? 18.0f : 13, redNose ? 16.0f : 10,
+	          redNose ? Rgb{220, 24, 28} : kDeerNose, 10, 7);          // the nose
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(s * 36.0f, 34, 58), 8, kDeerEye, 8, 6);            // dark eyes
+		m.sphere(v(s * 38.0f, 37, 60), 2.5f, kWhite, 5, 3);           // a gleam
+		// ears: long leaves out to the side, a little back
+		ellipsoid(m, v(s * 62.0f, 48, 8), 30, 9, 14, kDeerEar, 10, 6);
+		ellipsoid(m, v(s * 64.0f, 49, 10), 22, 5, 8, kDeerPale, 8, 4);
+		// antlers: a beam up, back and out, curving forward at the top, with tines
+		const float x = (float)s;
+		c.clear(), r.clear();
+		c.push_back(v(x * 22, 58, 18)), r.push_back(10);
+		c.push_back(v(x * 40, 140, 0)), r.push_back(8.5f);
+		c.push_back(v(x * 75, 230, -30)), r.push_back(7.5f);
+		c.push_back(v(x * 95, 310, -10)), r.push_back(6.5f);
+		c.push_back(v(x * 90, 375, 40)), r.push_back(5);
+		c.push_back(v(x * 72, 410, 85)), r.push_back(3);
+		m.tube(c, r, kDeerAntler, 8);
+		m.cylinder(v(x * 32, 105, 8), v(x * 26, 128, 85), 6, 2.5f, kDeerAntler, 6);    // the brow tine, forward
+		m.cylinder(v(x * 30, 115, 30), v(x * 12, 120, 82), 4, 2, kDeerAntler, 6);       // a little shovel by it
+		m.cylinder(v(x * 70, 220, -26), v(x * 72, 262, 50), 5.5f, 2.5f, kDeerAntler, 6); // the bez tine
+		m.cylinder(v(x * 93, 300, -12), v(x * 132, 350, 22), 5, 2, kDeerAntler, 6);      // out the back of the top
+		m.cylinder(v(x * 92, 360, 25), v(x * 120, 405, 55), 4.5f, 2, kDeerAntler, 6);
+		m.cylinder(v(x * 88, 385, 52), v(x * 98, 440, 70), 4, 1.8f, kDeerAntler, 6);
+	}
+}
+void deerTail(Mesh& m)
+{
+	ellipsoid(m, v(0, -18, -10), 18, 30, 12, kDeerPale, 10, 7);
+	ellipsoid(m, v(0, -4, -6), 14, 14, 9, kDeerFur, 8, 5);
+}
 void santaArm(Mesh& m, int side)
 {
 	V hand = v(14.0f * side, -58, 8);
@@ -2470,6 +2593,196 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// The reindeer: NPCs named "Reindeer <name>" (Piantas, say, whose own models are hidden), each drawn as a
+	// reindeer where it stands, facing the way the level turned it. They stay put: they breathe, look about, now
+	// and then lower their heads to graze, flick their tails, and turn their heads to Mario when he comes close.
+	// Talked to, the balloon says what they do (their names first).
+	struct Deer {
+		SmsObject o;
+		const char* name;
+		V at;
+		float yaw, headYaw, headPitch, graze, phase, tail;
+		bool hidden;
+	};
+	std::vector<Deer> deer;
+	int deerLooks = 0, deerLine = -1;
+	SmsMesh deerMesh[4] = {0, 0, 0, 0}; // body, neck, head, tail
+	float deerClock = -1;
+	static const char* const* deerNames()
+	{
+		static const char* const k[] = {"Dasher", "Dancer", "Prancer", "Vixen", "Comet", "Cupid", "Donner", "Blitzen", 0};
+		return k;
+	}
+	// the way the level turned it (degrees about y), from the stage's objects where it stands; 0 if not found
+	float objectYaw(const V& at)
+	{
+		SmsObjectInfo oi;
+		for (int i = 0;; i++) {
+			memset(&oi, 0, sizeof oi);
+			oi.size = sizeof oi;
+			if (!game().object_info || !game().object_info(0, 0xFFFFFFFFu, "", i, &oi))
+				return 0;
+			if (fabsf(oi.position.x - at.x) < 30 && fabsf(oi.position.z - at.z) < 30)
+				return oi.rotation.y;
+		}
+	}
+	bool isDeer(SmsObject o) const
+	{
+		for (size_t i = 0; i < deer.size(); i++)
+			if (deer[i].o == o)
+				return true;
+		return false;
+	}
+	void deerTick(const SmsPlayer& p)
+	{
+		if (deerLooks < 8 && game().find_object && game().object_position) {
+			deerLooks++;
+			for (const char* const* n = deerNames(); *n; n++) {
+				char full[48];
+				snprintf(full, sizeof full, "Reindeer %s", *n);
+				SmsObject o = game().find_object(full);
+				SmsVec3 at;
+				if (!o || isDeer(o) || !game().object_position(o, &at))
+					continue;
+				Deer d;
+				d.o = o, d.name = *n, d.at = v(at.x, at.y, at.z), d.hidden = false;
+				d.yaw = objectYaw(d.at) * kPi / 180, d.headYaw = 0, d.headPitch = 0, d.graze = 0, d.tail = 0;
+				d.phase = (float)(deer.size() * 4.7 + 1.3);
+				deer.push_back(d);
+			}
+			if (!deer.empty())
+				deerLooks = 99, info("%d reindeer here", (int)deer.size());
+		}
+		if (deer.empty())
+			return;
+		if (!deerMesh[0]) {
+			Mesh m[4];
+			deerBody(m[0]), deerNeck(m[1]), deerHead(m[2], false), deerTail(m[3]);
+			for (int k = 0; k < 4; k++)
+				deerMesh[k] = api().models->create(handle(), &m[k].corners[0], (int)m[k].corners.size());
+			if (!deerMesh[3])
+				warn("too few models left for the reindeer (the game keeps 64 for all mods)");
+		}
+		const double t = api().core->time();
+		float dt = deerClock < 0 ? 0.0f : (float)(t - deerClock);
+		deerClock = (float)t;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		for (size_t i = 0; i < deer.size(); i++) {
+			Deer& d = deer[i];
+			if (!d.hidden && api().actor->set_model_scale && api().actor->set_model_scale(d.o, 0.001f)) {
+				d.hidden = true;
+				if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
+					for (int k = 0; k < 4; k++)
+						parts->hide_worn(d.o, k, 1);
+			}
+			const float ft = (float)t + d.phase;
+			// where the head wants to be: Mario when he is close, else looking about, grazing a while every 14 s
+			float wantYaw = 0.35f * sinf(ft * 0.31f) + 0.15f * sinf(ft * 0.83f), wantPitch = 0.05f * sinf(ft * 0.5f);
+			float wantGraze = 0;
+			const float cycle = fmodf(ft, 14.0f);
+			if (cycle > 9.0f && cycle < 13.0f)
+				wantGraze = 1, wantYaw *= 0.3f;
+			const float dx = p.position.x - d.at.x, dz = p.position.z - d.at.z, dist = sqrtf(dx * dx + dz * dz);
+			if (dist < 1300 && fabsf(p.position.y - d.at.y) < 600) {
+				float a = atan2f(dx, dz) - d.yaw;
+				while (a > kPi) a -= 2 * kPi;
+				while (a < -kPi) a += 2 * kPi;
+				wantYaw = fmaxf(-1.1f, fminf(1.1f, a)), wantPitch = 0.12f, wantGraze = 0;
+			}
+			d.headYaw += (wantYaw - d.headYaw) * fminf(dt * 2.5f, 1);
+			d.headPitch += (wantPitch - d.headPitch) * fminf(dt * 2.0f, 1);
+			d.graze += (wantGraze - d.graze) * fminf(dt * 1.5f, 1);
+			// the tail flicks a moment every few seconds
+			const float tc = fmodf(ft * 1.3f, 5.0f);
+			d.tail = tc < 0.6f ? 0.5f * sinf(tc / 0.6f * 3 * kPi) : 0;
+			// drawn: the body breathing; the neck from the shoulder (half the turn, all the grazing); the head on it
+			const V up = v(0, 1, 0);
+			const float breath = 1 + 0.012f * sinf(ft * 1.7f);
+			V right, u, fwd;
+			deerFrame(d.yaw, 0, right, u, fwd);
+			const float bm[3][4] = {{right.x, 0, fwd.x, d.at.x}, {0, breath, 0, d.at.y}, {right.z, 0, fwd.z, d.at.z}};
+			draw(deerMesh[0], bm);
+			const float neckPitch = -1.3f * d.graze + 0.4f * d.headPitch;
+			V nr, nu, nf;
+			deerFrame(d.yaw + 0.5f * d.headYaw, neckPitch, nr, nu, nf);
+			const V shoulder = add(d.at, add(mul(up, kDeerShoulderY * breath), mul(fwd, kDeerShoulderZ)));
+			const float nm[3][4] = {{nr.x, nu.x, nf.x, shoulder.x}, {nr.y, nu.y, nf.y, shoulder.y}, {nr.z, nu.z, nf.z, shoulder.z}};
+			draw(deerMesh[1], nm);
+			V hr, hu, hf;
+			deerFrame(d.yaw + d.headYaw, neckPitch + d.headPitch - 0.35f * d.graze, hr, hu, hf);
+			const V head = add(shoulder, add(mul(nu, kDeerNeckY), mul(nf, kDeerNeckZ)));
+			const float hm[3][4] = {{hr.x, hu.x, hf.x, head.x}, {hr.y, hu.y, hf.y, head.y}, {hr.z, hu.z, hf.z, head.z}};
+			draw(deerMesh[2], hm);
+			const float tcos = cosf(d.tail), tsin = sinf(d.tail);
+			const V tu = add(mul(up, tcos), mul(right, tsin)), tr = add(mul(right, tcos), mul(up, -tsin));
+			const V tail = add(d.at, add(mul(up, kDeerTailY * breath), mul(fwd, kDeerTailZ)));
+			const float tm[3][4] = {{tr.x, tu.x, fwd.x, tail.x}, {tr.y, tu.y, fwd.y, tail.y}, {tr.z, tu.z, fwd.z, tail.z}};
+			draw(deerMesh[3], tm);
+		}
+	}
+	// a frame turned `yaw` about y (0 looks along +z) and then `pitch` up about its own right
+	static void deerFrame(float yaw, float pitch, V& right, V& up, V& fwd)
+	{
+		const V f0 = v(sinf(yaw), 0, cosf(yaw)), y = v(0, 1, 0);
+		const float cp = cosf(pitch), sp = sinf(pitch);
+		right = v(cosf(yaw), 0, -sinf(yaw));
+		fwd   = add(mul(f0, cp), mul(y, sp));
+		up    = add(mul(y, cp), mul(f0, -sp));
+	}
+	// what a reindeer does when Mario talks to it (its name first), or 0 when the NPC is none of them
+	const char* deerTalk(SmsObject npc, bool start)
+	{
+		const Deer* d = 0;
+		for (size_t i = 0; i < deer.size() && !d; i++)
+			if (deer[i].o == npc)
+				d = &deer[i];
+		if (!d) { // the same NPC may come as another handle: where it stands
+			SmsVec3 at;
+			if (!game().object_position(npc, &at))
+				return 0;
+			for (size_t i = 0; i < deer.size() && !d; i++)
+				if ((at.x - deer[i].at.x) * (at.x - deer[i].at.x) + (at.z - deer[i].at.z) * (at.z - deer[i].at.z) < 80 * 80)
+					d = &deer[i];
+		}
+		if (!d)
+			return 0;
+		static const char* const kDoes[] = {"nuzzles your cap and snorts happily.", "sniffs your pockets for carrots.",
+		                                    "stamps a hoof. It is resting for the big flight on Christmas Eve.",
+		                                    "gives you a friendly lick!", "shakes its antlers and the snow flies off them."};
+		const int kCount = (int)(sizeof kDoes / sizeof kDoes[0]);
+		if (start)
+			deerLine = (deerLine + 1) % kCount;
+		static char line[160];
+		snprintf(line, sizeof line, "%s %s", d->name, kDoes[deerLine < 0 ? 0 : deerLine]);
+		return line;
+	}
+
+	// a line wrapped to 20 characters a line: the balloon's curved lines show fewer than its 30
+	static const char* wrap20(const char* text)
+	{
+		static char wrapped[512];
+		int at = 0, col = 0;
+		for (const char* w = text; *w && at < (int)sizeof wrapped - 24;) {
+			while (*w == ' ')
+				w++;
+			int len = 0;
+			while (w[len] && w[len] != ' ')
+				len++;
+			if (!len)
+				break;
+			if (col > 0 && col + 1 + len > 20)
+				wrapped[at++] = '\n', col = 0;
+			else if (col > 0)
+				wrapped[at++] = ' ', col++;
+			for (int k = 0; k < len && at < (int)sizeof wrapped - 2; k++)
+				wrapped[at++] = w[k], col++;
+			w += len;
+		}
+		wrapped[at] = 0;
+		return wrapped;
+	}
+
 	// Shines as Christmas stars: every Shine the stage makes (SMS_EV_SHINE_SETUP) drawn as one where it is,
 	// turning, while it is out; the Shine's own model hidden; the HUD's Shine picture ("s_ic") a star too.
 	struct ShineSeen {
@@ -3347,7 +3660,7 @@ struct ChristmasAdditions : sms::Mod {
 			for (int i = 0; i < n; i++) {
 				SmsObject o = found[i];
 				float m[3][4];
-				if (o == santaObj || !named(o, kMonte) || !parts->joint(o, "kubi", m))
+				if (o == santaObj || isDeer(o) || !named(o, kMonte) || !parts->joint(o, "kubi", m))
 					continue;
 				if (hats) {
 					if (canBare && !bare.count(o)) {
@@ -3445,7 +3758,7 @@ struct ChristmasAdditions : sms::Mod {
 		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty())
 			musicStart();
 		if (setting("santa", 1))
-			santaTick(p);
+			santaTick(p), deerTick(p);
 	}
 
 	int load() override
@@ -3455,7 +3768,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
-		optionBool("santa", "Santa stands where a level puts him (an NPC named Santa)", true);
+		optionBool("santa", "Santa and his reindeer, where a level puts NPCs named Santa or Reindeer", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
 		optionBool("exit_return", "Back through a level's door, start beside it", true);
@@ -3598,7 +3911,13 @@ struct ChristmasAdditions : sms::Mod {
 				info("talk %s with %s", e.what == SMS_TALK_START ? "starts" : e.what == SMS_TALK_MESSAGE ? "message" : "ends",
 				     n ? n : "(no name)");
 			}
-			if (!santaHere || !e.npc || e.what == SMS_TALK_END || !setting("santa", 1))
+			if (!e.npc || e.what == SMS_TALK_END || !setting("santa", 1))
+				return;
+			if (const char* does = deerTalk(e.npc, e.what == SMS_TALK_START)) { // a reindeer
+				e.text = wrap20(does);
+				return;
+			}
+			if (!santaHere)
 				return;
 			if (e.npc != santaObj) { // the same NPC may come as another handle: by its name, or where it stands
 				const char* n = game().object_name ? game().object_name(e.npc) : nullptr;
@@ -3613,27 +3932,7 @@ struct ChristmasAdditions : sms::Mod {
 				santaLine = (santaLine + 1) % kCount;
 			if (santaLine < 0)
 				santaLine = 0;
-			// wrapped here to 20 characters a line: the balloon's curved lines show fewer than its 30
-			static char wrapped[512];
-			int at = 0, col = 0;
-			for (const char* w = kLines[santaLine]; *w && at < (int)sizeof wrapped - 24;) {
-				while (*w == ' ')
-					w++;
-				int len = 0;
-				while (w[len] && w[len] != ' ')
-					len++;
-				if (!len)
-					break;
-				if (col > 0 && col + 1 + len > 20)
-					wrapped[at++] = '\n', col = 0;
-				else if (col > 0)
-					wrapped[at++] = ' ', col++;
-				for (int k = 0; k < len && at < (int)sizeof wrapped - 2; k++)
-					wrapped[at++] = w[k], col++;
-				w += len;
-			}
-			wrapped[at] = 0;
-			e.text = wrapped;
+			e.text = wrap20(kLines[santaLine]);
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 		});
@@ -3675,7 +3974,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, deer.clear(), deerLooks = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
