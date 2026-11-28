@@ -1716,6 +1716,7 @@ struct Bomb { // a bauble Bob-omb
 	float boom = 0;     // exploding: seconds into it
 	float shatter = 0;  // jumped on (or pushed into a wall): seconds into its glass flying apart
 	V push = {0, 0, 0}; // pushed by the water: how fast, which way (units a second)
+	float vy = 0;       // falling (walked off a roof, Allebale): how fast, units a second
 	float gone = 0;     // till it is back home
 	int look = 0;       // colour and pattern
 	unsigned seed = 1;
@@ -1779,6 +1780,7 @@ struct ChristmasAdditions : sms::Mod {
 		float thrown = 0; // just threw him: not to be jumped on meanwhile (Mario may still come down near him)
 		float snowCool = 1.5f; // a gnome: till his next snowball
 		bool cornered = false; // a gnome soaked half through: he fights now, chasing Mario till one of them is done
+		float vy = 0;          // falling (walked off a roof, Allebale): how fast, units a second
 	};
 	std::vector<Ginger> gingers;
 	std::vector<SmsObject> gingerCoins; // the level's "Gingerbread coin N", out of reach till one is dropped
@@ -2500,7 +2502,7 @@ struct ChristmasAdditions : sms::Mod {
 		memset(&gr, 0, sizeof gr);
 		gr.size = sizeof gr;
 		SmsVec3 probe = {g.at.x, g.at.y + 120, g.at.z};
-		if (game().ground && game().ground(&probe, &gr) && fabsf(gr.floor - g.at.y) < 200)
+		if (game().ground && game().ground(&probe, &gr) && gr.floor > g.at.y - 8 && gr.floor < g.at.y + 200)
 			g.at.y = gr.floor;
 		return moved >= (speed * dt * 0.3f) * (speed * dt * 0.3f);
 	}
@@ -2625,10 +2627,31 @@ struct ChristmasAdditions : sms::Mod {
 			player().set_velocity(&kb);
 	}
 	// a bauble's step, as a gingerbread man's (kept out of walls, on the ground): false when a wall stopped it
+	// Off the edge of something (a roof): falling till it lands on what is below; nothing below at all (out of
+	// the level): back home at once
+	template <class T> void fall(T& e, float dt)
+	{
+		SmsGround gr;
+		memset(&gr, 0, sizeof gr);
+		gr.size = sizeof gr;
+		SmsVec3 probe = {e.at.x, e.at.y + 40, e.at.z};
+		if (!game().ground || !game().ground(&probe, &gr) || gr.floor < e.at.y - 20000) {
+			e.at = e.home, e.vy = 0;
+			return;
+		}
+		if (gr.floor >= e.at.y - 8) { // on the ground
+			e.vy = 0;
+			return;
+		}
+		e.vy = fmaxf(e.vy - 2600.0f * dt, -3000.0f);
+		e.at.y += e.vy * dt;
+		if (e.at.y <= gr.floor)
+			e.at.y = gr.floor, e.vy = 0;
+	}
 	bool bombStep(Bomb& b, float tx, float tz, float speed, float turn, float dt)
 	{
 		Ginger g;
-		g.at = b.at, g.yaw = b.yaw;
+		g.at = b.at, g.yaw = b.yaw, g.home = b.home;
 		const bool ok = gingerStep(g, tx, tz, speed, turn, dt);
 		b.at = g.at, b.yaw = g.yaw, b.speed = g.speed;
 		return ok;
@@ -2896,7 +2919,9 @@ struct ChristmasAdditions : sms::Mod {
 			dt = 0.1f;
 		for (size_t i = 0; i < deer.size(); i++) {
 			Deer& d = deer[i];
-			if (!d.hidden && api().actor->set_model_scale && api().actor->set_model_scale(d.o, 0.001f)) {
+			// hidden every frame: a far NPC's model came back full size once Mario neared it (five Piantas in the
+			// cabins, Allebale)
+			if (api().actor->set_model_scale && api().actor->set_model_scale(d.o, 0.001f) && !d.hidden) {
 				d.hidden = true;
 				if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
 					for (int k = 0; k < 4; k++)
@@ -2968,7 +2993,7 @@ struct ChristmasAdditions : sms::Mod {
 		int look;
 	};
 	std::vector<Elf> elves;
-	int elfLooks = 0, elfLine = -1, grumpyLine = -1;
+	int elfLooks = 0, elfWait = 0, elfLine = -1, grumpyLine = -1;
 	SmsMesh elfMesh[2][2] = {{0, 0}, {0, 0}}, elfHeadMesh[2] = {0, 0}; // [sitting][look]; heads by look
 	float elfClock = -1;
 	// the gnomes of this stage (markers "Gnome N"): while there are some, Santa, the elves and grumpy Piantas
@@ -2998,8 +3023,10 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	void elfTick(const SmsPlayer& p)
 	{
-		if (elfLooks < 8 && game().find_object && game().object_position) {
+		// looked for at first, then again now and then (a far NPC may come later), till 40 looks
+		if ((elfLooks < 8 || (elfLooks < 40 && ++elfWait % 120 == 0)) && game().find_object && game().object_position) {
 			elfLooks++;
+			const size_t had = elves.size();
 			for (int sit = 0; sit < 3; sit++) // standing, sitting, at home (standing)
 				for (int i = 0; i < 24; i++) {
 					char name[32];
@@ -3013,8 +3040,8 @@ struct ChristmasAdditions : sms::Mod {
 					e.yaw = objectYaw(e.at) * kPi / 180, e.headYaw = 0, e.headPitch = 0, e.phase = i * 2.3f + sit * 7.1f;
 					elves.push_back(e);
 				}
-			if (!elves.empty())
-				elfLooks = 99, info("%d elves here", (int)elves.size());
+			if (elves.size() != had)
+				info("%d elves here", (int)elves.size());
 		}
 		if (elves.empty())
 			return;
@@ -3038,7 +3065,9 @@ struct ChristmasAdditions : sms::Mod {
 				if (!elfMesh[s][k] || !elfHeadMesh[k])
 					warn("too few models left for the elves (the game keeps 64 for all mods)");
 			}
-			if (!e.hidden && api().actor->set_model_scale && api().actor->set_model_scale(e.o, 0.001f)) {
+			// hidden every frame: a far NPC's model came back full size once Mario neared it (five Piantas in the
+			// cabins, Allebale)
+			if (api().actor->set_model_scale && api().actor->set_model_scale(e.o, 0.001f) && !e.hidden) {
 				e.hidden = true;
 				if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
 					for (int w = 0; w < 4; w++)
@@ -3456,10 +3485,11 @@ struct ChristmasAdditions : sms::Mod {
 				memset(&gr, 0, sizeof gr);
 				gr.size = sizeof gr;
 				SmsVec3 probe = {b.at.x, b.at.y + 120, b.at.z};
-				if (game().ground && game().ground(&probe, &gr) && fabsf(gr.floor - b.at.y) < 200)
+				if (game().ground && game().ground(&probe, &gr) && gr.floor > b.at.y - 8 && gr.floor < b.at.y + 200)
 					b.at.y = gr.floor;
 				b.push = mul(b.push, expf(-3.5f * dt));
 			}
+			fall(b, dt);
 			b.wet -= dt;
 			b.speed = 0;
 			if (b.fuse > 0) { // lit: after Mario, burning down
@@ -3806,10 +3836,11 @@ struct ChristmasAdditions : sms::Mod {
 				memset(&gr, 0, sizeof gr);
 				gr.size = sizeof gr;
 				SmsVec3 probe = {g.at.x, g.at.y + 120, g.at.z};
-				if (game().ground && game().ground(&probe, &gr) && fabsf(gr.floor - g.at.y) < 200)
+				if (game().ground && game().ground(&probe, &gr) && gr.floor > g.at.y - 8 && gr.floor < g.at.y + 200)
 					g.at.y = gr.floor;
 				g.push = mul(g.push, expf(-3.5f * dt));
 			}
+			fall(g, dt);
 			g.hurt -= dt, g.hiss -= dt, g.dry -= dt, g.drip -= dt;
 			if (g.dry <= 0 && g.wet > 0) // left alone a while: he dries off again
 				g.wet = std::max(0.0f, g.wet - dt * 0.3f);
