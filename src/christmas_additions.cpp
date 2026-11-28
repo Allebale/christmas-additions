@@ -1170,6 +1170,40 @@ static void bigPresent(Mesh& m, V at, float size, float yaw, float tilt, int kin
 	}
 	m.xf = was;
 }
+// A nozzle box wrapped as a present: two gold ribbons round it (following its bevelled sides: faces at +-102.8,
+// bevels to 77 at the bottom (0) and top (205), from nozzlebox.bmd), a bow and a sprig of holly on top.
+const Rgb kRibbon = {236, 190, 60}, kRibbonDark = {200, 150, 40};
+void nozzleWrap(Mesh& m)
+{
+	static const float kProfile[8][2] = {{-77, -1}, {77, -1}, {104, 25}, {104, 180}, {77, 207}, {-77, 207}, {-104, 180}, {-104, 25}};
+	for (int turn = 0; turn < 2; turn++) {
+		const float t[3][4] = {{turn ? 0.0f : 1.0f, 0, turn ? 1.0f : 0.0f, 0}, {0, 1, 0, 0}, {turn ? -1.0f : 0.0f, 0, turn ? 0.0f : 1.0f, 0}};
+		m.xf = t;
+		for (int i = 0; i < 8; i++) {
+			const float* a = kProfile[i];
+			const float* b = kProfile[(i + 1) % 8];
+			const float w = turn ? 17.0f : 19.0f, o = turn ? 1.5f : 0.0f; // the second one just outside the first
+			const float ax = a[0] * (1 + o / 100), ay = a[1] + (a[1] > 100 ? o : -o), bx = b[0] * (1 + o / 100), by = b[1] + (b[1] > 100 ? o : -o);
+			m.quad(v(ax, ay, w), v(bx, by, w), v(bx, by, -w), v(ax, ay, -w), kRibbon);
+			m.quad(v(ax, ay, -w), v(bx, by, -w), v(bx, by, w), v(ax, ay, w), kRibbon);
+		}
+	}
+	m.xf = 0;
+	// the bow: two loops, a knot, two tails
+	for (int s = -1; s <= 1; s += 2) {
+		ellipsoid(m, v(s * 34.0f, 226, s * 6.0f), 32, 18, 13, kRibbon, 10, 6);
+		ellipsoid(m, v(s * 30.0f, 224, s * 18.0f), 18, 22, 12, kRibbonDark, 8, 5);
+		m.cylinder(v(s * 6.0f, 210, 6), v(s * 40.0f, 209, 46), 7, 5, kRibbon, 6);
+	}
+	m.sphere(v(0, 222, 0), 13, kRibbonDark, 10, 6);
+	// holly by it: three leaves and berries
+	for (int k = 0; k < 3; k++) {
+		const float a = 2.3f + k * 0.8f;
+		ellipsoid(m, v(cosf(a) * 46, 211, sinf(a) * 46), 26, 4, 12, Rgb{30, 120, 55}, 8, 3);
+	}
+	for (int k = 0; k < 3; k++)
+		m.sphere(v(-30.0f + k * 9, 216, -30.0f + (k % 2) * 8), 6, Rgb{210, 30, 40}, 6, 4);
+}
 void sleighUpright(Mesh& m)
 {
 	sleighBody(m);
@@ -2496,11 +2530,19 @@ struct ChristmasAdditions : sms::Mod {
 		SmsVec3 want3 = {g.at.x + sinf(g.yaw) * speed * dt, g.at.y + 60, g.at.z + cosf(g.yaw) * speed * dt}, out = want3;
 		if (game().out_of_walls)
 			game().out_of_walls(&want3, 40.0f, &out, nullptr);
-		const float moved = (out.x - g.at.x) * (out.x - g.at.x) + (out.z - g.at.z) * (out.z - g.at.z);
-		g.at.x = out.x, g.at.z = out.z;
 		SmsGround gr;
 		memset(&gr, 0, sizeof gr);
 		gr.size = sizeof gr;
+		{ // not over an edge (a roof's): a step a little ahead must have ground near his feet, or he stays
+			const float ahead = 70;
+			SmsVec3 edge = {out.x + sinf(g.yaw) * ahead, g.at.y + 120, out.z + cosf(g.yaw) * ahead};
+			if (game().ground && (!game().ground(&edge, &gr) || gr.floor < g.at.y - 150)) {
+				g.speed = 0;
+				return false;
+			}
+		}
+		const float moved = (out.x - g.at.x) * (out.x - g.at.x) + (out.z - g.at.z) * (out.z - g.at.z);
+		g.at.x = out.x, g.at.z = out.z;
 		SmsVec3 probe = {g.at.x, g.at.y + 120, g.at.z};
 		if (game().ground && game().ground(&probe, &gr) && gr.floor > g.at.y - 8 && gr.floor < g.at.y + 200)
 			g.at.y = gr.floor;
@@ -2795,7 +2837,8 @@ struct ChristmasAdditions : sms::Mod {
 		SmsVec3 now;
 		if (game().object_position(santaObj, &now))
 			santaAt = v(now.x, now.y, now.z); // an NPC may walk
-		if (!santaHidden && api().actor->set_model_scale && api().actor->set_model_scale(santaObj, 0.001f)) {
+		// every frame: his Pianta came back full size beside him in the stable (Allebale)
+		if (api().actor->set_model_scale && api().actor->set_model_scale(santaObj, 0.001f) && !santaHidden) {
 			santaHidden = true;
 			if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
 				for (int i = 0; i < 4; i++)
@@ -3097,6 +3140,67 @@ struct ChristmasAdditions : sms::Mod {
 			const V neck = add(e.at, v(0, (e.sitting ? kElfSitNeckY : kElfNeckY) * breath, 0));
 			const float hm[3][4] = {{hr.x, hu.x, hf.x, neck.x}, {hr.y, hu.y, hf.y, neck.y}, {hr.z, hu.z, hf.z, neck.z}};
 			draw(elfHeadMesh[k], hm);
+		}
+	}
+
+	// Nozzle boxes as presents (option "nozzle_presents", Off): every nozzle box in the stage (the stage's own list,
+	// looked at twice a second) red, gold ribbons round it and a bow on top, while it is there to break.
+	struct WrappedBox {
+		V at;
+		float yaw;
+	};
+	std::vector<WrappedBox> wrapped;
+	std::vector<SmsObject> tintedBoxes;
+	SmsMesh wrapMesh = 0;
+	int wrapWait = 0;
+	void nozzleBoxesTick()
+	{
+		if (!game().object_count || !game().object_info)
+			return;
+		if (wrapWait-- <= 0) {
+			wrapWait = 30;
+			wrapped.clear();
+			const int n = game().object_count(0, 0xFFFFFFFFu, "NozzleBox");
+			for (int i = 0; i < n && i < 64; i++) {
+				SmsObjectInfo oi;
+				memset(&oi, 0, sizeof oi);
+				oi.size = sizeof oi;
+				if (!game().object_info(0, 0xFFFFFFFFu, "NozzleBox", i, &oi) || !oi.alive || oi.hidden)
+					continue;
+				WrappedBox w = {v(oi.position.x, oi.position.y, oi.position.z), oi.rotation.y * kPi / 180};
+				wrapped.push_back(w);
+				// its own model red: the box found by where it is
+				SmsVec3 mid = {oi.position.x, oi.position.y + 100, oi.position.z};
+				SmsObject near[8];
+				const int k = api().actor->near ? api().actor->near(&mid, 160, 0, near, 8) : 0;
+				for (int j = 0; j < k && j < 8; j++) {
+					if (game().object_type && game().object_type(near[j]) != oi.type)
+						continue;
+					bool done = false;
+					for (size_t q = 0; q < tintedBoxes.size(); q++)
+						done |= tintedBoxes[q] == near[j];
+					if (!done && parts && parts->tint) {
+						const SmsColor red = SMS_RGBA(205, 40, 50, 255);
+						parts->tint(near[j], "_mat1", red);
+						tintedBoxes.push_back(near[j]);
+					}
+				}
+			}
+		}
+		if (wrapped.empty())
+			return;
+		if (!wrapMesh) {
+			Mesh m;
+			nozzleWrap(m);
+			wrapMesh = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+			if (!wrapMesh)
+				return;
+		}
+		for (size_t i = 0; i < wrapped.size(); i++) {
+			V r, u, f;
+			deerFrame(wrapped[i].yaw, 0, r, u, f);
+			const float mt[3][4] = {{r.x, 0, f.x, wrapped[i].at.x}, {0, 1, 0, wrapped[i].at.y}, {r.z, 0, f.z, wrapped[i].at.z}};
+			draw(wrapMesh, mt);
 		}
 	}
 
@@ -4226,6 +4330,8 @@ struct ChristmasAdditions : sms::Mod {
 			musicStart();
 		if (setting("santa", 1))
 			santaTick(p), deerTick(p), elfTick(p), sleighTick(p);
+		if (setting("nozzle_presents", 0))
+			nozzleBoxesTick();
 	}
 
 	int load() override
@@ -4236,6 +4342,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
 		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
+		optionBool("nozzle_presents", "Nozzle boxes wrapped as Christmas presents", false);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
 		optionBool("exit_return", "Back through a level's door, start beside it", true);
@@ -4453,7 +4560,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
