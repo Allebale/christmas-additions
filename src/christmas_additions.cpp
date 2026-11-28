@@ -985,7 +985,7 @@ void deerTail(Mesh& m)
 const Rgb kElfSkin = {244, 204, 170}, kElfCheek = {236, 140, 130}, kElfHair = {150, 92, 42}, kElfShoe = {112, 62, 34},
           kElfBell = {240, 196, 64}, kElfStripe = {206, 30, 42}, kElfBelt = {30, 28, 30}, kElfWhite = {248, 248, 250};
 const Rgb kElfCoat[2] = {{34, 140, 66}, {200, 32, 44}}, kElfTrim[2] = {{206, 32, 44}, {34, 140, 66}};
-const float kElfSeat = 46, kElfNeckY = 112, kElfSitNeckY = 104;
+const float kElfSeat = 46, kElfNeckY = 104, kElfSitNeckY = 100; // the head a little down over the neck (it floated over it, Allebale)
 // a leg along points (hip to ankle): green thigh-high tights, then a striped stocking, then a curly shoe
 static void elfLeg(Mesh& m, V hip, V knee, V ankle, V toe, Rgb coat)
 {
@@ -2814,6 +2814,7 @@ struct ChristmasAdditions : sms::Mod {
 	SmsMesh santaMesh = 0, santaArms[2] = {0, 0};
 	bool santaHere = false;
 	int santaLooks = 0;
+	double santaLookedAt = -10;
 	V santaAt = v(0, 0, 0);
 	float santaYaw = 0, santaWave = 0, santaTalk = -1, santaClock = -1;
 	int santaLine = -1; // the line said last (the first talk says line 0)
@@ -2823,8 +2824,11 @@ struct ChristmasAdditions : sms::Mod {
 	bool santaHidden = false; // the NPC's own model drawn tiny, its hat off
 	void santaTick(const SmsPlayer& p)
 	{
-		if (!santaHere && santaLooks < 8 && game().find_object && game().object_position) {
-			santaLooks++;
+		// looked for again every second while he isn't found: the first frames of a stage come before its NPCs, and
+		// after eight early looks he was given up, his Pianta left standing in the stable with no Santa (Allebale)
+		const double lookNow = api().core->time();
+		if (!santaHere && lookNow - santaLookedAt > 1.0 && game().find_object && game().object_position) {
+			santaLooks++, santaLookedAt = lookNow;
 			SmsObject o = game().find_object("Santa");
 			SmsVec3 at;
 			if (o && game().object_position(o, &at)) {
@@ -3957,7 +3961,7 @@ struct ChristmasAdditions : sms::Mod {
 			// (not while a gnome holds Mario up over himself, nor just after his throw: held there, Mario counted as
 			// coming down on his head, and the gnome died of picking him up, Allebale)
 			const float headLow = g.kind == 1 ? 50.0f : 110.0f, headHigh = g.kind == 1 ? 180.0f : 270.0f; // where his head is
-			if (fierce && g.hold <= 0 && g.thrown <= 0 && d2 < 75.0f * 75.0f && mdy > headLow && mdy < headHigh && p.velocity.y < 0) {
+			if (fierce && g.hold <= 0 && g.thrown <= 0 && (p.status & 0xFFFF0u) != 0x208B0u && d2 < 75.0f * 75.0f && mdy > headLow && mdy < headHigh && p.velocity.y < 0) {
 				g.dying = 0.001f, g.dieKind = 0;
 				addPuff(add(g.at, v(0, 90, 0)), 50);
 				sound(0x2803, g.at); // MSD_SE_EN_COMMON_DEAD (the watermelon's crash was too deep)
@@ -4075,6 +4079,9 @@ struct ChristmasAdditions : sms::Mod {
 						SmsVec3 kb = p.velocity;
 						kb.y = 32.0f;
 						player().set_velocity(&kb);
+						// knocked up and back, he came down on the gingerbread man's head: that counted as a stomp, and
+						// every push killed the one who pushed (Allebale)
+						g.thrown = 2.5f;
 					}
 				}
 			} else if (g.wait > 0) {
@@ -4560,7 +4567,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
