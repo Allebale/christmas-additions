@@ -62,3 +62,10 @@ Next, in order:
   asks for it (its "FLUDD Weapons' black goop is ice" setting removed, Allebale, Nov 24).
 - (Footprints: not lost. The snow footprints and puffs are this mod's own (snow_steps); the Remastered game
   feature missing from snowman-enemy is only the wet prints after puddles, a reflections option.)
+
+## Launcher fork: take out before the pull request (Allebale, Nov 28)
+
+Allebale/sms-launcher-extended-world-editor's main has two fork-only changes that must not go into the pull request to
+chasem-dev: Christmas Additions in `mods.json` (commit "Mods: Christmas Additions on the Mods page") and the game
+source in `src/game-release.json` set to Allebale/sms-pc-port-remastered, branch snowman-enemy (launcher 1.4.0's
+"Launcher 1.2.1: the game from ..." commit). Put both back to chasem-dev's before opening it.
