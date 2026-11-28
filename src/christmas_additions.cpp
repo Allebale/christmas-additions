@@ -2964,7 +2964,7 @@ struct ChristmasAdditions : sms::Mod {
 		SmsObject o;
 		V at;
 		float yaw, headYaw, headPitch, phase;
-		bool sitting, hidden;
+		bool sitting, hidden, home;
 		int look;
 	};
 	std::vector<Elf> elves;
@@ -3000,16 +3000,16 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (elfLooks < 8 && game().find_object && game().object_position) {
 			elfLooks++;
-			for (int sit = 0; sit < 2; sit++)
+			for (int sit = 0; sit < 3; sit++) // standing, sitting, at home (standing)
 				for (int i = 0; i < 24; i++) {
 					char name[32];
-					snprintf(name, sizeof name, sit ? "Sitting elf %d" : "Elf %d", i);
+					snprintf(name, sizeof name, sit == 1 ? "Sitting elf %d" : sit == 2 ? "Home elf %d" : "Elf %d", i);
 					SmsObject o = game().find_object(name);
 					SmsVec3 at;
 					if (!o || isElf(o) || !game().object_position(o, &at))
 						continue;
 					Elf e;
-					e.o = o, e.at = v(at.x, at.y, at.z), e.sitting = sit != 0, e.hidden = false, e.look = (i + 1) & 1;
+					e.o = o, e.at = v(at.x, at.y, at.z), e.sitting = sit == 1, e.home = sit == 2, e.hidden = false, e.look = (i + 1) & 1;
 					e.yaw = objectYaw(e.at) * kPi / 180, e.headYaw = 0, e.headPitch = 0, e.phase = i * 2.3f + sit * 7.1f;
 					elves.push_back(e);
 				}
@@ -3122,13 +3122,18 @@ struct ChristmasAdditions : sms::Mod {
 	const char* friendTalk(SmsObject npc, bool start)
 	{
 		const char* n = game().object_name ? game().object_name(npc) : nullptr;
-		bool elf = isElf(npc) || (n && (!strncmp(n, "Elf ", 4) || !strncmp(n, "Sitting elf ", 12)));
+		bool elf = isElf(npc) || (n && (!strncmp(n, "Elf ", 4) || !strncmp(n, "Sitting elf ", 12) || !strncmp(n, "Home elf ", 9)));
+		bool home = n && !strncmp(n, "Home elf ", 9);
+		for (size_t i = 0; i < elves.size(); i++)
+			if (elves[i].o == npc)
+				home = elves[i].home;
 		if (!elf && !(n && !strncmp(n, "Grumpy Pianta", 13))) {
 			SmsVec3 at; // the same NPC may come as another handle: an elf where it stands
 			if (!game().object_position(npc, &at))
 				return 0;
 			for (size_t i = 0; i < elves.size() && !elf; i++)
-				elf = (at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60;
+				if ((at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60)
+					elf = true, home = elves[i].home;
 			if (!elf)
 				return 0;
 		}
@@ -3147,8 +3152,13 @@ struct ChristmasAdditions : sms::Mod {
 		    "A gnome stole my shrimp and laughed at me. The nerve!"};
 		static const char* const kCalm[] = {"Ahh, peace and quiet at last. Pass the surstromming!",
 		                                    "Shrimp, herring and lobster. Now THAT is Christmas!"};
+		// elves sent home from the castle (NPCs named "Home elf N")
+		static const char* const kElfHome[] = {"I miss being in the castle, helping Santa wrap the presents...",
+		                                        "The gnomes chased us all out of the workshop. Please help us, Mario!",
+		                                        "My workbench is up there, and my half-painted rocking horse too.",
+		                                        "It's cosy by the fire, but I'd rather be making toys for the children."};
 		const bool g = gnomesHere();
-		const char* const* lines = elf ? (g ? kElfWorried : kElfHappy) : (g ? kGrumpy : kCalm);
+		const char* const* lines = elf ? (g ? (home ? kElfHome : kElfWorried) : kElfHappy) : (g ? kGrumpy : kCalm);
 		const int count = elf ? (g ? 4 : 3) : (g ? 4 : 2);
 		int& at = elf ? elfLine : grumpyLine;
 		if (start)

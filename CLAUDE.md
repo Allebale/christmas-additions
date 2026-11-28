@@ -53,7 +53,8 @@ Next, in order:
   drawn as Santa's sleigh (tipped: on its side, sack and presents spilled); no collision. While a stage has "Gnome N"
   markers, Santa asks Mario to chase the gnomes off the roof, elves worry, NPCs named "Grumpy Pianta N" complain
   (their lines replaced). All under the "santa" option. Mesh has an optional frame (xf) for turned pieces.
-  Christmas Mountain episode 1: tipped sleigh, Santa in the stable, elves and Piantas at the awnings.
+  Christmas Mountain episode 1: tipped sleigh, Santa in the stable, elves and Piantas at the awnings,
+  "Home elf N" in every cabin (they miss the castle).
 
 ## Later (Allebale, Nov 20: "add later")
 
