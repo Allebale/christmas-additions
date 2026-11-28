@@ -69,4 +69,11 @@ Allebale/sms-launcher-extended-world-editor's main has two fork-only changes tha
 chasem-dev: Christmas Additions in `mods.json` (commit "Mods: Christmas Additions on the Mods page") and the game
 source in `src/game-release.json` set to Allebale/sms-pc-port-remastered, branch snowman-enemy (launcher 1.4.0's
 "Launcher 1.2.1: the game from ..." commit), and since 1.4.1 the Mods page reading the fork's own `mods.json`
-(`catalogUrl` in `src/native-mods.js` and its test). Put all three back to chasem-dev's before opening it.
+(`catalogUrl` in `src/native-mods.js` and its test). Also fork-only: Extended HUD Control and Yoshi Unlocked in `mods.json` (Allebale, Nov 28: remind him to take them
+out when he makes the pull request). Put all of it back to chasem-dev's before opening it.
+
+## Extended HUD Control and Yoshi Unlocked (Nov 28)
+
+Their source was lost: Allebale/extended-hud-control and Allebale/yoshi-unlocked hold the built mods (mod/, built against
+mod API 1.8 beta 3, Windows and Linux), released as they are by a workflow when mod/mod.ini's version is raised. Remake
+the source if they need changes (Allebale: "the mods are not advanced").
