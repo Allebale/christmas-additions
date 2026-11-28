@@ -68,4 +68,5 @@ Next, in order:
 Allebale/sms-launcher-extended-world-editor's main has two fork-only changes that must not go into the pull request to
 chasem-dev: Christmas Additions in `mods.json` (commit "Mods: Christmas Additions on the Mods page") and the game
 source in `src/game-release.json` set to Allebale/sms-pc-port-remastered, branch snowman-enemy (launcher 1.4.0's
-"Launcher 1.2.1: the game from ..." commit). Put both back to chasem-dev's before opening it.
+"Launcher 1.2.1: the game from ..." commit), and since 1.4.1 the Mods page reading the fork's own `mods.json`
+(`catalogUrl` in `src/native-mods.js` and its test). Put all three back to chasem-dev's before opening it.
