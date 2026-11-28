@@ -1,3 +1,33 @@
+## Christmas Additions 1.9.0
+
+Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowman-enemy game).
+
+**Christmas everywhere**
+- **Shines are Christmas stars**, in the HUD too, to go with the coins as presents.
+- **Christmas music** plays in Christmas levels (made with AI), looped, with its own volume slider.
+
+**For levels that place them** (Christmas Mountain has them all)
+- **Santa**: an NPC named Santa becomes Santa. He turns to Mario, waves, and says his lines in the game's text balloon.
+- **Reindeer**: NPCs named Reindeer Dasher, Dancer and the others are reindeer that breathe, look about, graze, flick their tails and turn to Mario.
+- **Elves**: NPCs named Elf N, Sitting elf N or Home elf N are Mario-sized elves, standing, sitting on a seat, or at home missing the castle.
+- **Santa's sleigh**: markers named Sleigh, or Tipped sleigh (on its side, presents spilled).
+- **Gnomes**: markers named Gnome N are gnomes that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
+- **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
+
+**Fixes**
+- Gingerbread men, gnomes and bauble Bob-ombs stop at edges, and fall off instead of walking on air.
+- A gingerbread man's push no longer counts as Mario jumping on him, so pushes no longer kill them.
+- Santa is found even when his level loads slowly; before, his Pianta could stand there with no Santa.
+- Elves' heads sit on their necks, and hidden NPCs stay hidden when Mario comes near.
+- FLUDD's Christmas ribbon only shows when Mario has FLUDD.
+
+**New settings**
+- Shines are Christmas stars (in the HUD too) (On)
+- Christmas music in Christmas levels (made with AI) (On), and its volume (50 percent)
+- Santa, his reindeer, elves and sleigh where a level puts them (On)
+- Ice ground in a level marked Icy ground is slippery (Off)
+- Nozzle boxes wrapped as Christmas presents (Off)
+
 ## Christmas Additions 1.8.1
 
 Mod API: 1.8
