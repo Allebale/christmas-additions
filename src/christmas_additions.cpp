@@ -2839,6 +2839,7 @@ struct ChristmasAdditions : sms::Mod {
 	bool santaSpoke = false;
 	int talkLogs = 0;
 	bool santaHidden = false; // the NPC's own model drawn tiny, its hat off
+	bool santaLying = false;  // the level tipped him over: hurt, on his back
 	void santaTick(const SmsPlayer& p)
 	{
 		// looked for again every second while he isn't found: the first frames of a stage come before its NPCs, and
@@ -2850,6 +2851,7 @@ struct ChristmasAdditions : sms::Mod {
 			SmsVec3 at;
 			if (o && game().object_position(o, &at)) {
 				santaHere = true, santaObj = o, santaAt = v(at.x, at.y, at.z), santaLooks = 99, santaHidden = false;
+				santaLying = lyingAt(santaAt), santaYaw = objectYaw(santaAt) * kPi / 180;
 				info("Santa is here");
 			}
 		}
@@ -2879,18 +2881,24 @@ struct ChristmasAdditions : sms::Mod {
 			dt = 0.1f;
 		const float dx = p.position.x - santaAt.x, dz = p.position.z - santaAt.z, d = sqrtf(dx * dx + dz * dz);
 		const bool level = fabsf(p.position.y - santaAt.y) < 400;
-		if (level && d < 1500) { // turned to Mario
+		if (level && d < 1500 && !santaLying) { // turned to Mario
 			float dy = atan2f(dx, dz) - santaYaw;
 			while (dy > kPi) dy -= 2 * kPi;
 			while (dy < -kPi) dy += 2 * kPi;
 			santaYaw += dy * fminf(dt * 3, 1);
 		}
-		santaWave = level && d < 900 ? fminf(santaWave + dt * 3, 1) : fmaxf(santaWave - dt * 2, 0);
-		// drawn: a breath in and out, the right arm waving
-		const V right = v(cosf(santaYaw), 0, -sinf(santaYaw)), up = v(0, 1, 0), fwd = v(sinf(santaYaw), 0, cosf(santaYaw));
-		const float breath = 1 + 0.015f * sinf((float)t * 2.2f);
-		const float bm[3][4] = {{right.x, up.x * breath, fwd.x, santaAt.x}, {right.y, up.y * breath, fwd.y, santaAt.y},
-		                        {right.z, up.z * breath, fwd.z, santaAt.z}};
+		santaWave = level && d < 900 && !santaLying ? fminf(santaWave + dt * 3, 1) : fmaxf(santaWave - dt * 2, 0);
+		// drawn: a breath in and out, the right arm waving (lying: on his back, rocking, an arm reaching up now and then)
+		V right = v(cosf(santaYaw), 0, -sinf(santaYaw)), up = v(0, 1, 0), fwd = v(sinf(santaYaw), 0, cosf(santaYaw));
+		V base = santaAt;
+		if (santaLying) {
+			lyingFrame(santaYaw, 0.25f * sinf((float)t * 1.9f) + 0.06f * sinf((float)t * 6.3f), right, up, fwd);
+			base = add(santaAt, v(0, 55, 0));
+			santaWave = 0.35f + 0.25f * sinf((float)t * 0.8f);
+		}
+		const float breath = 1 + (santaLying ? 0.04f : 0.015f) * sinf((float)t * (santaLying ? 4.0f : 2.2f));
+		const float bm[3][4] = {{right.x, up.x * breath, fwd.x, base.x}, {right.y, up.y * breath, fwd.y, base.y},
+		                        {right.z, up.z * breath, fwd.z, base.z}};
 		draw(santaMesh, bm);
 		for (int side = 0; side < 2; side++) {
 			const float sgn = side ? 1.0f : -1.0f;
@@ -2900,7 +2908,7 @@ struct ChristmasAdditions : sms::Mod {
 				a += santaWave * (2.5f + 0.35f * sinf((float)t * 9));
 			const float c = cosf(sgn * a), sn = sinf(sgn * a);
 			const V ax = add(mul(right, c), mul(up, sn)), ay = add(mul(right, -sn), mul(up, c));
-			const V at = add(santaAt, add(mul(right, kSantaShoulderX * sgn), mul(up, kSantaShoulderY * breath)));
+			const V at = add(base, add(mul(right, kSantaShoulderX * sgn), mul(up, kSantaShoulderY * breath)));
 			const float am[3][4] = {{ax.x, ay.x, fwd.x, at.x}, {ax.y, ay.y, fwd.y, at.y}, {ax.z, ay.z, fwd.z, at.z}};
 			draw(santaArms[side], am);
 		}
@@ -2926,6 +2934,29 @@ struct ChristmasAdditions : sms::Mod {
 		static const char* const k[] = {"Dasher", "Dancer", "Prancer", "Vixen", "Comet", "Cupid", "Donner", "Blitzen", 0};
 		return k;
 	}
+	// Lying down (hurt): an NPC the level tipped over (its rotation about x past 45 degrees), drawn on its back,
+	// writhing, and saying it hurts when talked to
+	bool lyingAt(const V& at)
+	{
+		SmsObjectInfo oi;
+		for (int i = 0;; i++) {
+			memset(&oi, 0, sizeof oi);
+			oi.size = sizeof oi;
+			if (!game().object_info || !game().object_info(0, 0xFFFFFFFFu, "", i, &oi))
+				return false;
+			if (fabsf(oi.position.x - at.x) < 30 && fabsf(oi.position.z - at.z) < 30)
+				return fabsf(oi.rotation.x) > 45;
+		}
+	}
+	// a frame lying on its back: its up along the ground the way it faced, its front to the sky, rolling `roll`
+	static void lyingFrame(float yaw, float roll, V& right, V& up, V& fwd)
+	{
+		const V r0 = v(cosf(yaw), 0, -sinf(yaw)), along = v(sinf(yaw), 0, cosf(yaw)), sky = v(0, 1, 0);
+		right = add(mul(r0, cosf(roll)), mul(sky, sinf(roll)));
+		fwd   = add(mul(sky, cosf(roll)), mul(r0, -sinf(roll)));
+		up    = along;
+	}
+
 	// the way the level turned it (degrees about y), from the stage's objects where it stands; 0 if not found
 	float objectYaw(const V& at)
 	{
@@ -3053,7 +3084,7 @@ struct ChristmasAdditions : sms::Mod {
 		SmsObject o;
 		V at;
 		float yaw, headYaw, headPitch, phase;
-		bool sitting, hidden, home;
+		bool sitting, hidden, home, lying;
 		int look;
 	};
 	std::vector<Elf> elves;
@@ -3102,6 +3133,7 @@ struct ChristmasAdditions : sms::Mod {
 					Elf e;
 					e.o = o, e.at = v(at.x, at.y, at.z), e.sitting = sit == 1, e.home = sit == 2, e.hidden = false, e.look = (i + 1) & 1;
 					e.yaw = objectYaw(e.at) * kPi / 180, e.headYaw = 0, e.headPitch = 0, e.phase = i * 2.3f + sit * 7.1f;
+					e.lying = lyingAt(e.at);
 					elves.push_back(e);
 				}
 			if (elves.size() != had)
@@ -3117,7 +3149,7 @@ struct ChristmasAdditions : sms::Mod {
 		const bool worried = gnomesHere();
 		for (size_t i = 0; i < elves.size(); i++) {
 			Elf& e = elves[i];
-			const int s = e.sitting ? 1 : 0, k = e.look;
+			const int s = e.sitting && !e.lying ? 1 : 0, k = e.look;
 			if (!elfMesh[s][k]) {
 				Mesh b, h;
 				s ? elfSitting(b, k) : elfStanding(b, k);
@@ -3152,6 +3184,20 @@ struct ChristmasAdditions : sms::Mod {
 			e.headYaw += (wantYaw - e.headYaw) * fminf(dt * 3, 1);
 			e.headPitch += (wantPitch - e.headPitch) * fminf(dt * 3, 1);
 			const float breath = 1 + 0.02f * sinf(ft * 2.0f);
+			if (e.lying) { // on his back, rolling side to side and clutching himself, his head tossing
+				const float roll = 0.35f * sinf(ft * 2.6f) + 0.1f * sinf(ft * 7.0f);
+				V r, u, f;
+				lyingFrame(e.yaw, roll, r, u, f);
+				const V at = add(e.at, v(0, 28, 0));
+				const float bm[3][4] = {{r.x, u.x, f.x, at.x}, {r.y, u.y, f.y, at.y}, {r.z, u.z, f.z, at.z}};
+				draw(elfMesh[0][k], bm);
+				V hr, hu, hf;
+				lyingFrame(e.yaw, roll + 0.5f * sinf(ft * 1.7f), hr, hu, hf);
+				const V neck = add(at, mul(u, (float)kElfNeckY));
+				const float hm[3][4] = {{hr.x, hu.x, hf.x, neck.x}, {hr.y, hu.y, hf.y, neck.y}, {hr.z, hu.z, hf.z, neck.z}};
+				draw(elfHeadMesh[k], hm);
+				continue;
+			}
 			V right, u, fwd;
 			deerFrame(e.yaw, 0, right, u, fwd);
 			const float bm[3][4] = {{right.x, 0, fwd.x, e.at.x}, {0, breath, 0, e.at.y}, {right.z, 0, fwd.z, e.at.z}};
@@ -3270,6 +3316,34 @@ struct ChristmasAdditions : sms::Mod {
 			const float m[3][4] = {{right.x, 0, fwd.x, s.at.x}, {0, 1, 0, s.at.y}, {right.z, 0, fwd.z, s.at.z}};
 			draw(sleighMesh[s.kind], m);
 		}
+	}
+
+	// what an NPC lying hurt says (Santa, an elf or a Pianta the level tipped over), or 0
+	int hurtLine = -1;
+	const char* hurtTalk(SmsObject npc, bool start)
+	{
+		SmsVec3 at;
+		if (!game().object_position || !game().object_position(npc, &at) || !lyingAt(v(at.x, at.y, at.z)))
+			return 0;
+		const bool isSanta = santaHere && (npc == santaObj || ((at.x - santaAt.x) * (at.x - santaAt.x) + (at.z - santaAt.z) * (at.z - santaAt.z) < 80 * 80));
+		bool elf = isElf(npc);
+		for (size_t i = 0; i < elves.size() && !elf; i++)
+			elf = (at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60;
+		static const char* const kSanta[] = {"Ooh... my back... Mario, is that you? Those gnomes came out of nowhere!",
+		                                     "They threw the market's whole dinner at us, and then the bowls!",
+		                                     "Don't mind me... ho... ho... ow. Chase them off before they spoil Christmas!"};
+		static const char* const kElf[] = {"Owww... a gnome hit me right on the nose with a snowball!",
+		                                   "I can't get up... my head is spinning like a toy top...",
+		                                   "They knocked over all the food! The gingerbread was still warm!",
+		                                   "Ouch, ouch, ouch... Mario, please make them stop!"};
+		static const char* const kPianta[] = {"Ugh... a gnome hit me with a bowl of porridge. A FULL bowl!",
+		                                      "My poor head... I just wanted some herring...",
+		                                      "They came down from the roof all at once! Help us, Mario!"};
+		const char* const* lines = isSanta ? kSanta : elf ? kElf : kPianta;
+		const int count = isSanta ? 3 : elf ? 4 : 3;
+		if (start)
+			hurtLine = (hurtLine + 1) % count;
+		return lines[hurtLine < 0 ? 0 : hurtLine % count];
 	}
 
 	// a place with talk of its own: an elf or Pianta within 4500 of a marker named "Talk hotel" or "Talk picnic"
@@ -4733,6 +4807,10 @@ struct ChristmasAdditions : sms::Mod {
 				return;
 			if (const char* does = deerTalk(e.npc, e.what == SMS_TALK_START)) { // a reindeer
 				e.text = wrap20(does);
+				return;
+			}
+			if (const char* hurts = hurtTalk(e.npc, e.what == SMS_TALK_START)) { // lying hurt (Santa too)
+				e.text = wrap20(hurts);
 				return;
 			}
 			if (const char* says = friendTalk(e.npc, e.what == SMS_TALK_START)) { // an elf, a grumpy Pianta
