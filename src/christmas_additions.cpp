@@ -2249,9 +2249,25 @@ struct ChristmasAdditions : sms::Mod {
 		return n && strstr(n, part);
 	}
 
+	// how far the mod's Christmas things are drawn (the "draw_distance" setting, thousands of units; 0 no limit):
+	// a level full of them was slow, each drawn every frame however far (Allebale)
+	SmsVec3 viewAt = {0, 0, 0};
+	float viewFar2 = 0;
+	void viewUpdate(const SmsCamera* cam)
+	{
+		const int k = setting("draw_distance", 20);
+		viewFar2 = k > 0 && cam ? (k * 1000.0f) * (k * 1000.0f) : 0;
+		if (cam)
+			viewAt = cam->position;
+	}
+	bool tooFar(float x, float z) const
+	{
+		return viewFar2 > 0 && (x - viewAt.x) * (x - viewAt.x) + (z - viewAt.z) * (z - viewAt.z) > viewFar2;
+	}
+
 	void draw(SmsMesh mesh, const float m[3][4])
 	{
-		if (mesh)
+		if (mesh && !tooFar(m[0][3], m[2][3]))
 			api().models->draw(mesh, SMS_FRAME_WORLD, 0, m);
 	}
 
@@ -2804,7 +2820,8 @@ struct ChristmasAdditions : sms::Mod {
 			// turning about y; its middle where the coin's is (a coin stands on its place)
 			const float a = spin + (float)(i % 7) * 0.9f, ca = cosf(a), sa = sinf(a);
 			const float m[3][4] = {{ca, 0, sa, at.x}, {0, 1, 0, at.y + kCoinMiddle}, {-sa, 0, ca, at.z}};
-			api().models->draw(presentMesh[c.kind], SMS_FRAME_WORLD, 0, m);
+			if (!tooFar(m[0][3], m[2][3]))
+				api().models->draw(presentMesh[c.kind], SMS_FRAME_WORLD, 0, m);
 		}
 	}
 
@@ -3255,10 +3272,64 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// a place with talk of its own: an elf or Pianta within 4500 of a marker named "Talk hotel" or "Talk picnic"
+	// talks about what is there, not the gnomes (0 when none is near)
+	const char* topicTalk(SmsObject npc, bool start, bool elf)
+	{
+		SmsVec3 at, m;
+		if (!game().find_object || !game().object_position || !game().object_position(npc, &at))
+			return 0;
+		static const char* const kHotelElf[] = {
+		    "Santa let us build an ice hotel! Every bed is a block of ice, with reindeer fur on top.",
+		    "Mind your step in the hotel, the floor is as slippery as the rink.",
+		    "The second hotel isn't finished yet. We ran out of ice, so we're cutting more from the lake.",
+		    "We carve the lamps from ice too. At night the whole hotel glows!"};
+		static const char* const kHotelPianta[] = {
+		    "I booked a week at the ice hotel. My room is lovely, but I can't feel my toes.",
+		    "The elves say ice keeps the warmth in. I'm not sure the elves have ever been warm.",
+		    "Breakfast at the ice hotel is ice cream. Lunch too. And dinner.",
+		    "Back on Isle Delfino we sleep in hammocks. Here we sleep in a freezer!"};
+		static const char* const kPicnicElf[] = {
+		    "We eat our lunch at these tables, even when it snows. Gingerbread tastes better cold!",
+		    "Have you tried the ice hockey rink? The Piantas are terrible goalies, but they fill the whole goal.",
+		    "The toboggan run is the fastest way down the mountain. Hold on to your hat!",
+		    "After the toboggan, we warm up at the tables with a mug of hot cocoa."};
+		static const char* const kPicnicPianta[] = {
+		    "A picnic in the snow! My sandwich froze before I could take a bite.",
+		    "I scored a goal at the ice hockey rink! Well, I fell into it, but it still counts.",
+		    "Have you ridden the toboggan? I went down twice, and the second time on purpose!",
+		    "These tables are the best seats on the mountain. You can watch the whole rink from here."};
+		const char* const kPlaces[] = {"Talk hotel", "Talk picnic"};
+		for (int k = 0; k < 2; k++) {
+			SmsObject o = game().find_object(kPlaces[k]);
+			if (!o || !game().object_position(o, &m) ||
+			    (at.x - m.x) * (at.x - m.x) + (at.z - m.z) * (at.z - m.z) > 4500.0f * 4500.0f)
+				continue;
+			const char* const* lines = k ? (elf ? kPicnicElf : kPicnicPianta) : (elf ? kHotelElf : kHotelPianta);
+			int& line = elf ? elfLine : grumpyLine;
+			if (start)
+				line = (line + 1) % 4;
+			return lines[line < 0 ? 0 : line % 4];
+		}
+		return 0;
+	}
+
 	// what an elf or a grumpy Pianta (an NPC named "Grumpy Pianta N") says, or 0 for other NPCs
 	const char* friendTalk(SmsObject npc, bool start)
 	{
 		const char* n = game().object_name ? game().object_name(npc) : nullptr;
+		{
+			const bool elfNamed = isElf(npc) || (n && (!strncmp(n, "Elf ", 4) || !strncmp(n, "Sitting elf ", 12)));
+			bool elfAt = elfNamed;
+			SmsVec3 at;
+			if (!elfAt && game().object_position && game().object_position(npc, &at))
+				for (size_t i = 0; i < elves.size() && !elfAt; i++)
+					if ((at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60)
+						elfAt = !elves[i].home;
+			if (!(n && !strncmp(n, "Home elf ", 9)))
+				if (const char* t = topicTalk(npc, start, elfAt))
+					return t;
+		}
 		bool elf = isElf(npc) || (n && (!strncmp(n, "Elf ", 4) || !strncmp(n, "Sitting elf ", 12) || !strncmp(n, "Home elf ", 9)));
 		bool home = n && !strncmp(n, "Home elf ", 9);
 		for (size_t i = 0; i < elves.size(); i++)
@@ -3415,7 +3486,8 @@ struct ChristmasAdditions : sms::Mod {
 				continue;
 			const float ca = cosf(spin), sa = sinf(spin);
 			const float m[3][4] = {{ca, 0, sa, at.x}, {0, 1, 0, at.y + kShineMiddle}, {-sa, 0, ca, at.z}};
-			api().models->draw(starMesh[sh.collected ? 1 : 0], SMS_FRAME_WORLD, 0, m);
+			if (!tooFar(m[0][3], m[2][3]))
+				api().models->draw(starMesh[sh.collected ? 1 : 0], SMS_FRAME_WORLD, 0, m);
 		}
 	}
 	static constexpr float kShineMiddle = 70; // a Shine's middle above its place (its glow ring, Allebale)
@@ -4203,6 +4275,23 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// the water of a Christmas level is freezing (the "cold_water" setting): a point of health every 3 seconds in it
+	// (under water the game takes air instead)
+	double coldSince = -1;
+	void coldWater(const SmsPlayer& p)
+	{
+		const double now = api().core->time();
+		if (!p.in_water || !christmasLevel || !setting("cold_water", 0) ||
+		    player().size < offsetof(SmsPlayerApi, hurt) + sizeof(void*) || !player().hurt || p.invincible) {
+			coldSince = -1;
+			return;
+		}
+		if (coldSince < 0)
+			coldSince = now;
+		else if (now - coldSince >= 3.0)
+			player().hurt(1), coldSince = now;
+	}
+
 	void tick()
 	{
 		{
@@ -4210,6 +4299,7 @@ struct ChristmasAdditions : sms::Mod {
 			memset(&cam, 0, sizeof cam);
 			cam.size = sizeof cam;
 			bool camOk = SMS_API_HAS(&api(), camera) && api().camera->get(&cam) && cam.valid;
+			viewUpdate(camOk ? &cam : nullptr);
 			rudolph(camOk ? &cam : nullptr);
 			santa();
 			drawSnowballs();
@@ -4229,6 +4319,7 @@ struct ChristmasAdditions : sms::Mod {
 		p.size = sizeof p;
 		if (!player().get || !player().get(&p) || !p.valid)
 			return;
+		coldWater(p);
 		static SmsObject found[160];
 		// Piantas
 		if (hats || clothes) {
@@ -4348,6 +4439,8 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
+		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 20, 0, 60, 2);
+		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", false);
 		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
 		optionBool("nozzle_presents", "Nozzle boxes wrapped as Christmas presents", false);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
@@ -4528,6 +4621,13 @@ struct ChristmasAdditions : sms::Mod {
 			e.text = wrap20(gnomes ? kGnomeLines[santaLine] : kLines[santaLine]);
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
+		});
+		// a level's Yoshi egg named "Unlocked..." is there on any save file (the game asks for Yoshi's Shine first);
+		// nothing is saved: only while in that level
+		on<SmsEvYoshiEgg>(SMS_EV_YOSHI_EGG, [this](SmsEvYoshiEgg& e) {
+			const char* n = e.kind == SMS_EGG_STAGE && e.object && game().object_name ? game().object_name(e.object) : nullptr;
+			if (n && !strncmp(n, "Unlocked", 8) && !e.present)
+				e.present = 1, info("Yoshi's egg there for this level (%s)", n);
 		});
 		// the stage's own music left out while the Christmas music plays (its first, the stage's; again later)
 		on<SmsEvMusic>(SMS_EV_MUSIC, [this](SmsEvMusic& e) -> int {
