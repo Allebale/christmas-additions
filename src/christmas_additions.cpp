@@ -2255,7 +2255,7 @@ struct ChristmasAdditions : sms::Mod {
 	float viewFar2 = 0;
 	void viewUpdate(const SmsCamera* cam)
 	{
-		const int k = setting("draw_distance", 20);
+		const int k = setting("draw_distance", 8);
 		viewFar2 = k > 0 && cam ? (k * 1000.0f) * (k * 1000.0f) : 0;
 		if (cam)
 			viewAt = cam->position;
@@ -4569,7 +4569,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
-		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 20, 0, 60, 2);
+		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 8, 0, 60, 2);
 		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", false);
 		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
 		optionBool("nozzle_presents", "Nozzle boxes wrapped as Christmas presents", false);
