@@ -4359,36 +4359,65 @@ struct ChristmasAdditions : sms::Mod {
 		float r, yaw, phase;
 		float sink, vsink, tx, vtx, tz, vtz; // sinking, and tipping about x and z, with their speeds
 		std::vector<V> pts;                    // its outline in its own frame (round y)
-		std::vector<SmsCorner> shape;          // its triangles in its own frame, coloured (drawn and solid)
+		std::vector<SmsCorner> shape;          // its triangles in its own frame, coloured (drawn)
+		std::vector<SmsVec3> solid;            // and its solid shape
+		bool on;                               // Mario on it last frame
 	};
 	std::vector<Floe> floes;
 	int floeLooks = 0;
 	double floeClock = -1;
 	void floeShape(Floe& f, unsigned seed)
 	{
-		const int n = 8;
-		const float top = 60, bottom = -160;
+		// an uneven slab of sea ice, the same each time for the same floe: a snowy top a little domed, a bevelled
+		// rim, its sides pale above the water and deep blue below it, narrowing down to its bottom
+		const int n = 12;
+		const float top = 60, rim = 40, line = -15, bottom = -160;
+		std::vector<float> wob(n);
 		f.pts.clear();
-		for (int k = 0; k < n; k++) { // an uneven outline, the same each time for the same floe
+		for (int k = 0; k < n; k++) {
 			seed = seed * 1103515245u + 12345u;
-			const float wob = 0.8f + 0.3f * ((seed >> 16) & 1023) / 1023.0f, a = 2 * kPi * k / n + 0.25f * (((seed >> 6) & 255) / 255.0f - 0.5f);
-			f.pts.push_back(v(cosf(a) * f.r * wob, 0, sinf(a) * f.r * wob));
+			wob[k] = 0.82f + 0.26f * ((seed >> 16) & 1023) / 1023.0f;
+			const float a = 2 * kPi * k / n + 0.2f * (((seed >> 6) & 255) / 255.0f - 0.5f);
+			f.pts.push_back(v(cosf(a) * f.r * wob[k], 0, sinf(a) * f.r * wob[k]));
 		}
 		Mesh m;
-		const Rgb kTop = {228, 242, 252}, kSide = {176, 208, 238};
+		const V c = v(0, top + 6, 0);
+		const V up = v(0, 1, 0);
+		// a triangle the right way out: `out` the way its front faces
+		struct Face {
+			static void tri(Mesh& m, V a, V b, V c2, V out, Rgb col)
+			{
+				if (dot(cross(sub(b, a), sub(c2, a)), out) < 0)
+					std::swap(b, c2);
+				m.tri(a, b, c2, col);
+			}
+		};
 		for (int k = 0; k < n; k++) {
-			const V a = f.pts[k], b = f.pts[(k + 1) % n];
-			// the top: a fan, its normal up; the sides: out
-			V t0 = v(0, top, 0), t1 = v(a.x, top, a.z), t2 = v(b.x, top, b.z);
-			if (cross(sub(t1, t0), sub(t2, t0)).y < 0)
-				std::swap(t1, t2);
-			m.tri(t0, t1, t2, kTop);
-			V q0 = v(a.x, top, a.z), q1 = v(b.x, top, b.z), q2 = v(b.x, bottom, b.z), q3 = v(a.x, bottom, a.z);
-			if (dot(cross(sub(q1, q0), sub(q2, q0)), add(a, b)) < 0)
-				std::swap(q1, q3);
-			m.quad(q0, q1, q2, q3, kSide);
+			const V a = f.pts[k], b = f.pts[(k + 1) % n], mid = mul(add(a, b), 0.5f);
+			const unsigned h = (seed >> (k % 16)) ^ (unsigned)(k * 2654435761u);
+			const bool snow = (h & 3) != 0; // patches of snow on the ice
+			const Rgb kTop = snow ? Rgb{246, 250, 255} : Rgb{205, 228, 246};
+			const V ia = v(a.x * 0.9f, top, a.z * 0.9f), ib = v(b.x * 0.9f, top, b.z * 0.9f);
+			const V oa = v(a.x, rim, a.z), ob = v(b.x, rim, b.z);
+			const V wa = v(a.x * 1.01f, line, a.z * 1.01f), wb = v(b.x * 1.01f, line, b.z * 1.01f);
+			const V da = v(a.x * 0.85f, bottom, a.z * 0.85f), db = v(b.x * 0.85f, bottom, b.z * 0.85f);
+			Face::tri(m, c, ia, ib, up, kTop);                                          // the top
+			Face::tri(m, ia, oa, ob, add(up, mid), Rgb{222, 238, 250}), Face::tri(m, ia, ob, ib, add(up, mid), Rgb{222, 238, 250}); // the rim
+			Face::tri(m, oa, wa, wb, mid, Rgb{172, 208, 236}), Face::tri(m, oa, wb, ob, mid, Rgb{172, 208, 236}); // above the water
+			Face::tri(m, wa, da, db, mid, Rgb{86, 136, 188}), Face::tri(m, wa, db, wb, mid, Rgb{86, 136, 188});   // under it
 		}
 		f.shape = m.corners;
+		// solid: its top level with the rim's inside, and its sides down to the bottom
+		Mesh s2;
+		for (int k = 0; k < n; k++) {
+			const V a = f.pts[k], b = f.pts[(k + 1) % n], mid = mul(add(a, b), 0.5f);
+			Face::tri(s2, v(0, top, 0), v(a.x, top - 4, a.z), v(b.x, top - 4, b.z), up, Rgb{255, 255, 255});
+			Face::tri(s2, v(a.x, top - 4, a.z), v(a.x, bottom, a.z), v(b.x, bottom, b.z), mid, Rgb{255, 255, 255});
+			Face::tri(s2, v(a.x, top - 4, a.z), v(b.x, bottom, b.z), v(b.x, top - 4, b.z), mid, Rgb{255, 255, 255});
+		}
+		f.solid.resize(s2.corners.size());
+		for (size_t k = 0; k < s2.corners.size(); k++)
+			f.solid[k].x = s2.corners[k].x, f.solid[k].y = s2.corners[k].y, f.solid[k].z = s2.corners[k].z;
 	}
 	void floesTick(const SmsPlayer& p)
 	{
@@ -4421,10 +4450,8 @@ struct ChristmasAdditions : sms::Mod {
 					}
 				}
 				floeShape(f, 977u * i + 13u);
-				std::vector<SmsVec3> c(f.shape.size());
-				for (size_t k = 0; k < c.size(); k++)
-					c[k].x = f.shape[k].x, c[k].y = f.shape[k].y, c[k].z = f.shape[k].z;
-				f.body = bodies->create(handle(), &c[0], (int)c.size() / 3, 0x0003); // ice
+				f.on = false;
+				f.body = bodies->create(handle(), &f.solid[0], (int)f.solid.size() / 3, 0x0003); // ice
 				if (!f.body)
 					continue;
 				floes.push_back(f);
@@ -4443,13 +4470,25 @@ struct ChristmasAdditions : sms::Mod {
 			Floe& f = floes[i];
 			// under Mario's weight it sinks a little and tips his way (more the further out he stands)
 			float wantSink = 0, wantX = 0, wantZ = 0;
-			if (bodies->standing(f.body, 0)) {
+			const bool on = bodies->standing(f.body, 0) != 0;
+			if (on) {
 				const float dx = p.position.x - f.at.x, dz = p.position.z - f.at.z, c = cosf(f.yaw), sn = sinf(f.yaw);
 				const float lx = dx * c - dz * sn, lz = dx * sn + dz * c; // into its own frame
-				wantSink = -28;
-				wantZ = -0.10f * lx / f.r, wantX = 0.10f * lz / f.r;
-			}
-			const float k = 30, d = 7; // springs, soft and a little bouncy
+				wantSink = -45;
+				wantZ = -0.17f * lx / f.r, wantX = 0.17f * lz / f.r;
+				if (!f.on) { // landed: a dip and a lurch his way, and a splash at its edge
+					f.vsink -= 170 + fminf(fabsf(p.velocity.y) * 0.6f, 200);
+					f.vtx += wantX * 4, f.vtz += wantZ * 4;
+					if (game().splash && game().size >= offsetof(SmsGameApi, splash) + sizeof(void*)) {
+						const float l = sqrtf(dx * dx + dz * dz) + 1;
+						SmsVec3 at = {f.at.x + dx / l * f.r, f.at.y, f.at.z + dz / l * f.r};
+						game().splash(&at, 18);
+					}
+				}
+			} else if (f.on) // jumped off: it bobs back up
+				f.vsink += 70;
+			f.on = on;
+			const float k = 34, d = 4.5f; // springs, soft and bouncy
 			f.vsink += (k * (wantSink - f.sink) - d * f.vsink) * dt, f.sink += f.vsink * dt;
 			f.vtx += (k * (wantX - f.tx) - d * f.vtx) * dt, f.tx += f.vtx * dt;
 			f.vtz += (k * (wantZ - f.tz) - d * f.vtz) * dt, f.tz += f.vtz * dt;
@@ -4535,6 +4574,22 @@ struct ChristmasAdditions : sms::Mod {
 				float m[3][4];
 				if (o == santaObj || isDeer(o) || isElf(o) || !named(o, kMonte) || !parts->joint(o, "kubi", m))
 					continue;
+				// an elf's Pianta that came as another handle (the picnic's showed a Pianta in a Santa hat over their
+				// elf, Allebale): found by where it stands, hidden as the elf's own is, and kept as the elf's from now on
+				{
+					SmsVec3 at;
+					bool elfHere = false;
+					if (game().object_position(o, &at))
+						for (size_t k = 0; k < elves.size() && !elfHere; k++)
+							if ((at.x - elves[k].at.x) * (at.x - elves[k].at.x) + (at.z - elves[k].at.z) * (at.z - elves[k].at.z) < 90 * 90 &&
+							    fabsf(at.y - elves[k].at.y) < 200) {
+								elfHere = true, elves[k].o = o, elves[k].hidden = false;
+								if (api().actor->set_model_scale)
+									api().actor->set_model_scale(o, 0.001f);
+							}
+					if (elfHere)
+						continue;
+				}
 				if (hats) {
 					if (canBare && !bare.count(o)) {
 						bareHead(o, 1);
