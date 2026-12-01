@@ -4275,6 +4275,135 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// Ice floes: where a level puts invisible coins named "Ice floe N" on the water (their y the water's top,
+	// their scale x a hundredth of their size across), floating slabs of ice Mario stands on: bobbing, and
+	// sinking and tipping toward him under his weight (api->bodies, the game's moving ground; drawn by the mod)
+	const SmsBodiesApi* bodies = nullptr;
+	struct Floe {
+		SmsBody body;
+		V at;
+		float r, yaw, phase;
+		float sink, vsink, tx, vtx, tz, vtz; // sinking, and tipping about x and z, with their speeds
+		std::vector<V> pts;                    // its outline in its own frame (round y)
+		std::vector<SmsCorner> shape;          // its triangles in its own frame, coloured (drawn and solid)
+	};
+	std::vector<Floe> floes;
+	int floeLooks = 0;
+	double floeClock = -1;
+	void floeShape(Floe& f, unsigned seed)
+	{
+		const int n = 8;
+		const float top = 60, bottom = -160;
+		f.pts.clear();
+		for (int k = 0; k < n; k++) { // an uneven outline, the same each time for the same floe
+			seed = seed * 1103515245u + 12345u;
+			const float wob = 0.8f + 0.3f * ((seed >> 16) & 1023) / 1023.0f, a = 2 * kPi * k / n + 0.25f * (((seed >> 6) & 255) / 255.0f - 0.5f);
+			f.pts.push_back(v(cosf(a) * f.r * wob, 0, sinf(a) * f.r * wob));
+		}
+		Mesh m;
+		const Rgb kTop = {228, 242, 252}, kSide = {176, 208, 238};
+		for (int k = 0; k < n; k++) {
+			const V a = f.pts[k], b = f.pts[(k + 1) % n];
+			// the top: a fan, its normal up; the sides: out
+			V t0 = v(0, top, 0), t1 = v(a.x, top, a.z), t2 = v(b.x, top, b.z);
+			if (cross(sub(t1, t0), sub(t2, t0)).y < 0)
+				std::swap(t1, t2);
+			m.tri(t0, t1, t2, kTop);
+			V q0 = v(a.x, top, a.z), q1 = v(b.x, top, b.z), q2 = v(b.x, bottom, b.z), q3 = v(a.x, bottom, a.z);
+			if (dot(cross(sub(q1, q0), sub(q2, q0)), add(a, b)) < 0)
+				std::swap(q1, q3);
+			m.quad(q0, q1, q2, q3, kSide);
+		}
+		f.shape = m.corners;
+	}
+	void floesTick(const SmsPlayer& p)
+	{
+		if (!bodies)
+			return;
+		if (floes.empty() && floeLooks < 8 && game().find_object && game().object_position) {
+			floeLooks++;
+			for (int i = 1; i < 64; i++) {
+				char name[24];
+				snprintf(name, sizeof name, "Ice floe %d", i);
+				SmsObject o = game().find_object(name);
+				SmsVec3 at;
+				if (!o || !game().object_position(o, &at))
+					continue;
+				Floe f;
+				memset(&f.body, 0, sizeof f.body);
+				f.at = v(at.x, at.y, at.z), f.r = 300, f.yaw = 0, f.phase = i * 1.7f;
+				f.sink = f.vsink = f.tx = f.vtx = f.tz = f.vtz = 0;
+				SmsObjectInfo oi;
+				for (int k = 0;; k++) { // its turn and size from the stage's object where it is
+					memset(&oi, 0, sizeof oi);
+					oi.size = sizeof oi;
+					if (!game().object_info || !game().object_info(0, 0xFFFFFFFFu, "", k, &oi))
+						break;
+					if (fabsf(oi.position.x - at.x) < 30 && fabsf(oi.position.z - at.z) < 30) {
+						f.yaw = oi.rotation.y * kPi / 180;
+						if (oi.scale.x > 0.5f && oi.scale.x < 20)
+							f.r = oi.scale.x * 100;
+						break;
+					}
+				}
+				floeShape(f, 977u * i + 13u);
+				std::vector<SmsVec3> c(f.shape.size());
+				for (size_t k = 0; k < c.size(); k++)
+					c[k].x = f.shape[k].x, c[k].y = f.shape[k].y, c[k].z = f.shape[k].z;
+				f.body = bodies->create(handle(), &c[0], (int)c.size() / 3, 0x0003); // ice
+				if (!f.body)
+					continue;
+				floes.push_back(f);
+			}
+			if (!floes.empty())
+				floeLooks = 99, info("%d ice floes float here", (int)floes.size());
+		}
+		const double now = api().core->time();
+		float dt = floeClock < 0 ? 0.0f : (float)(now - floeClock);
+		floeClock = now;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		static std::vector<SmsCorner> drawn;
+		drawn.clear();
+		for (size_t i = 0; i < floes.size(); i++) {
+			Floe& f = floes[i];
+			// under Mario's weight it sinks a little and tips his way (more the further out he stands)
+			float wantSink = 0, wantX = 0, wantZ = 0;
+			if (bodies->standing(f.body, 0)) {
+				const float dx = p.position.x - f.at.x, dz = p.position.z - f.at.z, c = cosf(f.yaw), sn = sinf(f.yaw);
+				const float lx = dx * c - dz * sn, lz = dx * sn + dz * c; // into its own frame
+				wantSink = -28;
+				wantZ = -0.10f * lx / f.r, wantX = 0.10f * lz / f.r;
+			}
+			const float k = 30, d = 7; // springs, soft and a little bouncy
+			f.vsink += (k * (wantSink - f.sink) - d * f.vsink) * dt, f.sink += f.vsink * dt;
+			f.vtx += (k * (wantX - f.tx) - d * f.vtx) * dt, f.tx += f.vtx * dt;
+			f.vtz += (k * (wantZ - f.tz) - d * f.vtz) * dt, f.tz += f.vtz * dt;
+			// and always bobbing on the water, rocking a little
+			const float t = (float)now + f.phase, bob = 7 * sinf(t * 1.3f), ax = f.tx + 0.012f * sinf(t * 0.9f), az = f.tz + 0.012f * sinf(t * 1.1f + 1);
+			// its frame: turned about y, then tipped about x and z
+			const float cy = cosf(f.yaw), sy = sinf(f.yaw), cx = cosf(ax), sx = sinf(ax), cz = cosf(az), sz = sinf(az);
+			// R = Ry * Rx * Rz
+			const float rx[3][3] = {{cz, -sz, 0}, {cx * sz, cx * cz, -sx}, {sx * sz, sx * cz, cx}};
+			const float m[3][4] = {{cy * rx[0][0] + sy * rx[2][0], cy * rx[0][1] + sy * rx[2][1], cy * rx[0][2] + sy * rx[2][2], f.at.x},
+			                       {rx[1][0], rx[1][1], rx[1][2], f.at.y + bob + f.sink},
+			                       {-sy * rx[0][0] + cy * rx[2][0], -sy * rx[0][1] + cy * rx[2][1], -sy * rx[0][2] + cy * rx[2][2], f.at.z}};
+			bodies->place(f.body, m);
+			if (tooFar(f.at.x, f.at.z))
+				continue;
+			for (size_t c = 0; c < f.shape.size(); c++) {
+				SmsCorner w = f.shape[c];
+				const float x = w.x, y = w.y, z = w.z;
+				w.x = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3];
+				w.y = m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3];
+				w.z = m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3];
+				drawn.push_back(w);
+			}
+		}
+		if (!drawn.empty())
+			api().models->draw_triangles(&drawn[0], (int)drawn.size());
+	}
+
 	// the water of a Christmas level is freezing (the "cold_water" setting): a point of health every 3 seconds in it
 	// (under water the game takes air instead)
 	double coldSince = -1;
@@ -4320,6 +4449,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (!player().get || !player().get(&p) || !p.valid)
 			return;
 		coldWater(p);
+		floesTick(p);
 		static SmsObject found[160];
 		// Piantas
 		if (hats || clothes) {
@@ -4501,6 +4631,20 @@ struct ChristmasAdditions : sms::Mod {
 					parts = t;
 			}
 		}
+		// api->bodies (Allebale's game): the floating ice floes; also found by its magic after `models`
+		if (SMS_API_HAS(&api(), models)) {
+			const size_t at = offsetof(SmsApi, models) + sizeof(void*);
+			for (int k = 0; k < 6 && !bodies; k++) {
+				const size_t off = at + k * sizeof(void*);
+				if (api().size < off + sizeof(void*))
+					break;
+				const SmsBodiesApi* t = *(const SmsBodiesApi* const*)((const char*)&api() + off);
+				if (t && t->magic == SMS_BODIES_MAGIC && t->size >= sizeof(SmsBodiesApi))
+					bodies = t;
+			}
+			if (!bodies)
+				info("this game has no api->bodies: no floating ice floes");
+		}
 		if (!parts || !SMS_API_HAS(&api(), models) || !SMS_API_HAS(&api(), actor)) {
 			warn("this game has no api->parts: no hats, clothes or snowmen");
 			return 0;
@@ -4667,7 +4811,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });

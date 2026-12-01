@@ -2389,6 +2389,31 @@ typedef struct SmsPartsApi {
 #define SMS_PARTS_YOSHI 1
 #define SMS_PARTS_FLUDD 2
 
+/* ------------------------------------------------------------------ api->bodies: solid shapes of a mod's own
+ * Ground and walls a mod makes and moves (a floating raft, a lift, a see-saw): the game's moving
+ * collision, as its own moving platforms have. Mario stands on one, bumps into it and is carried up and
+ * down with it; he is not carried across (a body that slides goes from under him). Look for its magic in
+ * the pointers after `models`. */
+#define SMS_BODIES_MAGIC 0x53444F42u /* "BODS" */
+typedef uint32_t SmsBody; /* a body made with bodies->create; 0 = none */
+typedef struct SmsBodiesApi {
+	uint32_t size;
+	uint32_t magic; /* SMS_BODIES_MAGIC */
+	/* A body of `triangles` triangles (3 corners each, in its own units, in an order where
+	   (b - a) x (c - a) points out to the side Mario is on), copied, at most 1024. `ground` is its collision type as the stage's ground
+	   has them (TBGCheckData::mBGType: 0 plain, 3 ice, 0x0100 water...). Solid once placed; it lasts for
+	   this stage (gone when the stage changes or the mod unloads). 0 when it could not be made. */
+	SmsBody (*create)(SmsMod* mod, const SmsVec3* corners, int triangles, uint32_t ground);
+	/* Where it is now: `place` turns and moves its corners into the world, as models->draw's place
+	   (rows: x y z, the fourth column where its origin goes). It stays there until placed again. */
+	int (*place)(SmsBody body, const float place[3][4]);
+	/* Out of the world (not solid) until placed again, or gone for good. */
+	int (*hide)(SmsBody body);
+	int (*destroy)(SmsMod* mod, SmsBody body);
+	/* Whether the player (0; 1 split-screen co-op's player 2) stands on it now: 1 yes, 0 no. */
+	int (*standing)(SmsBody body, int player);
+} SmsBodiesApi;
+
 struct SmsApi {
 	uint32_t size;
 	uint16_t major, minor;
