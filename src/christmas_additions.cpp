@@ -3927,7 +3927,7 @@ struct ChristmasAdditions : sms::Mod {
 			dt = 0.1f;
 		if (gingers.empty() && gingerLooks < 8 && game().find_object && game().object_position) {
 			gingerLooks++;
-			for (int i = 0; i < 32; i++) {
+			for (int i = 0; i < 64; i++) {
 				char name[24];
 				snprintf(name, sizeof name, "Gingerbread %d", i);
 				SmsObject o = game().find_object(name);
@@ -4451,7 +4451,7 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				floeShape(f, 977u * i + 13u);
 				f.on = false;
-				f.body = bodies->create(handle(), &f.solid[0], (int)f.solid.size() / 3, 0x0003); // ice
+				f.body = bodies->create(handle(), &f.solid[0], (int)f.solid.size() / 3, 0x0000); // (not ice: too slippery, Allebale)
 				if (!f.body)
 					continue;
 				floes.push_back(f);
@@ -4474,11 +4474,11 @@ struct ChristmasAdditions : sms::Mod {
 			if (on) {
 				const float dx = p.position.x - f.at.x, dz = p.position.z - f.at.z, c = cosf(f.yaw), sn = sinf(f.yaw);
 				const float lx = dx * c - dz * sn, lz = dx * sn + dz * c; // into its own frame
-				wantSink = -45;
-				wantZ = -0.17f * lx / f.r, wantX = 0.17f * lz / f.r;
-				if (!f.on) { // landed: a dip and a lurch his way, and a splash at its edge
-					f.vsink -= 170 + fminf(fabsf(p.velocity.y) * 0.6f, 200);
-					f.vtx += wantX * 4, f.vtz += wantZ * 4;
+				wantSink = -30;
+				wantZ = -0.10f * lx / f.r, wantX = 0.10f * lz / f.r;
+				if (!f.on) { // landed: a dip and a lurch his way, and a splash at its edge (a little less: too much, Allebale)
+					f.vsink -= 90 + fminf(fabsf(p.velocity.y) * 0.35f, 100);
+					f.vtx += wantX * 2.5f, f.vtz += wantZ * 2.5f;
 					if (game().splash && game().size >= offsetof(SmsGameApi, splash) + sizeof(void*)) {
 						const float l = sqrtf(dx * dx + dz * dz) + 1;
 						SmsVec3 at = {f.at.x + dx / l * f.r, f.at.y, f.at.z + dz / l * f.r};
@@ -4486,9 +4486,9 @@ struct ChristmasAdditions : sms::Mod {
 					}
 				}
 			} else if (f.on) // jumped off: it bobs back up
-				f.vsink += 70;
+				f.vsink += 45;
 			f.on = on;
-			const float k = 34, d = 4.5f; // springs, soft and bouncy
+			const float k = 32, d = 6.5f; // springs, soft, a little bouncy
 			f.vsink += (k * (wantSink - f.sink) - d * f.vsink) * dt, f.sink += f.vsink * dt;
 			f.vtx += (k * (wantX - f.tx) - d * f.vtx) * dt, f.tx += f.vtx * dt;
 			f.vtz += (k * (wantZ - f.tz) - d * f.vtz) * dt, f.tz += f.vtz * dt;
@@ -4515,6 +4515,57 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (!drawn.empty())
 			api().models->draw_triangles(&drawn[0], (int)drawn.size());
+	}
+
+	// Campfires: where a level puts invisible coins named "Campfire N", a real fire: the game's own (its burning-fire
+	// effects, PARTICLE_MS_MAP_FIRE_A/B/C, as its EffectFire objects keep them every tick), and it burns Mario if he stands in it
+	struct Campfire { V at; SmsObject o; bool kept; };
+	std::vector<Campfire> fires;
+	int fireLooks = 0;
+	double fireHurt = 0;
+	bool firesLoose = false; // the markers took no effects (hidden): the fires started once at their places, for good
+	void firesTick(const SmsPlayer& p)
+	{
+		if (!game().find_object)
+			return;
+		if (fires.empty() && fireLooks < 8) {
+			fireLooks++;
+			for (int i = 1; i < 64; i++) {
+				char name[24];
+				snprintf(name, sizeof name, "Campfire %d", i);
+				SmsObject o = game().find_object(name);
+				SmsVec3 at;
+				if (o && game().object_position && game().object_position(o, &at)) {
+					Campfire c = {v(at.x, at.y, at.z), o, false};
+					fires.push_back(c);
+				}
+			}
+			if (!fires.empty())
+				fireLooks = 99, firesLoose = false, info("%d campfires burn here", (int)fires.size());
+		}
+		const bool onObj = game().size >= offsetof(SmsGameApi, object_particle) + sizeof(void*) && game().object_particle;
+		const double now = api().core->time();
+		for (size_t i = 0; i < fires.size(); i++) {
+			Campfire& c = fires[i];
+			if (!firesLoose && onObj && !tooFar(c.at.x, c.at.z)) {
+				const int a = game().object_particle(c.o, 0x1C4, -1), b = game().object_particle(c.o, 0x1C5, -1);
+				game().object_particle(c.o, 0x1F5, -1);
+				if (a || b)
+					c.kept = true;
+				else if (!c.kept && i == 0 && game().particle) { // the marker is hidden: they burn at their places instead
+					firesLoose = true, info("campfires: the markers take no effects; started once where they are");
+					for (size_t k = 0; k < fires.size(); k++) {
+						SmsVec3 at = {fires[k].at.x, fires[k].at.y, fires[k].at.z};
+						game().particle(0x1C4, &at), game().particle(0x1C5, &at), game().particle(0x1F5, &at);
+					}
+				}
+			}
+			// in it: burnt (a point, and not again for a second)
+			const float dx = p.position.x - c.at.x, dz = p.position.z - c.at.z;
+			if (dx * dx + dz * dz < 110 * 110 && p.position.y < c.at.y + 220 && p.position.y > c.at.y - 60 && now > fireHurt &&
+			    player().size >= offsetof(SmsPlayerApi, hurt) + sizeof(void*) && player().hurt && !p.invincible)
+				player().hurt(1), fireHurt = now + 1.0;
+		}
 	}
 
 	// the water of a Christmas level is freezing (the "cold_water" setting): a point of health every 3 seconds in it
@@ -4563,6 +4614,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		coldWater(p);
 		floesTick(p);
+		firesTick(p);
 		static SmsObject found[160];
 		// Piantas
 		if (hats || clothes) {
@@ -4944,7 +4996,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
