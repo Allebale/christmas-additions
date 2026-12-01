@@ -4060,10 +4060,11 @@ struct ChristmasAdditions : sms::Mod {
 			if (hitNow) {
 				const float pl = sqrtf(pushX * pushX + pushZ * pushZ);
 				if (pl > 0.01f) {
-					g.push.x += pushX / pl * 6500.0f * dt, g.push.z += pushZ / pl * 6500.0f * dt;
+					// (faster: twice as hard and far, Allebale, Dec 2)
+					g.push.x += pushX / pl * 13000.0f * dt, g.push.z += pushZ / pl * 13000.0f * dt;
 					const float sp = sqrtf(g.push.x * g.push.x + g.push.z * g.push.z);
-					if (sp > 1050.0f)
-						g.push = mul(g.push, 1050.0f / sp);
+					if (sp > 2000.0f)
+						g.push = mul(g.push, 2000.0f / sp);
 				}
 			}
 			if (g.push.x * g.push.x + g.push.z * g.push.z > 1.0f) {
