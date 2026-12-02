@@ -827,6 +827,104 @@ void toyFrame(float out[3][4], V at, float yaw, float pitch = 0, V pivot = v(0, 
 	}
 }
 
+// ---- the snowmobile (episode 3's race): drawn over the surfing Blooper the level names "Snowmobile", and under
+// Mario while he rides it. Its own frame: x right, y up, z forward (the seat at 0, Mario on it).
+const Rgb kSledRed = {214, 30, 34}, kSledDark = {120, 14, 18}, kSledSeat = {50, 56, 90}, kSledSilver = {200, 205, 215}, kSledTire = {40, 40, 44},
+          kSledRim = {250, 206, 30}, kSledWhite = {250, 250, 250}, kSledBlack = {26, 26, 30};
+void sledBox(Mesh& m, V c, V h, Rgb col)
+{
+	const V p[8] = {v(c.x - h.x, c.y - h.y, c.z - h.z), v(c.x + h.x, c.y - h.y, c.z - h.z), v(c.x + h.x, c.y - h.y, c.z + h.z), v(c.x - h.x, c.y - h.y, c.z + h.z),
+	                v(c.x - h.x, c.y + h.y, c.z - h.z), v(c.x + h.x, c.y + h.y, c.z - h.z), v(c.x + h.x, c.y + h.y, c.z + h.z), v(c.x - h.x, c.y + h.y, c.z + h.z)};
+	m.quad(p[3], p[2], p[6], p[7], col), m.quad(p[1], p[0], p[4], p[5], col), m.quad(p[2], p[1], p[5], p[6], col);
+	m.quad(p[0], p[3], p[7], p[4], col), m.quad(p[7], p[6], p[5], p[4], col), m.quad(p[0], p[1], p[2], p[3], col);
+}
+void snowmobile(Mesh& m)
+{
+	// the hull: a wide low tub, its nose rising and narrowing forward, two swept fins at the front and two at the back
+	const float zs[] = {-110, -60, 0, 50, 95, 130, 150};
+	const float hw[] = {58, 62, 60, 56, 46, 32, 18}, lo[] = {-30, -34, -34, -30, -22, -8, 4}, hi[] = {6, 4, -2, 18, 34, 36, 26};
+	for (int i = 0; i + 1 < 7; i++) {
+		const V a0 = v(-hw[i], lo[i], zs[i]), a1 = v(hw[i], lo[i], zs[i]), a2 = v(hw[i], hi[i], zs[i]), a3 = v(-hw[i], hi[i], zs[i]);
+		const V b0 = v(-hw[i + 1], lo[i + 1], zs[i + 1]), b1 = v(hw[i + 1], lo[i + 1], zs[i + 1]), b2 = v(hw[i + 1], hi[i + 1], zs[i + 1]), b3 = v(-hw[i + 1], hi[i + 1], zs[i + 1]);
+		m.quad(a3, a2, b2, b3, kSledRed);                       // top
+		m.quad(a1, a0, b0, b1, kSledDark);                      // under
+		m.quad(a2, a1, b1, b2, kSledRed), m.quad(a0, a3, b3, b0, kSledRed); // sides
+	}
+	m.quad(v(-hw[0], lo[0], zs[0]), v(-hw[0], hi[0], zs[0]), v(hw[0], hi[0], zs[0]), v(hw[0], lo[0], zs[0]), kSledDark);
+	m.quad(v(hw[6], lo[6], zs[6]), v(hw[6], hi[6], zs[6]), v(-hw[6], hi[6], zs[6]), v(-hw[6], lo[6], zs[6]), kSledRed);
+	// the white stripe and the round white badge on the nose, a black slot each side, the headlight
+	m.quad(v(-8, 35.5f, 95), v(8, 35.5f, 95), v(6, 36.5f, 130), v(-6, 36.5f, 130), kSledWhite);
+	m.sphere(v(0, 22, 146), 12, kSledWhite, 10, 6);
+	for (int s = -1; s <= 1; s += 2) {
+		m.quad(v(30.0f * s, 24, 96), v(40.0f * s, 20, 98), v(30.0f * s, 22, 120), v(22.0f * s, 26, 118), kSledBlack);
+		// front fins: swept up and out
+		m.tri(v(42.0f * s, 30, 80), v(54.0f * s, 34, 40), v(70.0f * s, 86, 30), kSledRed);
+		m.tri(v(42.0f * s, 30, 80), v(70.0f * s, 86, 30), v(54.0f * s, 34, 40), kSledDark);
+		// back fins
+		m.tri(v(50.0f * s, 4, -60), v(56.0f * s, 6, -105), v(74.0f * s, 64, -112), kSledRed);
+		m.tri(v(50.0f * s, 4, -60), v(74.0f * s, 64, -112), v(56.0f * s, 6, -105), kSledDark);
+	}
+	m.sphere(v(0, 30, 120), 9, kSledWhite, 8, 5); // the headlight
+	// the seat, dark blue, and its back
+	sledBox(m, v(0, 10, -40), v(36, 8, 46), kSledSeat);
+	sledBox(m, v(0, 30, -86), v(34, 22, 8), kSledSeat);
+	// the steering wheel on its column
+	m.cylinder(v(0, 18, 46), v(0, 50, 34), 4, 4, kSledBlack, 6);
+	{
+		std::vector<V> c;
+		std::vector<float> r;
+		for (int k = 0; k <= 16; k++) {
+			const float a = k / 16.0f * 2 * kPi;
+			c.push_back(v(20 * cosf(a), 52 + 20 * sinf(a) * 0.5f, 32 - 20 * sinf(a) * 0.86f)), r.push_back(3.2f);
+		}
+		m.tube(c, r, kSledBlack, 6, false);
+	}
+	// the front skis on gold sprung legs: long, flat, turned up at the front, a silver plate on each
+	for (int s = -1; s <= 1; s += 2) {
+		const float x = 66.0f * s;
+		m.cylinder(v(40.0f * s, -20, 90), v(x, -50, 104), 5, 5, kSledSilver, 6);
+		m.cylinder(v(x, -50, 104), v(x, -66, 104), 7, 7, kSledRim, 8);
+		sledBox(m, v(x, -70, 100), v(14, 3, 64), kSledRed);
+		m.quad(v(x - 14, -67, 164), v(x + 14, -67, 164), v(x + 14, -52, 182), v(x - 14, -52, 182), kSledRed);
+		m.quad(v(x + 14, -73, 164), v(x - 14, -73, 164), v(x - 14, -58, 182), v(x + 14, -58, 182), kSledDark);
+		sledBox(m, v(x, -66.5f, 100), v(9, 1, 30), kSledSilver);
+	}
+	// the track at the back: a dark belt with two big tyres each side, yellow hubs
+	sledBox(m, v(0, -50, -70), v(40, 14, 60), kSledTire);
+	for (int s = -1; s <= 1; s += 2)
+		for (int k = 0; k < 2; k++) {
+			const float z = -40 - k * 62.0f, x = 66.0f * s;
+			m.cylinder(v(x - 14, -46, z), v(x + 14, -46, z), 28, 28, kSledTire, 14);
+			m.cylinder(v(x + 14.5f * s, -46, z), v(x + 15.5f * s, -46, z), 15, 15, kSledRim, 10);
+		}
+}
+// a race gate: two striped poles and a banner across, the next one's banner lit
+void raceGatePole(Mesh& m)
+{
+	for (int k = 0; k < 8; k++)
+		m.cylinder(v(0, k * 50.0f, 0), v(0, k * 50.0f + 50, 0), 16, 16, k % 2 ? kSledWhite : kSledRed, 10);
+	m.sphere(v(0, 405, 0), 22, kSledRim, 10, 6);
+}
+void raceBanner(Mesh& m) // 1 wide (scaled), checked black and white
+{
+	for (int i = 0; i < 10; i++)
+		for (int j = 0; j < 2; j++) {
+			const float x0 = -0.5f + i * 0.1f, x1 = x0 + 0.1f, y0 = 340 + j * 30.0f, y1 = y0 + 30;
+			const Rgb c = (i + j) % 2 ? kSledBlack : kSledWhite;
+			m.quad(v(x0, y0, 0), v(x1, y0, 0), v(x1, y1, 0), v(x0, y1, 0), c);
+			m.quad(v(x1, y0, 0), v(x0, y0, 0), v(x0, y1, 0), v(x1, y1, 0), c);
+		}
+}
+void raceBannerLit(Mesh& m)
+{
+	for (int i = 0; i < 10; i++) {
+		const float x0 = -0.5f + i * 0.1f, x1 = x0 + 0.1f;
+		const Rgb c = i % 2 ? kSledRim : Rgb{255, 120, 40};
+		m.quad(v(x0, 340, 0), v(x1, 340, 0), v(x1, 400, 0), v(x0, 400, 0), c);
+		m.quad(v(x1, 340, 0), v(x0, 340, 0), v(x0, 400, 0), v(x1, 400, 0), c);
+	}
+}
+
 // Garden gnomes (the mod's own enemies, walking and chasing as the gingerbread men do, where a level marks with
 // invisible coins named "Gnome N"): a round blue tunic, a big white beard, a round nose and a tall red pointed
 // hat; brown boots. Built on the gingerbread men's joints (hips, shoulders) so they walk the same, drawn round.
@@ -4902,6 +5000,155 @@ struct ChristmasAdditions : sms::Mod {
 			api().models->draw_triangles(&c[0], (int)c.size());
 	}
 
+	// ==== the snowmobile race (a level's "Race start" and "Race gate N" markers, its "Snowmobile" surfing Blooper
+	// and its "Race Shine", kept out of reach): cross the start on the snowmobile and the clock starts (5 minutes);
+	// through every gate in turn and back over the start line, the Shine comes down to it. Off the snowmobile, or
+	// the time up: back to the start to try again (crashing hard is the game's own: Mario's lost, the race starts over).
+	struct Gate { V at; float yaw; };
+	std::vector<Gate> gates;
+	Gate raceStart = {{0, 0, 0}, 0};
+	SmsObject sledObj = 0, raceShine = 0;
+	V sledHome = {0, 0, 0}, shineHome = {0, 0, 0};
+	int raceLooks = 0, nextGate = 0, raceState = 0; // 0 waiting at the start, 1 racing, 2 won
+	float raceTime = 0, raceMsg = 0, offSled = 0, sideWas = 0;
+	const char* raceText = "";
+	bool sledHidden = false;
+	SmsMesh sledMesh = 0, gatePole = 0, gateBanner = 0, gateLit = 0;
+	static const uint32_t kSurf = 0x810446;
+	float sideOf(const Gate& g, V p) const { return sinf(g.yaw) * (p.x - g.at.x) + cosf(g.yaw) * (p.z - g.at.z); }
+	void raceReset(const char* why)
+	{
+		raceState = 0, nextGate = 0, raceTime = 0, offSled = 0;
+		raceText = why, raceMsg = why[0] ? 3.0f : 0;
+		// Mario and the snowmobile back behind the start line, facing along the course
+		const V back = v(raceStart.at.x - sinf(raceStart.yaw) * 500, raceStart.at.y + 50, raceStart.at.z - cosf(raceStart.yaw) * 500);
+		SmsVec3 at = {back.x, back.y, back.z}, still = {0, 0, 0};
+		if (player().set_status)
+			player().set_status(0x0C400201, 0); // standing (off it, if he was on it)
+		player().set_position(&at), player().set_velocity(&still);
+		if (player().set_yaw)
+			player().set_yaw(raceStart.yaw * 57.29578f);
+		if (sledObj && game().object_set_position) {
+			SmsVec3 s = {back.x + sinf(raceStart.yaw) * 160, raceStart.at.y, back.z + cosf(raceStart.yaw) * 160};
+			game().object_set_position(sledObj, &s);
+		}
+	}
+	void raceTick(const SmsPlayer& p, float dt)
+	{
+		if (raceLooks < 8 && gates.empty() && game().find_object && game().object_position) {
+			raceLooks++;
+			SmsObject s = game().find_object("Race start");
+			SmsVec3 a;
+			if (!s || !game().object_position(s, &a))
+				return;
+			raceStart.at = v(a.x, a.y, a.z), raceStart.yaw = objectYaw(raceStart.at) * kPi / 180;
+			for (int i = 1; i <= 64; i++) {
+				char name[24];
+				snprintf(name, sizeof name, "Race gate %d", i);
+				SmsObject o = game().find_object(name);
+				if (!o || !game().object_position(o, &a))
+					break;
+				Gate g;
+				g.at = v(a.x, a.y, a.z), g.yaw = objectYaw(g.at) * kPi / 180;
+				gates.push_back(g);
+			}
+			sledObj = game().find_object("Snowmobile"), raceShine = game().find_object("Race Shine");
+			if (sledObj && game().object_position(sledObj, &a))
+				sledHome = v(a.x, a.y, a.z);
+			if (raceShine && game().object_position(raceShine, &a))
+				shineHome = v(a.x, a.y, a.z);
+			raceLooks = 99;
+			info("a snowmobile race: %d gates%s%s", (int)gates.size(), sledObj ? "" : " (no Snowmobile)", raceShine ? "" : " (no Race Shine)");
+			if (!sledMesh)
+				sledMesh = make(snowmobile), gatePole = make(raceGatePole), gateBanner = make(raceBanner), gateLit = make(raceBannerLit);
+		}
+		if (gates.empty())
+			return;
+		float m[3][4];
+		const bool riding = p.status == kSurf;
+		// the Blooper's own look hidden: the snowmobile drawn in its place, or under Mario riding it
+		if (sledObj && !sledHidden && SMS_API_HAS(&api(), actor) && api().actor->set_model_scale && api().actor->set_model_scale(sledObj, 0.001f))
+			sledHidden = true;
+		if (riding) {
+			toyFrame(m, v(p.position.x, p.position.y + 60, p.position.z), p.yaw / 57.29578f), draw(sledMesh, m);
+			// a little faster on snow than the game's Blooper on land: a nudge along his facing, kept out of walls
+			if (p.forward_speed > 8 && player().set_position && game().out_of_walls) {
+				const float extra = fminf(p.forward_speed, 30.0f) * 0.45f;
+				SmsVec3 want = {p.position.x + sinf(p.yaw / 57.29578f) * extra, p.position.y, p.position.z + cosf(p.yaw / 57.29578f) * extra}, out = want;
+				game().out_of_walls(&want, 60.0f, &out, nullptr);
+				if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
+					player().set_position(&want);
+			}
+		} else if (sledObj) {
+			SmsVec3 a;
+			if (game().object_position(sledObj, &a))
+				toyFrame(m, v(a.x, a.y + 60, a.z), objectYaw(sledHome) * kPi / 180), draw(sledMesh, m);
+		}
+		// the gates (and the start, the last one): the next one lit
+		for (size_t i = 0; i <= gates.size(); i++) {
+			const Gate& g = i < gates.size() ? gates[i] : raceStart;
+			if (tooFar(g.at.x, g.at.z))
+				continue;
+			const V r = v(cosf(g.yaw), 0, -sinf(g.yaw));
+			const float half = 450;
+			toyFrame(m, add(g.at, mul(r, half)), g.yaw), draw(gatePole, m);
+			toyFrame(m, sub(g.at, mul(r, half)), g.yaw), draw(gatePole, m);
+			toyFrame(m, g.at, g.yaw, 0, v(0, 0, 0), 0, v(half * 2, 1, 1));
+			draw(raceState == 1 && (int)i == nextGate ? gateLit : gateBanner, m);
+		}
+		const V pos = v(p.position.x, p.position.y, p.position.z);
+		const float side = sideOf(raceStart, pos);
+		const float sdx = pos.x - raceStart.at.x, sdz = pos.z - raceStart.at.z, nearStart = sdx * sdx + sdz * sdz;
+		if (raceState == 0) {
+			// over the start line on it, going the course's way: off!
+			if (riding && sideWas < 0 && side >= 0 && nearStart < 700 * 700) {
+				raceState = 1, nextGate = 0, raceTime = 300, raceText = "Go!", raceMsg = 1.5f;
+				sound(0x3867, pos);
+			}
+		} else if (raceState == 1) {
+			raceTime -= dt;
+			offSled = riding ? 0 : offSled + dt;
+			if (raceTime <= 0)
+				raceReset("Time's up! Try again");
+			else if (offSled > 1.0f && p.health > 0)
+				raceReset("Off the snowmobile! Try again");
+			else if (nextGate < (int)gates.size()) {
+				const Gate& g = gates[nextGate];
+				const float dx = pos.x - g.at.x, dz = pos.z - g.at.z;
+				if (dx * dx + dz * dz < 650 * 650 && fabsf(pos.y - g.at.y) < 600)
+					nextGate++, sound(0x3867, pos), addPuff(add(g.at, v(0, 200, 0)), 40);
+			} else if (sideWas < 0 && side >= 0 && nearStart < 700 * 700) { // home: the Shine comes down at the line
+				raceState = 2, raceText = "You won!", raceMsg = 4.0f;
+				if (raceShine && game().object_set_position) {
+					SmsVec3 s = {raceStart.at.x + sinf(raceStart.yaw) * 500, raceStart.at.y + 150, raceStart.at.z + cosf(raceStart.yaw) * 500};
+					game().object_set_position(raceShine, &s);
+				}
+			}
+		}
+		sideWas = side;
+		raceMsg -= dt;
+	}
+	// the clock and what's said, at the top of the screen
+	void raceHud()
+	{
+		if (gates.empty() || !SMS_API_HAS(&api(), draw) || (raceState != 1 && raceMsg <= 0))
+			return;
+		const SmsDrawApi* dr = api().draw;
+		float cw = 640, ch = 480;
+		if (dr->canvas)
+			dr->canvas(&cw, &ch);
+		char buf[64];
+		if (raceState == 1) {
+			const int t = (int)ceilf(raceTime);
+			snprintf(buf, sizeof buf, "%d:%02d   Gate %d of %d", t / 60, t % 60, nextGate < (int)gates.size() ? nextGate + 1 : (int)gates.size(), (int)gates.size());
+			if (nextGate >= (int)gates.size())
+				snprintf(buf, sizeof buf, "%d:%02d   To the finish!", t / 60, t % 60);
+			dr->text(cw / 2, 18, 22, raceTime < 30 ? SMS_RGBA(255, 90, 80, 255) : SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
+		}
+		if (raceMsg > 0)
+			dr->text(cw / 2, ch * 0.3f, 30, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, raceText);
+	}
+
 	// one gingerbread man drawn: walking (his limbs swinging), hit by water (trembling, melting lower and wider
 	// as he soaks), jumped on (squashed, then his pieces flying apart and falling) or melted away
 	void drawGinger(const Ginger& g, float speed)
@@ -5393,6 +5640,12 @@ struct ChristmasAdditions : sms::Mod {
 		if (setting("toys", 1)) // Santa's Workshop's toys, alive
 			toysTick(p);
 		beltsTick(p);
+		{ // the snowmobile race
+			static double raceClock = -1;
+			float rdt = raceClock < 0 ? 0.0f : (float)(now - raceClock);
+			raceClock = now;
+			raceTick(p, rdt > 0.1f ? 0.1f : rdt);
+		}
 		presentsTick(p);
 		starsTick(p);
 		if (musicOn && !setting("music", 1))
@@ -5672,8 +5925,9 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
+		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
 		info("loaded: Santa hats, winter clothes, snowmen, Rudolph, Santa Mario and Christmas FLUDD");
