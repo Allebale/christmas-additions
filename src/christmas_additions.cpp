@@ -637,6 +637,196 @@ void gingerLeg(Mesh& m, int side)
 	icingWave(m, mul(foot, 0.8f), 26, 17.5f);
 }
 
+// ---- Santa's Workshop's toys come to life (the 1932 cartoon's): toy soldiers, rocking horses, jack-in-the-boxes.
+// Built in their own frame: x to the right, y up, z forward. Each in pieces, so they move and break apart.
+const Rgb kSoldierRed = {200, 28, 36}, kSoldierBlack = {24, 24, 28}, kSoldierWhite = {245, 245, 240}, kSoldierGold = {232, 186, 60},
+          kSoldierSkin = {246, 206, 172}, kSoldierCheek = {236, 120, 120}, kRifleWood = {120, 70, 36}, kRifleSteel = {170, 175, 185};
+// the hat: a tall black bearskin, a red plume, a gold chin strap
+void soldierHat(Mesh& m)
+{
+	std::vector<V> c;
+	std::vector<float> r;
+	const float ys[] = {150, 160, 185, 215, 240, 252};
+	const float rs[] = {27, 29, 30, 29, 24, 12};
+	for (int i = 0; i < 6; i++)
+		c.push_back(v(0, ys[i], -2)), r.push_back(rs[i]);
+	m.tube(c, r, kSoldierBlack, 14);
+	m.cylinder(v(-27, 200, 4), v(-31, 240, 2), 6, 5, kSoldierRed, 8);
+	m.sphere(v(-31, 244, 2), 8, kSoldierRed, 8, 5);
+	m.cylinder(v(-24, 150, 10), v(24, 150, 10), 2.5f, 2.5f, kSoldierGold, 6);
+}
+// the head: round, rosy cheeks, a big black moustache, dots for eyes
+void soldierHead(Mesh& m)
+{
+	m.sphere(v(0, 140, 0), 24, kSoldierSkin, 12, 8);
+	m.sphere(v(-13, 134, 17), 7, kSoldierCheek, 6, 4);
+	m.sphere(v(13, 134, 17), 7, kSoldierCheek, 6, 4);
+	m.sphere(v(-8, 146, 21), 3.5f, kSoldierBlack, 5, 3);
+	m.sphere(v(8, 146, 21), 3.5f, kSoldierBlack, 5, 3);
+	m.sphere(v(0, 139, 24), 5, kSoldierCheek, 6, 4);
+	m.cylinder(v(-16, 134, 21), v(0, 136, 24), 4, 5, kSoldierBlack, 6);
+	m.cylinder(v(0, 136, 24), v(16, 134, 21), 5, 4, kSoldierBlack, 6);
+}
+// the body: the red coat, white cross belts and waist belt, gold buttons and epaulettes
+void soldierBody(Mesh& m)
+{
+	m.cylinder(v(0, 58, 0), v(0, 118, 0), 27, 24, kSoldierRed, 14);
+	m.cylinder(v(0, 50, 0), v(0, 60, 0), 25, 27, kSoldierRed, 14);   // the coat's skirt
+	m.cylinder(v(0, 70, 0), v(0, 77, 0), 28, 28, kSoldierWhite, 14); // the belt
+	m.cylinder(v(0, 116, 0), v(0, 122, 0), 22, 12, kSoldierRed, 12); // the collar
+	for (int s = -1; s <= 1; s += 2) {
+		m.cylinder(v(-20 * s, 116, 13), v(20 * s, 78, 22), 3, 3, kSoldierWhite, 6); // cross belts
+		m.sphere(v(25.0f * s, 116, 0), 9, kSoldierGold, 8, 4);                     // epaulettes
+	}
+	for (int k = 0; k < 4; k++)
+		m.sphere(v(0, 84 + k * 9.0f, 26 - k * 0.6f), 2.6f, kSoldierGold, 6, 3);
+}
+// a leg (from the hip down, the hip at 0 50 0): black trousers, a black boot; `s` the side
+void soldierLeg(Mesh& m, float s)
+{
+	m.cylinder(v(9 * s, 54, 0), v(9 * s, 12, 0), 9, 8, kSoldierBlack, 10);
+	m.cylinder(v(9 * s, 14, 2), v(9 * s, 0, 8), 10, 11, kSoldierBlack, 10);
+}
+void soldierLegL(Mesh& m) { soldierLeg(m, -1); }
+void soldierLegR(Mesh& m) { soldierLeg(m, 1); }
+// the left arm (from the shoulder at -27 112 0), hanging
+void soldierArmL(Mesh& m)
+{
+	m.cylinder(v(-28, 114, 0), v(-31, 76, 4), 8, 7, kSoldierRed, 10);
+	m.cylinder(v(-31, 78, 4), v(-31, 72, 5), 8, 8, kSoldierWhite, 10);
+	m.sphere(v(-31, 66, 6), 8, kSoldierWhite, 8, 5);
+}
+// the right arm holding the rifle (from the shoulder at 27 112 0): forearm forward, the rifle along z, a bayonet
+void soldierArmR(Mesh& m)
+{
+	m.cylinder(v(28, 114, 0), v(30, 88, 10), 8, 7, kSoldierRed, 10);
+	m.cylinder(v(30, 88, 10), v(22, 92, 34), 7, 7, kSoldierRed, 10);
+	m.sphere(v(20, 93, 38), 8, kSoldierWhite, 8, 5);
+	m.cylinder(v(20, 88, -12), v(20, 92, 40), 6, 4.5f, kRifleWood, 8);     // the stock
+	m.cylinder(v(20, 93, 40), v(20, 96, 96), 3, 3, kRifleSteel, 8);       // the barrel
+	m.cylinder(v(20, 96, 96), v(20, 97, 134), 2.5f, 0.2f, kRifleSteel, 6); // the bayonet
+}
+const Rgb kHorseBody = {240, 178, 60}, kHorseSpot = {120, 60, 20}, kHorseRed = {222, 40, 36}, kHorseBlack = {26, 24, 24}, kHorseCream = {250, 236, 200};
+// the rocking horse: a round wooden body with spots, stick legs, a big head with a red bridle, black ears and
+// mane, a tail tuft, two long red rockers (curved: the middle lowest)
+void rockingHorse(Mesh& m)
+{
+	m.cylinder(v(0, 150, -95), v(0, 150, 95), 46, 46, kHorseBody, 16);
+	m.cylinder(v(0, 150, 95), v(0, 150, 101), 46, 40, kHorseCream, 16);
+	m.cylinder(v(0, 150, -95), v(0, 150, -101), 46, 40, kHorseCream, 16);
+	const float spots[][3] = {{30, 175, 40}, {-34, 160, -30}, {20, 120, -60}, {-26, 185, 60}, {40, 140, -10}, {-40, 130, 20}};
+	for (int k = 0; k < 6; k++)
+		m.sphere(v(spots[k][0], spots[k][1], spots[k][2]), 12, kHorseSpot, 8, 4);
+	for (int sx = -1; sx <= 1; sx += 2)
+		for (int sz = -1; sz <= 1; sz += 2)
+			m.cylinder(v(26.0f * sx, 130, 70.0f * sz), v(40.0f * sx, 28, 92.0f * sz), 7, 6, kHorseBlack, 8);
+	for (int sx = -1; sx <= 1; sx += 2) { // the rockers: an arc each, lowest in the middle
+		std::vector<V> c;
+		std::vector<float> r;
+		for (int k = 0; k <= 10; k++) {
+			const float t = k / 10.0f * 2 - 1;
+			c.push_back(v(40.0f * sx, 14 + 34 * t * t, 170 * t)), r.push_back(9);
+		}
+		m.tube(c, r, kHorseRed, 8);
+	}
+	m.cylinder(v(-40, 24, 0), v(40, 24, 0), 5, 5, kHorseRed, 6);
+	m.cylinder(v(0, 175, 90), v(0, 250, 128), 20, 18, kHorseBody, 12); // the neck
+	m.cylinder(v(0, 250, 120), v(0, 236, 196), 30, 22, kHorseBody, 14); // the head
+	m.sphere(v(0, 236, 196), 22, kHorseCream, 10, 6);                   // the muzzle
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(17.0f * s, 262, 160), 9, kHorseCream, 8, 5);
+		m.sphere(v(20.0f * s, 264, 166), 5, kHorseBlack, 6, 4); // eyes
+		m.cylinder(v(12.0f * s, 276, 130), v(16.0f * s, 318, 124), 7, 2, kHorseBlack, 8); // ears
+	}
+	m.torus(0, 0, 0, kHorseRed, 4, 4); // (nothing: torus is along x; the bridle below)
+	m.cylinder(v(-31, 240, 168), v(31, 240, 168), 4, 4, kHorseRed, 6);
+	m.cylinder(v(-28, 250, 140), v(28, 250, 140), 4, 4, kHorseRed, 6);
+	for (int k = 0; k < 5; k++) // the mane, black tufts down the neck
+		m.cylinder(v(0, 270 - k * 18.0f, 112 - k * 6.0f), v(0, 292 - k * 18.0f, 100 - k * 6.0f), 7, 1, kHorseBlack, 6);
+	for (int k = -2; k <= 2; k++) // the tail
+		m.cylinder(v(0, 165, -100), v(k * 10.0f, 215, -136), 5, 1, kHorseBlack, 6);
+}
+const Rgb kJackBox[4] = {{220, 40, 50}, {60, 120, 220}, {250, 200, 50}, {60, 170, 90}}, kJackSpring = {50, 50, 56}, kJackFace = {250, 245, 235},
+          kJackNose = {230, 30, 40}, kJackHat = {200, 30, 60}, kJackRuff = {250, 250, 250};
+// the box: four coloured sides with a gold rim, the lid open behind it
+void jackBox(Mesh& m)
+{
+	const float s = 70, h = 130;
+	const V c[8] = {v(-s, 0, -s), v(s, 0, -s), v(s, 0, s), v(-s, 0, s), v(-s, h, -s), v(s, h, -s), v(s, h, s), v(-s, h, s)};
+	m.quad(c[3], c[2], c[6], c[7], kJackBox[0]);
+	m.quad(c[1], c[0], c[4], c[5], kJackBox[1]);
+	m.quad(c[2], c[1], c[5], c[6], kJackBox[2]);
+	m.quad(c[0], c[3], c[7], c[4], kJackBox[3]);
+	m.quad(c[0], c[1], c[2], c[3], kJackSpring);
+	for (int k = 0; k < 4; k++) // a gold rim round the top, a star on each side
+		m.cylinder(c[4 + k], c[4 + (k + 1) % 4], 6, 6, kSoldierGold, 6);
+	m.quad(v(-s, h, -s), v(s, h, -s), v(s, h + 120, -s - 50), v(-s, h + 120, -s - 50), kJackBox[0]); // the lid
+	m.quad(v(s, h, -s), v(-s, h, -s), v(-s, h + 120, -s - 50), v(s, h + 120, -s - 50), kJackBox[1]);
+	for (int k = 0; k < 4; k++) {
+		const float a = k * kPi / 2;
+		const V n = v(sinf(a), 0, cosf(a)), mid = add(v(0, h * 0.5f, 0), mul(n, s + 1));
+		m.sphere(mid, 16, kSoldierGold, 8, 4);
+	}
+}
+// the spring: a coil from 0 up to 100 (drawn stretched or squashed)
+void jackSpring(Mesh& m)
+{
+	std::vector<V> c;
+	std::vector<float> r;
+	for (int k = 0; k <= 72; k++) {
+		const float a = k / 72.0f * 6 * 2 * kPi;
+		c.push_back(v(28 * cosf(a), k / 72.0f * 100, 28 * sinf(a))), r.push_back(5);
+	}
+	m.tube(c, r, kJackSpring, 6, false);
+}
+// the clown's head: a white face, a red nose, a grin, a ruff round his neck, a pointed hat with a bobble
+void jackHead(Mesh& m)
+{
+	for (int k = 0; k < 10; k++) {
+		const float a = k / 10.0f * 2 * kPi;
+		m.sphere(v(34 * cosf(a), 6, 34 * sinf(a)), 16, k % 2 ? kJackRuff : kJackBox[2], 8, 4);
+	}
+	m.sphere(v(0, 50, 0), 40, kJackFace, 12, 8);
+	m.sphere(v(0, 50, 40), 10, kJackNose, 8, 5);
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(14.0f * s, 64, 33), 6, kSoldierBlack, 6, 4);
+		m.sphere(v(26.0f * s, 44, 28), 8, kSoldierCheek, 6, 4);
+	}
+	m.cylinder(v(-16, 34, 34), v(0, 30, 38), 3, 3, kJackNose, 6);
+	m.cylinder(v(0, 30, 38), v(16, 34, 34), 3, 3, kJackNose, 6);
+	m.cylinder(v(0, 80, 0), v(6, 150, -8), 34, 2, kJackHat, 12);
+	m.sphere(v(6, 152, -8), 10, kJackRuff, 8, 5);
+}
+// a 3x4 frame: rotate by yaw about y, then `pitch` about the toy's own x, round `pivot` (its own frame), set at `at`
+void toyFrame(float out[3][4], V at, float yaw, float pitch = 0, V pivot = v(0, 0, 0), float roll = 0, V scale = v(1, 1, 1))
+{
+	const float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch), cr = cosf(roll), sr = sinf(roll);
+	// local: scale, then pitch (about x), then roll (about z), round the pivot; then yaw; then move
+	float R[3][3] = {{1, 0, 0}, {0, cp, -sp}, {0, sp, cp}};
+	const float Z[3][3] = {{cr, -sr, 0}, {sr, cr, 0}, {0, 0, 1}};
+	float T[3][3];
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			T[i][j] = Z[i][0] * R[0][j] + Z[i][1] * R[1][j] + Z[i][2] * R[2][j];
+	const float Y[3][3] = {{cy, 0, sy}, {0, 1, 0}, {-sy, 0, cy}};
+	float M[3][3];
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			M[i][j] = Y[i][0] * T[0][j] + Y[i][1] * T[1][j] + Y[i][2] * T[2][j];
+	const float sc[3] = {scale.x, scale.y, scale.z};
+	const float pv[3] = {pivot.x, pivot.y, pivot.z};
+	for (int i = 0; i < 3; i++) {
+		float off = 0;
+		for (int j = 0; j < 3; j++) {
+			out[i][j] = M[i][j] * sc[j];
+			off -= M[i][j] * pv[j];
+		}
+		// the pivot back where it was (yawed): p' = Y*pv + M*(p - pv)
+		const float ypv = Y[i][0] * pv[0] + Y[i][1] * pv[1] + Y[i][2] * pv[2];
+		out[i][3] = (i == 0 ? at.x : i == 1 ? at.y : at.z) + ypv + off;
+	}
+}
+
 // Garden gnomes (the mod's own enemies, walking and chasing as the gingerbread men do, where a level marks with
 // invisible coins named "Gnome N"): a round blue tunic, a big white beard, a round nose and a tall red pointed
 // hat; brown boots. Built on the gingerbread men's joints (hips, shoulders) so they walk the same, drawn round.
@@ -4320,6 +4510,398 @@ struct ChristmasAdditions : sms::Mod {
 			gnomeSnowTick(p, dt, canHurt);
 			drawPuddles();
 	}
+	// ==== the workshop's toys, alive: where a level puts invisible coins named "Toy soldier N", "Rocking horse N",
+	// "Jack N" (Santa's Workshop). Soldiers stab Mario up close and shoot corks at him from afar; water makes them
+	// dizzy; jumped on, they break into pieces. Rocking horses rock to and fro where they stand and hurt him if he
+	// touches one. Jacks hop about on their springs, bending and leaping, and hurt him to touch; jumped on, they break.
+	struct Bit { // a broken toy's piece, flying
+		SmsMesh mesh;
+		V at, vel, pivot;
+		float yaw, spin, pitch, pspin, life;
+	};
+	struct Toy {
+		int kind = 0; // 0 a soldier, 1 a rocking horse, 2 a jack
+		V home, at, target;
+		float yaw = 0, phase = 0, cool = 1, act = 0, dizzy = 0, gone = 0, vy = 0, crouch = 0, hiss = 0;
+		int actKind = 0; // a soldier: 1 stabbing, 2 aiming; a jack: 1 crouching, 2 in the air
+		unsigned seed = 1;
+	};
+	struct Cork {
+		V at, vel;
+		float life;
+	};
+	std::vector<Toy> toys;
+	std::vector<Bit> bits;
+	std::vector<Cork> corks;
+	int toyLooks = 0;
+	double toyClock = -1;
+	SmsMesh tsHat = 0, tsHead = 0, tsBody = 0, tsLeg[2] = {}, tsArm[2] = {}, horseMesh = 0, jBox = 0, jSpring = 0, jHead = 0, corkMesh = 0;
+	static void corkBuild(Mesh& m) { m.cylinder(v(0, 0, -10), v(0, 0, 10), 6, 7, Rgb{196, 150, 100}, 8); }
+	float groundBelow(V at, float up = 150)
+	{
+		SmsGround gr;
+		memset(&gr, 0, sizeof gr);
+		gr.size = sizeof gr;
+		SmsVec3 probe = {at.x, at.y + up, at.z};
+		if (game().ground && game().ground(&probe, &gr) && gr.floor > -1e5f)
+			return gr.floor;
+		return at.y;
+	}
+	// hurt and knocked back away from `from` (the game's knocked-back fall), as the gingerbread men do
+	void toyHit(const SmsPlayer& p, V from)
+	{
+		if (p.invincible || !player().hurt)
+			return;
+		const float dx = p.position.x - from.x, dz = p.position.z - from.z;
+		player().hurt(1);
+		if (player().set_yaw)
+			player().set_yaw(atan2f(-dx, -dz) * 57.29578f);
+		if (player().set_status)
+			player().set_status(0x208B3, 0);
+		if (player().set_forward_speed)
+			player().set_forward_speed(-26.0f);
+		SmsVec3 kb = p.velocity;
+		kb.y = 30.0f;
+		player().set_velocity(&kb);
+	}
+	// FLUDD's flying spray passing through a toy (each drop used up on it)
+	bool toySprayed(V at, float r, float y0, float y1)
+	{
+		const SmsWaterApi* wa = SMS_API_HAS(&api(), water) ? api().water : nullptr;
+		bool hit = false;
+		if (!wa || !wa->count || !wa->get)
+			return false;
+		const int nd = wa->count();
+		for (int k = 0; k < nd; k++) {
+			SmsWaterDrop wd;
+			memset(&wd, 0, sizeof wd);
+			wd.size = sizeof wd;
+			if (!wa->get(k, &wd) || wd.landed || wd.tag != 0)
+				continue;
+			const float dx = wd.position.x - at.x, dz = wd.position.z - at.z, dy = wd.position.y - at.y;
+			const float sp2 = wd.velocity.x * wd.velocity.x + wd.velocity.y * wd.velocity.y + wd.velocity.z * wd.velocity.z;
+			if (sp2 > 64.0f && dx * dx + dz * dz < r * r && dy > y0 && dy < y1) {
+				hit = true, wd.alive = 0;
+				if (wa->set)
+					wa->set(k, &wd);
+			}
+		}
+		return hit;
+	}
+	void breakToy(Toy& t)
+	{
+		t.gone = setting("enemies_once", 0) ? 1e9f : 30.0f;
+		std::vector<std::pair<SmsMesh, V> > parts;
+		if (t.kind == 0) {
+			parts.push_back(std::make_pair(tsHat, v(0, 200, 0))), parts.push_back(std::make_pair(tsHead, v(0, 140, 0)));
+			parts.push_back(std::make_pair(tsBody, v(0, 90, 0)));
+			for (int s = 0; s < 2; s++)
+				parts.push_back(std::make_pair(tsLeg[s], v(s ? 9 : -9, 30, 0))), parts.push_back(std::make_pair(tsArm[s], v(s ? 28 : -28, 95, 10)));
+		} else {
+			parts.push_back(std::make_pair(jHead, v(0, 50, 0))), parts.push_back(std::make_pair(jSpring, v(0, 50, 0))), parts.push_back(std::make_pair(jBox, v(0, 60, 0)));
+		}
+		const float base = t.kind == 2 ? t.at.y : t.at.y;
+		for (size_t i = 0; i < parts.size(); i++) {
+			Bit b;
+			b.mesh = parts[i].first, b.pivot = parts[i].second;
+			const float a = frand(t.seed) * 2 * kPi;
+			b.at  = v(t.at.x, base, t.at.z);
+			b.vel = v(sinf(a) * (200 + frand(t.seed) * 300), 500 + frand(t.seed) * 500, cosf(a) * (200 + frand(t.seed) * 300));
+			b.yaw = t.yaw, b.spin = (frand(t.seed) - 0.5f) * 12, b.pitch = 0, b.pspin = (frand(t.seed) - 0.5f) * 14, b.life = 2.2f;
+			bits.push_back(b);
+		}
+		addPuff(add(t.at, v(0, 100, 0)), 60);
+		sound(0x2803, t.at); // MSD_SE_EN_COMMON_DEAD
+	}
+	void toysTick(const SmsPlayer& p)
+	{
+		const double now2 = now;
+		float dt = toyClock < 0 ? 0.0f : (float)(now2 - toyClock);
+		toyClock = now2;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		if (toys.empty() && toyLooks < 8 && game().find_object && game().object_position) {
+			toyLooks++;
+			const char* const kNames[3] = {"Toy soldier %d", "Rocking horse %d", "Jack %d"};
+			for (int kind = 0; kind < 3; kind++)
+				for (int i = 1; i <= 40; i++) {
+					char name[32];
+					snprintf(name, sizeof name, kNames[kind], i);
+					SmsObject o = game().find_object(name);
+					SmsVec3 at;
+					if (!o || !game().object_position(o, &at))
+						continue;
+					Toy t;
+					t.kind = kind, t.home = t.at = t.target = v(at.x, at.y, at.z), t.seed = 7919u * (unsigned)(i + kind * 50);
+					t.yaw = 0, t.phase = frand(t.seed) * 6, t.cool = 1 + frand(t.seed) * 2;
+					t.yaw = objectYaw(t.home) * kPi / 180;
+					toys.push_back(t);
+				}
+			if (!toys.empty()) {
+				toyLooks = 99, info("%d toys alive here", (int)toys.size());
+				if (!tsHat) {
+					tsHat = make(soldierHat), tsHead = make(soldierHead), tsBody = make(soldierBody), tsLeg[0] = make(soldierLegL), tsLeg[1] = make(soldierLegR);
+					tsArm[0] = make(soldierArmL), tsArm[1] = make(soldierArmR), horseMesh = make(rockingHorse), jBox = make(jackBox), jSpring = make(jackSpring);
+					jHead = make(jackHead), corkMesh = make(corkBuild);
+				}
+			}
+		}
+		if (toys.empty() && bits.empty())
+			return;
+		const bool canHurt = SMS_API_HAS(&api(), player) && player().size >= offsetof(SmsPlayerApi, hurt) + sizeof(void*) && player().hurt;
+		const bool down = (p.status & 0xFFFF0u) == 0x208B0u;
+		float m[3][4];
+		for (size_t i = 0; i < toys.size(); i++) {
+			Toy& t = toys[i];
+			if (t.gone > 0) {
+				t.gone -= dt;
+				if (t.gone <= 0)
+					t.at = t.target = t.home, t.dizzy = 0, t.actKind = 0, t.vy = 0;
+				continue;
+			}
+			const float dx = p.position.x - t.at.x, dz = p.position.z - t.at.z, dy = p.position.y - t.at.y, d2 = dx * dx + dz * dz, d = sqrtf(d2);
+			t.cool -= dt, t.phase += dt, t.hiss -= dt;
+			if (t.kind == 0) { // ---- a toy soldier
+				if (toySprayed(t.at, 50, 20, 240)) {
+					if (t.dizzy <= 0)
+						sound(0x291E, t.at);
+					t.dizzy = 3.0f, t.actKind = 0;
+				}
+				// jumped on: in pieces, Mario bounced up
+				if (d2 < 70 * 70 && dy > 150 && dy < 300 && p.velocity.y < 0 && !down) {
+					breakToy(t);
+					SmsVec3 up = p.velocity;
+					up.y = 30;
+					player().set_velocity(&up);
+					continue;
+				}
+				float legA = 0, armA = 0, roll = 0, thrust = 0;
+				if (t.dizzy > 0) { // dizzy: spinning slowly where he stands, tottering
+					t.dizzy -= dt;
+					t.yaw += dt * 4.0f;
+					roll = 0.25f * sinf(t.phase * 7);
+				} else {
+					if (d < 2600 && fabsf(dy) < 700) { // turned to Mario
+						float want = atan2f(dx, dz) - t.yaw;
+						while (want > kPi) want -= 2 * kPi;
+						while (want < -kPi) want += 2 * kPi;
+						t.yaw += want * fminf(dt * 5, 1);
+					}
+					legA = 0.45f * sinf(t.phase * 6); // marching on the spot
+					if (t.actKind == 1) { // the stab: the rifle thrust forward, then back
+						t.act += dt;
+						thrust = sinf(fminf(t.act / 0.35f, 1.0f) * kPi) * 60;
+						if (t.act > 0.15f && t.act < 0.3f && canHurt && d < 260 && fabsf(dy) < 160 && !down)
+							toyHit(p, t.at), t.act = 0.3f;
+						if (t.act > 0.5f)
+							t.actKind = 0, t.cool = 1.8f;
+					} else if (t.actKind == 2) { // aiming, then the shot: a cork at where Mario is
+						t.act += dt;
+						armA = -0.25f * fminf(t.act / 0.3f, 1.0f);
+						if (t.act > 0.7f) {
+							const V from = add(t.at, v(sinf(t.yaw) * 130 + cosf(t.yaw) * 20, 100, cosf(t.yaw) * 130 - sinf(t.yaw) * 20));
+							const V to = v(p.position.x, p.position.y + 80, p.position.z), dir = norm(sub(to, from));
+							Cork c;
+							c.at = from, c.vel = mul(dir, 1700), c.life = 2.5f;
+							if (corks.size() < 32)
+								corks.push_back(c);
+							sound(0x3867, t.at); // MSD_SE_OBJ_SWING1 (a pop)
+							addPuff(from, 18);
+							t.actKind = 0, t.cool = 2.4f + frand(t.seed);
+						}
+					} else if (t.cool <= 0 && canHurt && fabsf(dy) < 300 && d < 300)
+						t.actKind = 1, t.act = 0, sound(0x3867, t.at);
+					else if (t.cool <= 0 && canHurt && fabsf(dy) < 700 && d < 2400)
+						t.actKind = 2, t.act = 0;
+				}
+				if (!tooFar(t.at.x, t.at.z)) {
+					toyFrame(m, t.at, t.yaw, 0, v(0, 0, 0), roll), draw(tsBody, m), draw(tsHead, m), draw(tsHat, m);
+					toyFrame(m, t.at, t.yaw, legA, v(0, 50, 0), roll), draw(tsLeg[0], m);
+					toyFrame(m, t.at, t.yaw, -legA, v(0, 50, 0), roll), draw(tsLeg[1], m);
+					toyFrame(m, t.at, t.yaw, -legA * 0.6f, v(0, 112, 0), roll), draw(tsArm[0], m);
+					toyFrame(m, add(t.at, v(sinf(t.yaw) * thrust, 0, cosf(t.yaw) * thrust)), t.yaw, armA, v(27, 112, 0), roll), draw(tsArm[1], m);
+				}
+			} else if (t.kind == 1) { // ---- a rocking horse: rocking, sliding a little to and fro, where it stands
+				const float rock = 0.32f * sinf(t.phase * 2.6f), slide = 70 * sinf(t.phase * 1.3f);
+				t.at = add(t.home, v(sinf(t.yaw) * slide, 0, cosf(t.yaw) * slide));
+				// touching it: in its own frame, within its body and rockers
+				const float lx = cosf(t.yaw) * (p.position.x - t.at.x) - sinf(t.yaw) * (p.position.z - t.at.z);
+				const float lz = sinf(t.yaw) * (p.position.x - t.at.x) + cosf(t.yaw) * (p.position.z - t.at.z);
+				if (canHurt && fabsf(lx) < 90 && lz > -200 && lz < 230 && dy > -150 && dy < 320 && !down)
+					toyHit(p, t.at);
+				if (!tooFar(t.at.x, t.at.z))
+					toyFrame(m, t.at, t.yaw, rock, v(0, 14, 0)), draw(horseMesh, m);
+			} else { // ---- a jack-in-the-box, hopping about on its spring
+				if (toySprayed(t.at, 80, 0, 320) && t.actKind != 2)
+					t.dizzy = 2.5f, t.actKind = 0;
+				const float headY = 130 + 100 * (1 - t.crouch * 0.6f);
+				if (d2 < 85 * 85 && dy > headY - 20 && dy < headY + 160 && p.velocity.y < 0 && !down) {
+					breakToy(t);
+					SmsVec3 up = p.velocity;
+					up.y = 32;
+					player().set_velocity(&up);
+					continue;
+				}
+				if (canHurt && d2 < 110 * 110 && dy > -150 && dy < headY + 60 && !down)
+					toyHit(p, t.at);
+				if (t.dizzy > 0) {
+					t.dizzy -= dt, t.crouch = 0.3f + 0.2f * sinf(t.phase * 12);
+				} else if (t.actKind == 0) { // a pause, then a crouch
+					t.crouch = fmaxf(0, t.crouch - dt * 3);
+					if (t.cool <= 0)
+						t.actKind = 1, t.act = 0;
+				} else if (t.actKind == 1) { // bending down on the spring
+					t.act += dt, t.crouch = fminf(1, t.act / 0.45f);
+					if (t.act > 0.5f) { // and up: towards Mario when he is near, otherwise somewhere near home
+						if (d < 1600 && fabsf(dy) < 500)
+							t.target = v(p.position.x, t.home.y, p.position.z);
+						else {
+							const float a = frand(t.seed) * 2 * kPi, r = 100 + frand(t.seed) * 450;
+							t.target = v(t.home.x + r * sinf(a), t.home.y, t.home.z + r * cosf(a));
+						}
+						t.actKind = 2, t.vy = 1000, t.crouch = 0, sound(0x3867, t.at);
+					}
+				} else { // in the air
+					const float tx = t.target.x - t.at.x, tz = t.target.z - t.at.z, tl = sqrtf(tx * tx + tz * tz);
+					if (tl > 10) {
+						const float step = fminf(tl, 420 * dt);
+						SmsVec3 want = {t.at.x + tx / tl * step, t.at.y + 80, t.at.z + tz / tl * step}, out = want;
+						if (game().out_of_walls)
+							game().out_of_walls(&want, 80.0f, &out, nullptr);
+						t.at.x = out.x, t.at.z = out.z;
+						t.yaw = atan2f(tx, tz);
+					}
+					t.vy -= 2600 * dt, t.at.y += t.vy * dt;
+					const float g = groundBelow(t.at, 200);
+					if (t.vy < 0 && t.at.y <= g)
+						t.at.y = g, t.vy = 0, t.actKind = 0, t.crouch = 0.8f, t.cool = 0.4f + frand(t.seed) * 0.8f, sound(0x2839, t.at);
+				}
+				if (!tooFar(t.at.x, t.at.z)) {
+					const float sq = 1 - 0.55f * t.crouch + (t.actKind == 2 ? 0.25f : 0), tilt = t.dizzy > 0 ? 0.3f * sinf(t.phase * 9) : 0;
+					toyFrame(m, t.at, t.yaw), draw(jBox, m);
+					toyFrame(m, add(t.at, v(0, 120, 0)), t.yaw, 0, v(0, 0, 0), tilt, v(1, sq, 1)), draw(jSpring, m);
+					toyFrame(m, add(t.at, v(0, 120 + 100 * sq, 0)), t.yaw, 0, v(0, 0, 0), tilt * 1.5f), draw(jHead, m);
+				}
+			}
+		}
+		// the corks flying: a point of health if one hits him; gone into walls and floors
+		for (size_t i = 0; i < corks.size();) {
+			Cork& c = corks[i];
+			c.life -= dt;
+			const V next = add(c.at, mul(c.vel, dt));
+			bool gone = c.life <= 0;
+			SmsVec3 want = {next.x, next.y, next.z}, out = want;
+			if (!gone && game().out_of_walls && game().out_of_walls(&want, 12.0f, &out, nullptr) && (fabsf(out.x - want.x) > 1 || fabsf(out.z - want.z) > 1))
+				gone = true;
+			if (!gone && groundBelow(next, 20) > next.y)
+				gone = true;
+			const float hx = p.position.x - next.x, hz = p.position.z - next.z, hy = p.position.y + 80 - next.y;
+			if (!gone && hx * hx + hz * hz < 60 * 60 && fabsf(hy) < 90) {
+				if (canHurt && !down)
+					toyHit(p, c.at);
+				gone = true;
+			}
+			if (gone) {
+				addPuff(c.at, 14);
+				corks[i] = corks.back(), corks.pop_back();
+				continue;
+			}
+			c.at = next;
+			toyFrame(m, c.at, atan2f(c.vel.x, c.vel.z)), draw(corkMesh, m);
+			i++;
+		}
+		// broken pieces: flying, spinning, bouncing, then gone
+		for (size_t i = 0; i < bits.size();) {
+			Bit& b = bits[i];
+			b.life -= dt;
+			if (b.life <= 0) {
+				bits[i] = bits.back(), bits.pop_back();
+				continue;
+			}
+			b.vel.y -= 2200 * dt;
+			b.at = add(b.at, mul(b.vel, dt));
+			const float g = groundBelow(b.at, 100);
+			if (b.at.y < g)
+				b.at.y = g, b.vel = v(b.vel.x * 0.6f, -b.vel.y * 0.35f, b.vel.z * 0.6f), b.spin *= 0.6f, b.pspin *= 0.6f;
+			b.yaw += b.spin * dt, b.pitch += b.pspin * dt;
+			toyFrame(m, sub(b.at, b.pivot), b.yaw, b.pitch, b.pivot), draw(b.mesh, m);
+			i++;
+		}
+	}
+
+	// ==== conveyor belts: where a level puts invisible coins named "Belt N" (its start) and "Belt N end" (its end),
+	// the belt's top drawn there, its slats running from the start to the end; Mario standing on it is carried along
+	struct Belt {
+		V a, b;
+	};
+	std::vector<Belt> belts;
+	int beltLooks = 0;
+	double beltClock = -1;
+	void beltsTick(const SmsPlayer& p)
+	{
+		float dt = beltClock < 0 ? 0.0f : (float)(now - beltClock);
+		beltClock = now;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		if (belts.empty() && beltLooks < 8 && game().find_object && game().object_position) {
+			beltLooks++;
+			for (int i = 1; i <= 40; i++) {
+				char n0[24], n1[28];
+				snprintf(n0, sizeof n0, "Belt %d", i), snprintf(n1, sizeof n1, "Belt %d end", i);
+				SmsObject o0 = game().find_object(n0), o1 = game().find_object(n1);
+				SmsVec3 a, b;
+				if (o0 && o1 && game().object_position(o0, &a) && game().object_position(o1, &b)) {
+					Belt bt;
+					bt.a = v(a.x, a.y, a.z), bt.b = v(b.x, b.y, b.z);
+					belts.push_back(bt);
+				}
+			}
+			if (!belts.empty())
+				beltLooks = 99, info("%d conveyor belts here", (int)belts.size());
+		}
+		if (belts.empty())
+			return;
+		const float kHalf = 290, kSpeed = 260, kGap = 70; // half its width; how fast it runs; slat to slat
+		static std::vector<SmsCorner> c;
+		c.clear();
+		bool carried = false;
+		for (size_t i = 0; i < belts.size(); i++) {
+			const Belt& bt = belts[i];
+			const V ab = sub(bt.b, bt.a);
+			const float len = sqrtf(dot(ab, ab));
+			if (len < 1)
+				continue;
+			const V dir = mul(ab, 1 / len), side = norm(cross(v(0, 1, 0), dir)), up = norm(cross(dir, side));
+			// carrying him: standing on it, within it
+			if (!carried && p.on_ground && player().set_position) {
+				const V rel = sub(v(p.position.x, p.position.y, p.position.z), bt.a);
+				const float along = dot(rel, dir), across = dot(rel, side), above = p.position.y - (bt.a.y + ab.y * (along / len));
+				if (along > 0 && along < len && fabsf(across) < kHalf && above > -20 && above < 40) {
+					SmsVec3 to = {p.position.x + dir.x * kSpeed * dt, p.position.y + dir.y * kSpeed * dt + (dir.y > 0 ? 2.0f : 0.0f), p.position.z + dir.z * kSpeed * dt};
+					player().set_position(&to);
+					carried = true;
+				}
+			}
+			const V mid = add(bt.a, mul(ab, 0.5f));
+			if (tooFar(mid.x, mid.z) && tooFar(bt.a.x, bt.a.z) && tooFar(bt.b.x, bt.b.z))
+				continue;
+			// the slats: dark rubber, running along, a thin pale line between each
+			const float off = fmodf((float)now * kSpeed, kGap);
+			for (float s = off; s + kGap * 0.8f < len; s += kGap) {
+				const V p0 = add(add(bt.a, mul(dir, s)), mul(up, 3)), p1 = add(p0, mul(dir, kGap * 0.8f));
+				const V q[4] = {sub(p0, mul(side, kHalf)), add(p0, mul(side, kHalf)), add(p1, mul(side, kHalf)), sub(p1, mul(side, kHalf))};
+				const uint8_t sh = (uint8_t)(70 + 20 * up.y);
+				SmsCorner k;
+				k.r = (uint8_t)(sh + 40), k.g = (uint8_t)(sh * 0.55f), k.b = (uint8_t)(sh * 0.45f), k.a = 255;
+				const int ord[12] = {0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3}; // (both sides)
+				for (int j = 0; j < 12; j++)
+					k.x = q[ord[j]].x, k.y = q[ord[j]].y, k.z = q[ord[j]].z, c.push_back(k);
+			}
+		}
+		if (!c.empty() && SMS_API_HAS(&api(), models) && api().models->draw_triangles)
+			api().models->draw_triangles(&c[0], (int)c.size());
+	}
+
 	// one gingerbread man drawn: walking (his limbs swinging), hit by water (trembling, melting lower and wider
 	// as he soaks), jumped on (squashed, then his pieces flying apart and falling) or melted away
 	void drawGinger(const Ginger& g, float speed)
@@ -4808,6 +5390,9 @@ struct ChristmasAdditions : sms::Mod {
 		// bauble Bob-ombs: where a level puts invisible coins named "Bauble N"
 		if (setting("baubles", 1))
 			bombsTick(p);
+		if (setting("toys", 1)) // Santa's Workshop's toys, alive
+			toysTick(p);
+		beltsTick(p);
 		presentsTick(p);
 		starsTick(p);
 		if (musicOn && !setting("music", 1))
@@ -4849,6 +5434,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
+		optionBool("toys", "Toy soldiers, rocking horses and jack-in-the-boxes come alive where a level puts them", true);
 		optionBool("gingerbread_chase", "Gingerbread men chase and hit Mario (jump on them)", true);
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
@@ -5086,7 +5672,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
