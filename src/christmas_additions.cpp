@@ -5030,7 +5030,8 @@ struct ChristmasAdditions : sms::Mod {
 			    "But they ran into my workshop, and now they are turning it upside down!",
 			    "Please help me clean out the workshop, so my elves can get back to work!",
 			    "Christmas Eve is coming fast. I'm counting on you, Mario!"};
-			const bool gnomes = gnomesHere(), workshop = !gnomes && game().find_object("Talk workshop") != 0;
+			// (the marker first: in Santa's Workshop the gnomes are there too, inside it)
+			const bool workshop = game().find_object("Talk workshop") != 0, gnomes = !workshop && gnomesHere();
 			const int count = gnomes || workshop ? 4 : kCount;
 			if (e.what == SMS_TALK_START) // each talk his next line
 				santaLine = (santaLine + 1) % count;
