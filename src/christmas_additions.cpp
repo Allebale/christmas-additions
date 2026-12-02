@@ -3425,13 +3425,25 @@ struct ChristmasAdditions : sms::Mod {
 		    "I scored a goal at the ice hockey rink! Well, I fell into it, but it still counts.",
 		    "Have you ridden the toboggan? I went down twice, and the second time on purpose!",
 		    "These tables are the best seats on the mountain. You can watch the whole rink from here."};
-		const char* const kPlaces[] = {"Talk hotel", "Talk picnic"};
-		for (int k = 0; k < 2; k++) {
+		// by the castle once the gnomes are off the roof (a marker "Talk workshop"): glad of that, cross that they are
+		// still in the workshop, glad of the food
+		static const char* const kWorkshopElf[] = {
+		    "Hooray, the gnomes are gone from the roof! But now they're making a mess inside the workshop.",
+		    "They tipped out every box of toy parts. It will take us a week to sort the screws from the sprinkles!",
+		    "At least we won't go hungry. The Piantas brought enough food for a whole year!",
+		    "Santa is going in to look. Please help him clean out the workshop, Mario!"};
+		static const char* const kWorkshopPianta[] = {
+		    "No more snowballs from the roof! I can finally eat in peace.",
+		    "The elves say the gnomes are wrecking the workshop now. Those pests never give up!",
+		    "Well, at least the food is safe. Nobody goes hungry at this table!",
+		    "Pass the shrimp, please. Chasing gnomes is hungry work, even just watching."};
+		const char* const kPlaces[] = {"Talk hotel", "Talk picnic", "Talk workshop"};
+		for (int k = 0; k < 3; k++) {
 			SmsObject o = game().find_object(kPlaces[k]);
 			if (!o || !game().object_position(o, &m) ||
 			    (at.x - m.x) * (at.x - m.x) + (at.z - m.z) * (at.z - m.z) > 4500.0f * 4500.0f)
 				continue;
-			const char* const* lines = k ? (elf ? kPicnicElf : kPicnicPianta) : (elf ? kHotelElf : kHotelPianta);
+			const char* const* lines = k == 2 ? (elf ? kWorkshopElf : kWorkshopPianta) : k ? (elf ? kPicnicElf : kPicnicPianta) : (elf ? kHotelElf : kHotelPianta);
 			int& line = elf ? elfLine : grumpyLine;
 			if (start)
 				line = (line + 1) % 4;
@@ -3444,6 +3456,8 @@ struct ChristmasAdditions : sms::Mod {
 	const char* friendTalk(SmsObject npc, bool start)
 	{
 		const char* n = game().object_name ? game().object_name(npc) : nullptr;
+		if (n && !strcmp(n, "Santa")) // his own lines (below)
+			return 0;
 		{
 			const bool elfNamed = isElf(npc) || (n && (!strncmp(n, "Elf ", 4) || !strncmp(n, "Sitting elf ", 12)));
 			bool elfAt = elfNamed;
@@ -5010,13 +5024,19 @@ struct ChristmasAdditions : sms::Mod {
 			    "They tipped my sleigh over too! My elves are too scared to go to the workshop.",
 			    "Please chase the gnomes off the roof, so my elves can make presents again!",
 			    "Or else there will be no presents this Christmas! Ho... ho... oh dear."};
-			const bool gnomes = gnomesHere();
-			const int count = gnomes ? 4 : kCount;
+			// with the gnomes in the workshop (a marker "Talk workshop"), he asks Mario's help to clean it out
+			static const char* const kWorkshopLines[] = {
+			    "Mario, you did it! The gnomes are off the roof. Ho ho ho!",
+			    "But they ran into my workshop, and now they are turning it upside down!",
+			    "Please help me clean out the workshop, so my elves can get back to work!",
+			    "Christmas Eve is coming fast. I'm counting on you, Mario!"};
+			const bool gnomes = gnomesHere(), workshop = !gnomes && game().find_object("Talk workshop") != 0;
+			const int count = gnomes || workshop ? 4 : kCount;
 			if (e.what == SMS_TALK_START) // each talk his next line
 				santaLine = (santaLine + 1) % count;
 			if (santaLine < 0 || santaLine >= count)
 				santaLine = 0;
-			e.text = wrap20(gnomes ? kGnomeLines[santaLine] : kLines[santaLine]);
+			e.text = wrap20(gnomes ? kGnomeLines[santaLine] : workshop ? kWorkshopLines[santaLine] : kLines[santaLine]);
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 		});
