@@ -5136,7 +5136,7 @@ struct ChristmasAdditions : sms::Mod {
 				const float dx = pos.x - g.at.x, dz = pos.z - g.at.z;
 				if (dx * dx + dz * dz < 650 * 650 && fabsf(pos.y - g.at.y) < 600)
 					nextGate++, sound(0x3867, pos), addPuff(add(g.at, v(0, 200, 0)), 40);
-			} else if (sideWas < 0 && side >= 0 && nearStart < 700 * 700) { // home: the Shine comes down at the line
+			} else if (nearStart < 700 * 700 && ((sideWas < 0) != (side < 0) || nearStart < 500 * 500)) { // home (over the line either way: a track may come back from in front of it): the Shine comes down at the line
 				raceState = 2, raceText = "You won!", raceMsg = 4.0f;
 				if (raceShine && game().object_set_position) {
 					SmsVec3 s = {raceStart.at.x + sinf(raceStart.yaw) * 500, raceStart.at.y + 150, raceStart.at.z + cosf(raceStart.yaw) * 500};
