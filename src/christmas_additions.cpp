@@ -1914,6 +1914,56 @@ struct ChristmasAdditions : sms::Mod {
 	int side = 1;
 	unsigned printSeed = 777;
 
+	// chimney smoke: where a level puts invisible coins named "Chimney smoke N", soft grey puffs rise from it all the
+	// time, growing, drifting with the wind and thinning away (no setting: the level asks for it)
+	std::vector<V> chimneys;
+	int chimneyLooks = 0;
+	void lookForChimneys()
+	{
+		if (chimneyLooks > 8 || !game().find_object || !game().object_position)
+			return;
+		chimneyLooks++;
+		for (int i = 1; i <= 32; i++) {
+			char name[24];
+			snprintf(name, sizeof name, "Chimney smoke %d", i);
+			SmsObject o = game().find_object(name);
+			SmsVec3 at;
+			if (o && game().object_position(o, &at))
+				chimneys.push_back(v(at.x, at.y, at.z));
+		}
+		if (!chimneys.empty())
+			chimneyLooks = 99, info("%d chimneys smoke here", (int)chimneys.size());
+	}
+	void drawChimneySmoke(const SmsCamera& cam)
+	{
+		if (chimneys.empty() || !puffTex)
+			return;
+		V right = norm(v(cam.view[0][0], cam.view[0][1], cam.view[0][2]));
+		V up    = norm(v(cam.view[1][0], cam.view[1][1], cam.view[1][2]));
+		static std::vector<SmsTexCorner> c;
+		c.clear();
+		const int kPuffs = 14;
+		const float life = 6.0f, rise = 1900;
+		for (size_t i = 0; i < chimneys.size(); i++) {
+			const V& b = chimneys[i];
+			if (tooFar(b.x, b.z))
+				continue;
+			for (int k = 0; k < kPuffs; k++) { // each puff on its own clock, spread evenly round its life
+				float t = fmodf(now / life + (float)k / kPuffs + i * 0.37f, 1.0f);
+				const float wob = sinf(now * 0.7f + k * 1.9f + i) * 40 * t;
+				V m = add(b, v(0.22f * rise * t + wob, rise * t, -0.36f * rise * t + wob * 0.5f));
+				float size = 70 + 300 * t;
+				float a = (t < 0.12f ? t / 0.12f : 1.0f) * (1 - t) * (1 - t);
+				const uint8_t g = (uint8_t)(150 + 70 * t); // darker by the chimney, paler as it thins
+				V hr = mul(right, size), hu = mul(up, size);
+				quad(c, add(sub(m, hr), hu), add(add(m, hr), hu), sub(add(m, hr), hu), sub(sub(m, hr), hu), g, g, (uint8_t)(g + 6 > 255 ? 255 : g + 6),
+				     (uint8_t)(210 * a));
+			}
+		}
+		if (!c.empty())
+			api().models->draw_textured(&c[0], (int)c.size(), puffTex, SMS_BLEND_ALPHA);
+	}
+
 	void addPuff(V p, float size)
 	{
 		if (puffs.size() >= 96)
@@ -2160,13 +2210,15 @@ struct ChristmasAdditions : sms::Mod {
 		bool want = (fall == 2 || (fall == 1 && snowfall)) && outdoors(p.position);
 		snowLevel += want ? dt : -dt;
 		snowLevel = snowLevel < 0 ? 0 : (snowLevel > 1 ? 1 : snowLevel);
-		if (prints.empty() && puffs.empty() && snowLevel <= 0)
+		lookForChimneys();
+		if (prints.empty() && puffs.empty() && snowLevel <= 0 && chimneys.empty())
 			return;
 		SmsCamera cam;
 		memset(&cam, 0, sizeof cam);
 		cam.size = sizeof cam;
 		if (!SMS_API_HAS(&api(), camera) || !api().camera->get(&cam) || !cam.valid)
 			return;
+		drawChimneySmoke(cam);
 		drawSnow(cam);
 	}
 
@@ -4569,6 +4621,19 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// Mario gets up faster ("quick_get_up", On): knocked flat (on his back or front, however long the game's own lying
+	// there would be), he takes the game's short knock-down instead, a stagger to the ground and straight back up
+	void quickGetUp(const SmsPlayer& p)
+	{
+		if (!setting("quick_get_up", 1) || !player().set_status)
+			return;
+		const uint32_t s = p.status;
+		if (s == 0x20460 || s == 0x20464 || s == 0x20466) // back down, safe back down, catch down
+			player().set_status(0x20462, 0);              // short back down
+		else if (s == 0x20461 || s == 0x20465)            // fore down, safe fore down
+			player().set_status(0x20463, 0);              // short fore down
+	}
+
 	// the water of a Christmas level is freezing (the "cold_water" setting): a point of health every 3 seconds in it
 	// (under water the game takes air instead)
 	double coldSince = -1;
@@ -4614,6 +4679,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (!player().get || !player().get(&p) || !p.valid)
 			return;
 		coldWater(p);
+		quickGetUp(p);
 		floesTick(p);
 		firesTick(p);
 		static SmsObject found[160];
@@ -4753,6 +4819,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
 		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 8, 0, 60, 2);
 		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", false);
+		optionBool("quick_get_up", "Mario gets up faster after being knocked down", true);
 		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
 		optionBool("nozzle_presents", "Nozzle boxes wrapped as Christmas presents", false);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
@@ -4777,6 +4844,7 @@ struct ChristmasAdditions : sms::Mod {
 		// snow: the stage's markers looked for again, its prints and puffs gone with it
 		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) {
 			markerLooks = 0, snowyGround = snowfall = icyGround = false;
+			chimneys.clear(), chimneyLooks = 0;
 			skate = Skate();
 			prints.clear(), puffs.clear(), lastValid = false;
 		});
