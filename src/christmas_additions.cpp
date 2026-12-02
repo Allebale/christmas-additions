@@ -5010,7 +5010,7 @@ struct ChristmasAdditions : sms::Mod {
 	SmsObject sledObj = 0, raceShine = 0;
 	V sledHome = {0, 0, 0}, shineHome = {0, 0, 0};
 	int raceLooks = 0, nextGate = 0, raceState = 0; // 0 waiting at the start, 1 racing, 2 won
-	float raceTime = 0, raceMsg = 0, offSled = 0, sideWas = 0;
+	float raceTime = 0, raceMsg = 0, offSled = 0, sideWas = 0, shineBring = 0;
 	bool ridden = false;
 	const char* raceText = "";
 	bool sledHidden = false;
@@ -5137,12 +5137,14 @@ struct ChristmasAdditions : sms::Mod {
 				if (dx * dx + dz * dz < 650 * 650 && fabsf(pos.y - g.at.y) < 600)
 					nextGate++, sound(0x3867, pos), addPuff(add(g.at, v(0, 200, 0)), 40);
 			} else if (nearStart < 700 * 700 && ((sideWas < 0) != (side < 0) || nearStart < 500 * 500)) { // home (over the line either way: a track may come back from in front of it): the Shine comes down at the line
-				raceState = 2, raceText = "You won!", raceMsg = 4.0f;
-				if (raceShine && game().object_set_position) {
-					SmsVec3 s = {raceStart.at.x + sinf(raceStart.yaw) * 500, raceStart.at.y + 150, raceStart.at.z + cosf(raceStart.yaw) * 500};
-					game().object_set_position(raceShine, &s);
-				}
+				raceState = 2, raceText = "You won!", raceMsg = 4.0f, shineBring = 3.0f;
 			}
+		}
+		// won: the Shine comes to Mario (a Blooper can't be got off, and one riding past it misses it), touched and his. Not if he got off it.
+		if (raceState == 2 && shineBring > 0 && riding && raceShine && game().object_set_position) { // (not once he has it: his status changes)
+			shineBring -= dt;
+			SmsVec3 s = {pos.x, pos.y + 80, pos.z};
+			game().object_set_position(raceShine, &s);
 		}
 		if (raceState == 3 && p.health > 0 && raceMsg <= 0)
 			raceState = 0;
@@ -5958,7 +5960,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
