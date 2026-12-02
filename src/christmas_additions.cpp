@@ -5011,11 +5011,33 @@ struct ChristmasAdditions : sms::Mod {
 	V sledHome = {0, 0, 0}, shineHome = {0, 0, 0};
 	int raceLooks = 0, nextGate = 0, raceState = 0; // 0 waiting at the start, 1 racing, 2 won
 	float raceTime = 0, raceMsg = 0, offSled = 0, sideWas = 0;
+	bool ridden = false;
 	const char* raceText = "";
 	bool sledHidden = false;
 	SmsMesh sledMesh = 0, gatePole = 0, gateBanner = 0, gateLit = 0;
 	static const uint32_t kSurf = 0x810446;
 	float sideOf(const Gate& g, V p) const { return sinf(g.yaw) * (p.x - g.at.x) + cosf(g.yaw) * (p.z - g.at.z); }
+	// the elf who starts the race: an NPC standing within 1500 of the start line
+	bool raceElfAt(SmsObject npc)
+	{
+		SmsVec3 at;
+		if (gates.empty() || !game().object_position || !game().object_position(npc, &at))
+			return false;
+		const float dx = at.x - raceStart.at.x, dz = at.z - raceStart.at.z;
+		return dx * dx + dz * dz < 1500.0f * 1500.0f;
+	}
+	void raceArm()
+	{
+		raceState = 1, nextGate = 0, raceTime = 300, offSled = 0, ridden = false, raceText = "Go!", raceMsg = 1.5f;
+		sound(0x3867, raceStart.at);
+	}
+	// out of the race (crashed, off the snowmobile, or out of time): Mario lost, the episode starts over
+	void raceLose(const char* why)
+	{
+		raceState = 3, raceText = why, raceMsg = 4.0f;
+		if (player().hurt)
+			player().hurt(8);
+	}
 	void raceReset(const char* why)
 	{
 		raceState = 0, nextGate = 0, raceTime = 0, offSled = 0;
@@ -5099,19 +5121,16 @@ struct ChristmasAdditions : sms::Mod {
 		const V pos = v(p.position.x, p.position.y, p.position.z);
 		const float side = sideOf(raceStart, pos);
 		const float sdx = pos.x - raceStart.at.x, sdz = pos.z - raceStart.at.z, nearStart = sdx * sdx + sdz * sdz;
-		if (raceState == 0) {
-			// over the start line on it, going the course's way: off!
-			if (riding && sideWas < 0 && side >= 0 && nearStart < 700 * 700) {
-				raceState = 1, nextGate = 0, raceTime = 300, raceText = "Go!", raceMsg = 1.5f;
-				sound(0x3867, pos);
-			}
-		} else if (raceState == 1) {
+		if (raceState == 1) { // (started by talking to the elf at the start)
 			raceTime -= dt;
-			offSled = riding ? 0 : offSled + dt;
+			// on it once, then crashed off it (or knocked off): out
+			if (riding)
+				ridden = true;
+			offSled = !ridden || riding ? 0 : offSled + dt;
 			if (raceTime <= 0)
-				raceReset("Time's up! Try again");
-			else if (offSled > 1.0f && p.health > 0)
-				raceReset("Off the snowmobile! Try again");
+				raceLose("Time's up!");
+			else if (offSled > 0.5f)
+				raceLose("Crashed!");
 			else if (nextGate < (int)gates.size()) {
 				const Gate& g = gates[nextGate];
 				const float dx = pos.x - g.at.x, dz = pos.z - g.at.z;
@@ -5125,6 +5144,8 @@ struct ChristmasAdditions : sms::Mod {
 				}
 			}
 		}
+		if (raceState == 3 && p.health > 0 && raceMsg <= 0)
+			raceState = 0;
 		sideWas = side;
 		raceMsg -= dt;
 	}
@@ -5831,6 +5852,18 @@ struct ChristmasAdditions : sms::Mod {
 				const char* n = e.npc && game().object_name ? game().object_name(e.npc) : nullptr;
 				info("talk %s with %s", e.what == SMS_TALK_START ? "starts" : e.what == SMS_TALK_MESSAGE ? "message" : "ends",
 				     n ? n : "(no name)");
+			}
+			// the race's elf by the start line: what to do, and when the talk ends, the clock starts (as Ricco Harbor's
+			// Blooper race)
+			if (e.npc && raceElfAt(e.npc)) {
+				if (e.what == SMS_TALK_END) {
+					if (raceState == 0)
+						raceArm();
+					return;
+				}
+				e.text = raceState == 2 ? "You did it! That was the fastest sled ride I have ever seen!"
+				                        : "Ready for the snowmobile race? Hop on, go through every gate in turn and back over this line within 5 minutes. Crash and you're out! Ready... GO!";
+				return;
 			}
 			if (!e.npc || e.what == SMS_TALK_END || !setting("santa", 1))
 				return;
