@@ -1402,7 +1402,7 @@ static void gantry(Mesh& m, float h, float x)
 // the saw: its gantry, a red motor on the beam
 void sawHousing(Mesh& m)
 {
-	gantry(m, 900, 390);
+	gantry(m, 900, 700);
 	presentBox(m, v(0, 980, 0), v(90, 55, 110), kFactoryRed);
 	m.cylinder(v(0, 925, 0), v(0, 900, 0), 50, 50, kSteelDark, 12);
 }
@@ -1426,41 +1426,41 @@ void factoryRodUp(Mesh& m) { m.cylinder(v(0, 0, 0), v(0, 1, 0), 42, 42, kSteel, 
 // the stamping press: its frame, the head that slams down (its bottom at 0)
 void pressFrame(Mesh& m)
 {
-	gantry(m, 1000, 400);
+	gantry(m, 1000, 700);
 	m.cylinder(v(0, 860, 0), v(0, 1060, 0), 95, 95, kFactoryRed, 16);
 }
 void pressHead(Mesh& m)
 {
-	presentBox(m, v(0, 75, 0), v(300, 75, 250), kSteel);
-	presentBox(m, v(0, 132, 0), v(304, 14, 254), kHazard);
-	for (int k = -2; k <= 2; k++) // black stripes on the yellow band
-		presentBox(m, v(k * 120.0f, 132, 0), v(25, 15, 256), kSoldierBlack);
-	presentBox(m, v(0, 4, 0), v(290, 4, 240), kSteelDark);
+	presentBox(m, v(0, 75, 0), v(600, 75, 250), kSteel);
+	presentBox(m, v(0, 132, 0), v(604, 14, 254), kHazard);
+	for (int k = -4; k <= 4; k++) // black stripes on the yellow band
+		presentBox(m, v(k * 130.0f, 132, 0), v(25, 15, 256), kSoldierBlack);
+	presentBox(m, v(0, 4, 0), v(590, 4, 240), kSteelDark);
 }
 // the swinging hammer: its gantry (the pivot at 0 1050 0), and the hammer hanging from the pivot (0 0 0): an arm down
 // to a mallet head across the belt at -900
 void hammerGantry(Mesh& m)
 {
-	gantry(m, 1050, 400);
+	gantry(m, 1050, 700);
 	m.cylinder(v(-60, 1050, 0), v(60, 1050, 0), 45, 45, kFactoryRed, 12);
 }
 void hammerSwing(Mesh& m)
 {
 	m.cylinder(v(0, 0, 0), v(0, -840, 0), 22, 22, kSteelDark, 10);
-	m.cylinder(v(-280, -900, 0), v(280, -900, 0), 70, 70, kFactoryRed, 16);
-	m.cylinder(v(-292, -900, 0), v(-280, -900, 0), 74, 74, kSteel, 16);
-	m.cylinder(v(280, -900, 0), v(292, -900, 0), 74, 74, kSteel, 16);
+	m.cylinder(v(-580, -900, 0), v(580, -900, 0), 70, 70, kFactoryRed, 16);
+	m.cylinder(v(-592, -900, 0), v(-580, -900, 0), 74, 74, kSteel, 16);
+	m.cylinder(v(580, -900, 0), v(592, -900, 0), 74, 74, kSteel, 16);
 	presentBox(m, v(0, -900, 0), v(40, 78, 78), kSteelDark);
 }
 // the paint sprayer: a post at the belt's side, a tank on it, a nozzle aimed across at 140 up
 void sprayerPost(Mesh& m)
 {
-	m.cylinder(v(440, 0, 0), v(440, 330, 0), 28, 28, kSteelDark, 10);
-	m.sphere(v(440, 400, 0), 75, kFactoryRed, 12, 8);
+	m.cylinder(v(740, 0, 0), v(740, 330, 0), 28, 28, kSteelDark, 10);
+	m.sphere(v(740, 400, 0), 75, kFactoryRed, 12, 8);
 	for (int k = 0; k < 4; k++)
-		m.sphere(v(440 + 50 * cosf(k * 1.57f), 440, 50 * sinf(k * 1.57f)), 22, kPlastic[k], 8, 5);
-	m.cylinder(v(440, 140, 0), v(360, 140, 0), 24, 12, kSteel, 10);
-	m.cylinder(v(440, 330, 0), v(440, 140, 0), 9, 9, kSoldierBlack, 6);
+		m.sphere(v(740 + 50 * cosf(k * 1.57f), 440, 50 * sinf(k * 1.57f)), 22, kPlastic[k], 8, 5);
+	m.cylinder(v(740, 140, 0), v(660, 140, 0), 24, 12, kSteel, 10);
+	m.cylinder(v(740, 330, 0), v(740, 140, 0), 9, 9, kSoldierBlack, 6);
 }
 template <int K> void sprayDrop(Mesh& m) { m.sphere(v(0, 0, 0), 15, kPlastic[K], 6, 4); }
 // a magic tree: its trunk (its foot at 0) and its crown of three green cones with golden fruit
@@ -5145,7 +5145,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (belts.empty())
 			return;
-		const float kHalf = 290, kSpeed = 260, kGap = 70; // half its width; how fast it runs; slat to slat
+		const float kHalf = 590, kSpeed = 260, kGap = 70; // half its width; how fast it runs; slat to slat
 		static std::vector<SmsCorner> c;
 		c.clear();
 		bool carried = false;
@@ -5455,12 +5455,13 @@ struct ChristmasAdditions : sms::Mod {
 				if (mc.last < 1.6f && tt >= 1.6f && near2 < 2500.0f * 2500.0f)
 					sound(0x3867, mc.at);
 				mc.last = tt;
-				if (canHurt && !down && fabsf(l.z) < 75 && fabsf(l.x) < 320 && l.y + 160 > cy - 175 && l.y < cy + 175)
+				if (canHurt && !down && fabsf(l.z) < 75 && fabsf(l.x) < 620 && l.y + 160 > cy - 175 && l.y < cy + 175)
 					toyHit(p, add(mc.at, v(0, l.y, 0)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mSawHouse, m);
 					toyFrame(m, add(mc.at, v(0, 900, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, 900 - cy, 1)), draw(mRodDown, m);
-					toyFrame(m, add(mc.at, v(0, cy, 0)), mc.yaw, 0, v(0, 0, 0), t * 14), draw(mSawBlade, m);
+					for (int b = -1; b <= 1; b++) // three blades on one shaft, across the belt
+						toyFrame(m, worldOf(mc, v(b * 390.0f, cy, 0)), mc.yaw, 0, v(0, 0, 0), t * 14 + b), draw(mSawBlade, m);
 				}
 			} else if (mc.kind == 1) { // ---- the press: up, a slam, held, up slowly; 3.2 s
 				const float tt = fmodf(t + mc.phase, 3.2f);
@@ -5468,7 +5469,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (mc.last < 1.55f && tt >= 1.55f && near2 < 2500.0f * 2500.0f)
 					sound(0x2839, mc.at), addPuff(add(mc.at, v(0, 40, 0)), 50);
 				mc.last = tt;
-				if (canHurt && !down && tt > 1.4f && tt < 2.3f && fabsf(l.z) < 290 && fabsf(l.x) < 340 && l.y + 160 > b && l.y < b + 150)
+				if (canHurt && !down && tt > 1.4f && tt < 2.3f && fabsf(l.z) < 290 && fabsf(l.x) < 640 && l.y + 160 > b && l.y < b + 150)
 					toyHit(p, add(mc.at, v(0, l.y, 0)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mPressFrame, m);
@@ -5478,7 +5479,7 @@ struct ChristmasAdditions : sms::Mod {
 			} else if (mc.kind == 2) { // ---- the hammer: swinging along the belt through its lowest point, 2.6 s a swing to and fro
 				const float a = 1.15f * sinf((t + mc.phase) * 2 * kPi / 2.6f);
 				const float hz = -900 * sinf(a), hy = 1050 - 900 * cosf(a);
-				if (canHurt && !down && fabsf(l.x) < 320 && fabsf(l.z - hz) < 110 && l.y + 160 > hy - 75 && l.y < hy + 75)
+				if (canHurt && !down && fabsf(l.x) < 620 && fabsf(l.z - hz) < 110 && l.y + 160 > hy - 75 && l.y < hy + 75)
 					toyHit(p, worldOf(mc, v(0, l.y, hz)));
 				if (fabsf(a) < 0.08f && mc.last > 0.3f && near2 < 2000.0f * 2000.0f)
 					sound(0x3867, mc.at), mc.last = 0;
@@ -5491,14 +5492,14 @@ struct ChristmasAdditions : sms::Mod {
 				const float tt = fmodf(t + mc.phase, 2.8f);
 				const bool on = tt < 1.1f;
 				const int col = (int)((t + mc.phase) / 2.8f) & 3;
-				if (canHurt && !down && on && tt > 0.1f && fabsf(l.z) < 140 && l.x > -340 && l.x < 380 && l.y < 280 && l.y > -60)
-					toyHit(p, worldOf(mc, v(420, l.y, l.z)));
+				if (canHurt && !down && on && tt > 0.1f && fabsf(l.z) < 140 && l.x > -640 && l.x < 680 && l.y < 280 && l.y > -60)
+					toyHit(p, worldOf(mc, v(720, l.y, l.z)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mSprayPost, m);
 					if (on)
 						for (int k = 0; k < 12; k++) {
 							const float f = fmodf(tt * 2.2f + k * 0.23f, 1.0f), sp = (k % 5 - 2) * 0.12f;
-							toyFrame(m, worldOf(mc, v(360 - f * 720, 140 + sp * 300 * f - 120 * f * f, (k % 7 - 3) * 22.0f * f)), 0), draw(mDrop[col], m);
+							toyFrame(m, worldOf(mc, v(660 - f * 1320, 140 + sp * 300 * f - 120 * f * f, (k % 7 - 3) * 30.0f * f)), 0), draw(mDrop[col], m);
 						}
 				}
 			} else if (mc.kind == 4) { // ---- an assembly: an elf each side at a bench, building what comes past
@@ -5506,8 +5507,8 @@ struct ChristmasAdditions : sms::Mod {
 					for (int s = -1; s <= 1; s += 2) {
 						const float bob = 1 + 0.03f * sinf(t * 5 + s), turn = 0.25f * sinf(t * 2.3f + s * 1.7f);
 						const float side = mc.yaw + (s < 0 ? kPi / 2 : -kPi / 2); // facing the belt
-						const V at = worldOf(mc, v(s * 470.0f, 0, s * 260.0f));
-						toyFrame(m, worldOf(mc, v(s * 700.0f, 0, s * 260.0f)), mc.yaw), draw(mBench, m);
+						const V at = worldOf(mc, v(s * 770.0f, 0, s * 260.0f));
+						toyFrame(m, worldOf(mc, v(s * 1000.0f, 0, s * 260.0f)), mc.yaw), draw(mBench, m);
 						V r, u, f;
 						deerFrame(side + turn, 0, r, u, f);
 						const float bm[3][4] = {{r.x, 0, f.x, at.x}, {0, bob, 0, at.y}, {r.z, 0, f.z, at.z}};
@@ -5640,7 +5641,7 @@ struct ChristmasAdditions : sms::Mod {
 							const float f = (bn - shown - 0.45f) / 0.55f;
 							if (f <= 0)
 								break;
-							const float sd = (k % 2 ? 470.0f : -470.0f);
+							const float sd = (k % 2 ? 770.0f : -770.0f);
 							const V from = add(at, v(cosf(yaw) * sd, 90, -sinf(yaw) * sd));
 							toyFrame(pm, add(add(from, mul(sub(at, from), f)), v(0, 150 * sinf(f * kPi) - 90 * (1 - f), 0)), yaw, pitch);
 						}
@@ -6803,7 +6804,7 @@ int main(int argc, char** argv)
 			else if (k == 2)
 				parts.push_back(std::make_pair(jackBox, v(0, 0, 0))), parts.push_back(std::make_pair(jackSpring, v(0, 120, 0))), parts.push_back(std::make_pair(jackHead, v(0, 220, 0)));
 			else if (k == 3)
-				parts.push_back(std::make_pair(sawHousing, v(0, 0, 0))), parts.push_back(std::make_pair(sawBlade, v(0, 520, 0)));
+				parts.push_back(std::make_pair(sawHousing, v(0, 0, 0))), parts.push_back(std::make_pair(sawBlade, v(-390, 520, 0))), parts.push_back(std::make_pair(sawBlade, v(0, 520, 0))), parts.push_back(std::make_pair(sawBlade, v(390, 520, 0)));
 			else if (k == 4)
 				parts.push_back(std::make_pair(pressFrame, v(0, 0, 0))), parts.push_back(std::make_pair(pressHead, v(0, 650, 0)));
 			else if (k == 5)
@@ -6812,7 +6813,7 @@ int main(int argc, char** argv)
 				parts.push_back(std::make_pair(sprayerPost, v(0, 0, 0)));
 			else if (k == 7)
 				for (int sd = -1; sd <= 1; sd += 2)
-					parts.push_back(std::make_pair(workBench, v(sd * 700.0f, 0, sd * 260.0f))), parts.push_back(std::make_pair(sd < 0 ? elfWorker<0> : elfWorker<1>, v(sd * 470.0f, 0, sd * 260.0f)));
+					parts.push_back(std::make_pair(workBench, v(sd * 1000.0f, 0, sd * 260.0f))), parts.push_back(std::make_pair(sd < 0 ? elfWorker<0> : elfWorker<1>, v(sd * 770.0f, 0, sd * 260.0f)));
 			else if (k == 8)
 				parts.push_back(std::make_pair(magicTrunk, v(0, 0, 0))), parts.push_back(std::make_pair(magicCrown, v(0, 0, 0)));
 			else
