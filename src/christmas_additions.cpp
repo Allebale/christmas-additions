@@ -6362,7 +6362,7 @@ struct ChristmasAdditions : sms::Mod {
 				const float s = hkSide(h.team);
 				const V own = hkG[h.team], opp = hkG[1 - h.team];
 				V target = h.at;
-				float speed = h.team ? 880.0f : 920.0f;
+				float speed = h.team ? 1300.0f : 1250.0f; // (Mario gliding is quick: Allebale)
 				if (!live)
 					target = h.at, speed = 0;
 				else if (h.down > 0) // staggering: drifting on
@@ -6381,6 +6381,21 @@ struct ChristmasAdditions : sms::Mod {
 							const V aim = v(opp.x + (frand(itemSeed) - 0.5f) * 2 * (kHkW - 90) - h.at.x, 0, opp.z - h.at.z);
 							hkShootPuck(aim, 1700 + 2300 * h.windFor, (int)i), h.cool = 0.6f, h.wind = 0, addPuff(add(hkPuck, v(0, 30, 0)), 20 + 30 * h.windFor);
 						}
+					} else if (h.team == 0 && marioOnIce && hkMarioDown <= 0 && h.cool <= 0 && (hkC.z - mario.z) * s > 0 && [&] {
+						const float mx = mario.x - h.at.x, mz = mario.z - h.at.z, md = sqrtf(mx * mx + mz * mz);
+						if (md < 900 || frand(itemSeed) > 3.0f * dt)
+							return false;
+						for (const HPlayer& o : hp) // a soldier in the way: not now
+							if (o.team == 1) {
+								const float ox = o.at.x - h.at.x, oz = o.at.z - h.at.z, along = (ox * mx + oz * mz) / md;
+								if (along > 0 && along < md && fabsf(ox * mz - oz * mx) / md < 160)
+									return false;
+							}
+						return true;
+					}()) { // a pass up to Mario, a little ahead of him
+						const float fy = p.yaw / 57.29578f, lead = fminf(fmaxf(p.forward_speed, 0.0f), 40.0f) * 8;
+						const V to2 = sub(v(mario.x + sinf(fy) * lead, hkIce, mario.z + cosf(fy) * lead), h.at);
+						hkShootPuck(to2, fminf(2600, 1500 + 0.4f * sqrtf(to2.x * to2.x + to2.z * to2.z)), (int)i), h.cool = 0.6f;
 					} else if (dist < 1700 && h.cool <= 0)
 						h.wind = 0.001f, h.windFor = 0.2f + 0.7f * frand(itemSeed);
 					else if (h.cool <= 0 && frand(itemSeed) < 0.5f * dt) { // a pass to a team mate ahead (Mario too, for the elves)
@@ -6415,13 +6430,13 @@ struct ChristmasAdditions : sms::Mod {
 							chaser = -2;
 					}
 					if (chaser == (int)i) {
-						target = add(hkPuck, mul(hkPuckVel, 0.25f));
+						target = add(hkPuck, mul(hkPuckVel, 0.25f)), speed *= 1.1f;
 					} else
 						target = add(add(mul(hkPuck, 0.55f), mul(own, 0.45f)), v((h.lane - 1) * 600.0f, 0, 0)), speed *= 0.8f;
 					// a soldier near Mario goes at him for a check now and then
 					const float mx = mario.x - h.at.x, mz = mario.z - h.at.z;
 					if (h.team == 1 && chaser != (int)i && marioOnIce && h.tackleCool <= 0 && mx * mx + mz * mz < 600 * 600)
-						target = mario, speed = h.team ? 880.0f : 920.0f;
+						target = mario, speed = 1400.0f;
 				}
 				// a check: skating fast into a player of the other side (Mario too)
 				const float sp0 = sqrtf(h.vel.x * h.vel.x + h.vel.z * h.vel.z);
@@ -6450,7 +6465,7 @@ struct ChristmasAdditions : sms::Mod {
 				const float wl = sqrtf(dot(want, want));
 				const float top = h.lunge > 0 ? 1700 : speed;
 				const V wv = wl > 40 ? mul(want, fminf(top, wl * 3) / wl) : v(0, 0, 0);
-				h.vel = add(h.vel, mul(sub(wv, h.vel), fminf(1, dt * (h.lunge > 0 ? 8.0f : h.down > 0 ? 1.0f : 3.0f))));
+				h.vel = add(h.vel, mul(sub(wv, h.vel), fminf(1, dt * (h.lunge > 0 ? 8.0f : h.down > 0 ? 1.0f : 4.5f))));
 				h.at = hkClamp(add(h.at, mul(h.vel, dt)), 90), h.at.y = hkIce;
 				const float sp = sqrtf(h.vel.x * h.vel.x + h.vel.z * h.vel.z);
 				hkMark(h.lastMark, h.markT, h.at, sp, dt);
