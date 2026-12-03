@@ -60,7 +60,7 @@ Next, in order:
   "Hammer N", "Sprayer N" (timed loops that hurt), "Assembly N" (two elves building toys piece by piece), "Magic tree N"
   (grows, felled, its log rolled onto the belt; falls the way it faces) and "Plastic pool N" (hot; a ladle pours blobs
   on the belt). What rides the belts goes Belt N to the belt starting at its end, sawn, stamped, built, painted, and
-  falls off the last one into Santa's sack, in three lanes across, at 420 a second; the line starts full (prefillItems), at most kItemsMax (64). Editor looks
+  falls off the last one into Santa's sack, in three lanes across, at 650 a second, hurting Mario to touch; the line starts full (prefillItems), at most kItemsMax (64). Editor looks
   in mod/editor (tools/editor-models.sh).
 
 ## Later (Allebale, Nov 20: "add later")

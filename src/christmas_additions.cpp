@@ -5187,7 +5187,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (belts.empty())
 			return;
-		const float kHalf = 590, kSpeed = 420, kGap = 70; // half its width; how fast it runs; slat to slat
+		const float kHalf = 590, kSpeed = 650, kGap = 70; // half its width; how fast it runs; slat to slat
 		static std::vector<SmsCorner> c;
 		c.clear();
 		bool carried = false;
@@ -5268,7 +5268,7 @@ struct ChristmasAdditions : sms::Mod {
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
 	        mDrop[4] = {}, mTrunk = 0, mCrown = 0, mLog = 0, mCut = 0, mAxe = 0, mRim = 0, mSurf[4] = {}, mBlob[4] = {}, mParts[4] = {}, mLadle = 0,
 	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {};
-	static const int kBeltSpeed = 420; // as beltsTick runs them
+	static const int kBeltSpeed = 650; // as beltsTick runs them
 	SmsMesh makeRange(const Mesh& m, size_t from, size_t to)
 	{
 		from -= from % 3, to -= to % 3;
@@ -5678,6 +5678,18 @@ struct ChristmasAdditions : sms::Mod {
 				it.at = itemPoint(it, it.s, &dir);
 			else
 				dir = norm(it.vel);
+			{ // touching it hurts Mario (in its own frame: across, along, up)
+				const float hy = it.fall > 0 ? 0 : atan2f(dir.x, dir.z), dx = p.position.x - it.at.x, dz = p.position.z - it.at.z;
+				const float lx = cosf(hy) * dx - sinf(hy) * dz, lz = sinf(hy) * dx + cosf(hy) * dz, ly = p.position.y - it.at.y;
+				static const float kBox[5][3] = {{70, 270, 120}, {85, 260, 100}, {85, 85, 130}, {120, 200, 100}, {0, 0, 0}}; // half across, half along, high
+				float bx = kBox[it.kind][0], bz = kBox[it.kind][1], bh = kBox[it.kind][2];
+				if (it.kind == 4) { // a toy: as far as it is built
+					const float toy[3][3] = {{50, 70, 260}, {70, 200, 330}, {80, 80, 300}};
+					bx = toy[it.toy][0], bz = toy[it.toy][1], bh = toy[it.toy][2] * (it.built >= 1 ? 1 : 0.3f + 0.7f * it.built);
+				}
+				if (canHurt && !down && fabsf(lx) < bx + 40 && fabsf(lz) < bz + 40 && ly > -150 && ly < bh)
+					toyHit(p, it.at);
+			}
 			if (!tooFar(it.at.x, it.at.z)) {
 				const float yaw = it.fall > 0 ? atan2f(it.vel.x, it.vel.z) : atan2f(dir.x, dir.z);
 				const float pitch = it.fall > 0 ? it.spin : -atan2f(dir.y, sqrtf(dir.x * dir.x + dir.z * dir.z));
