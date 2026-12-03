@@ -2779,10 +2779,12 @@ struct ChristmasAdditions : sms::Mod {
 	// a level full of them was slow, each drawn every frame however far (Allebale)
 	SmsVec3 viewAt = {0, 0, 0};
 	float viewFar2 = 0;
+	bool viewOk = false;
 	void viewUpdate(const SmsCamera* cam)
 	{
 		const int k = setting("draw_distance", 8);
 		viewFar2 = k > 0 && cam ? (k * 1000.0f) * (k * 1000.0f) : 0;
+		viewOk = cam != 0;
 		if (cam)
 			viewAt = cam->position;
 	}
@@ -2791,9 +2793,49 @@ struct ChristmasAdditions : sms::Mod {
 		return viewFar2 > 0 && (x - viewAt.x) * (x - viewAt.x) + (z - viewAt.z) * (z - viewAt.z) > viewFar2;
 	}
 
+	// what the stage's own walls, floors and roofs hide from the camera is not drawn (the "hidden_unseen" setting;
+	// Allebale: Santa's Workshop slow, its floors' things all drawn at once): a ray from the camera to the thing (and
+	// to a little over it), each place asked again every half second, a few rays a frame
+	struct Sight {
+		double at;
+		bool seen;
+	};
+	std::map<uint64_t, Sight> sight;
+	double sightFrame = -1;
+	int sightRays = 0;
+	bool unseen(float x, float y, float z)
+	{
+		if (!viewOk || game().size < offsetof(SmsGameApi, ray) + sizeof(void*) || !game().ray || !setting("hidden_unseen", 1))
+			return false;
+		const uint64_t key = ((uint64_t)(uint16_t)(int16_t)floorf(x / 250) << 32) | ((uint64_t)(uint16_t)(int16_t)floorf(y / 250) << 16) | (uint16_t)(int16_t)floorf(z / 250);
+		std::map<uint64_t, Sight>::iterator it = sight.find(key);
+		if (it != sight.end() && now - it->second.at < 0.5)
+			return !it->second.seen;
+		if (sightFrame != now)
+			sightFrame = now, sightRays = 0;
+		if (sightRays >= 32) // asked enough this frame: as it was (or seen)
+			return it != sight.end() && !it->second.seen;
+		sightRays++;
+		bool seen = false;
+		for (int k = 0; k < 2 && !seen; k++) {
+			const SmsVec3 b = {x, y + (k ? 380.0f : 110.0f), z};
+			SmsVec3 hit;
+			if (!game().ray(&viewAt, &b, &hit))
+				seen = true;
+			else {
+				const float dx = hit.x - b.x, dy = hit.y - b.y, dz = hit.z - b.z, cx = hit.x - viewAt.x, cy = hit.y - viewAt.y, cz = hit.z - viewAt.z;
+				seen = dx * dx + dy * dy + dz * dz < 150.0f * 150.0f || cx * cx + cy * cy + cz * cz < 60.0f * 60.0f; // (at it, or the camera in a wall)
+			}
+		}
+		if (sight.size() > 6000)
+			sight.clear();
+		Sight sg = {now, seen};
+		sight[key] = sg;
+		return !seen;
+	}
 	void draw(SmsMesh mesh, const float m[3][4])
 	{
-		if (mesh && !tooFar(m[0][3], m[2][3]))
+		if (mesh && !tooFar(m[0][3], m[2][3]) && !unseen(m[0][3], m[1][3], m[2][3]))
 			api().models->draw(mesh, SMS_FRAME_WORLD, 0, m);
 	}
 
@@ -3346,7 +3388,7 @@ struct ChristmasAdditions : sms::Mod {
 			// turning about y; its middle where the coin's is (a coin stands on its place)
 			const float a = spin + (float)(i % 7) * 0.9f, ca = cosf(a), sa = sinf(a);
 			const float m[3][4] = {{ca, 0, sa, at.x}, {0, 1, 0, at.y + kCoinMiddle}, {-sa, 0, ca, at.z}};
-			if (!tooFar(m[0][3], m[2][3]))
+			if (!tooFar(m[0][3], m[2][3]) && !unseen(m[0][3], m[1][3], m[2][3]))
 				api().models->draw(presentMesh[c.kind], SMS_FRAME_WORLD, 0, m);
 		}
 	}
@@ -5171,7 +5213,16 @@ struct ChristmasAdditions : sms::Mod {
 				continue;
 			// the slats: dark rubber, running along, a thin pale line between each
 			const float off = fmodf((float)now * kSpeed, kGap);
+			int stretch = -1;
+			bool hid = false;
 			for (float s = off; s + kGap * 0.8f < len; s += kGap) {
+				if ((int)(s / 1000) != stretch) { // each stretch of the belt seen or not
+					stretch = (int)(s / 1000);
+					const V mid2 = add(bt.a, mul(dir, fminf(len, stretch * 1000.0f + 500)));
+					hid = tooFar(mid2.x, mid2.z) || unseen(mid2.x, mid2.y, mid2.z);
+				}
+				if (hid)
+					continue;
 				const V p0 = add(add(bt.a, mul(dir, s)), mul(up, 3)), p1 = add(p0, mul(dir, kGap * 0.8f));
 				const V q[4] = {sub(p0, mul(side, kHalf)), add(p0, mul(side, kHalf)), add(p1, mul(side, kHalf)), sub(p1, mul(side, kHalf))};
 				const uint8_t sh = (uint8_t)(70 + 20 * up.y);
@@ -6384,6 +6435,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
+		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
 		optionBool("toys", "Toys come alive and the toy factory's machines run where a level puts them", true);
 		optionBool("gingerbread_chase", "Gingerbread men chase and hit Mario (jump on them)", true);
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
