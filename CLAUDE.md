@@ -71,7 +71,8 @@ Next, in order:
   cold_water setting). Christmas Mountain episode 4 ("The Ice Cave", Shine 6) opens the well down to it.
 
 - **Ice hockey** (Dec 3): markers "Hockey center", "Hockey side", "Hockey end" (the oval rink), "Hockey goal 1/2" (goal
-  mouths; 1 Mario's), "Hockey referee" (talk to the NPC there to start), a Shine named "Hockey Shine". Mario and 2 elves
+  mouths; 1 Mario's), "Hockey referee" (talk to the NPC there to start), a Shine named "Hockey Shine", NPCs "Goalie 1"/"Goalie 2" (Piantas in goal, moved by the mod, an elf hat and a
+  bearskin on them). Mario and 2 elves
   and an elf goalie against 3 toy soldiers and a goalie, all the mod's own (hp), the puck too; 3 periods of 120 s; B
   shoots (swallowed in SMS_EV_PAD_READ), FLUDD off in such a stage (set_fludd, back on leaving). Christmas Mountain
   episode 5 ("The Big Hockey Game", Shine 8).

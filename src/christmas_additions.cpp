@@ -209,6 +209,33 @@ void santaHat(Mesh& m)
 	m.sphere(add(c.back(), v(0, -6, 0)), 13, kWhite);
 }
 
+// Hockey's Pianta goalies (NPCs named "Goalie 1" and "Goalie 2"): an elf's hat on the elves' (green, its point
+// bending back, a bell), a toy soldier's bearskin on the soldiers' (black, a red plume, a gold strap); "kubi"'s frame
+void piantaElfHat(Mesh& m)
+{
+	m.torus(20, 45, 10, Rgb{200, 30, 40});
+	std::vector<V> c;
+	std::vector<float> r;
+	for (int i = 0; i <= 12; i++) {
+		const float t = i / 12.0f;
+		c.push_back(v(22 + 120 * t, -60 * t * t, 0)), r.push_back(42 * (1 - t) + 3 * t);
+	}
+	m.tube(c, r, Rgb{40, 150, 60}, 18);
+	m.sphere(add(c.back(), v(-4, -8, 0)), 14, Rgb{240, 200, 60});
+}
+void piantaBearskin(Mesh& m)
+{
+	std::vector<V> c;
+	std::vector<float> r;
+	const float xs[] = {14, 40, 80, 120, 145, 158}, rs[] = {46, 49, 50, 47, 38, 18};
+	for (int i = 0; i < 6; i++)
+		c.push_back(v(xs[i], -4, 0)), r.push_back(rs[i]);
+	m.tube(c, r, Rgb{24, 24, 28}, 18);
+	m.cylinder(v(70, 0, -48), v(130, -4, -54), 10, 8, Rgb{200, 28, 36}, 8);
+	m.sphere(v(134, -4, -55), 13, Rgb{200, 28, 36}, 8, 5);
+	m.torus(18, 46, 4, Rgb{232, 186, 60}, 24, 6);
+}
+
 // A Stu's ball in its body joint's frame (the game's model and the snowman level's alike)
 const V kBall   = {49, 0, 0};
 const float kR  = 63; // a little out from the ball, so nothing sinks into it
@@ -5934,7 +5961,8 @@ struct ChristmasAdditions : sms::Mod {
 	float hkRX = 2000, hkRZ = 3400, hkIce = 0;
 	int hkLastTouch = -1;
 	SmsObject hkShine = 0;
-	SmsMesh mStick = 0, mPuck = 0, mHkElf[2] = {}, mHkElfHead[2] = {};
+	SmsMesh mStick = 0, mPuck = 0, mHkElf[2] = {}, mHkElfHead[2] = {}, mGoalieHat[2] = {};
+	SmsObject hkGoalieObj[2] = {0, 0}; // the goalies: Piantas the level puts ("Goalie 1", the elves'; "Goalie 2")
 	double hkClockT = -1;
 	static const int kHkW = 450; // a goal's mouth: half its width
 	static void hockeyStick(Mesh& m)
@@ -5975,6 +6003,20 @@ struct ChristmasAdditions : sms::Mod {
 			player().set_position(&at);
 		}
 		hkMsg = "Ready...", hkMsgT = 1.8f;
+	}
+	// a goalie the level made a Pianta: it put where he is, turned his way, a bigger stick in its hands
+	bool hkPutGoalie(const HPlayer& h)
+	{
+		SmsObject o = hkGoalieObj[h.team];
+		if (!o || !SMS_API_HAS(&api(), actor) || api().actor->size < offsetof(SmsActorApi, set_yaw) + sizeof(void*) || !api().actor->set_position)
+			return false;
+		SmsVec3 at = {h.at.x, h.at.y, h.at.z};
+		api().actor->set_position(o, &at);
+		if (api().actor->set_yaw)
+			api().actor->set_yaw(o, h.yaw * 57.29578f);
+		float m[3][4];
+		toyFrame(m, h.at, h.yaw, h.cool > 0.3f ? -0.5f : 0, v(0, 0, 0), 0, v(1.8f, 1.8f, 1.8f)), draw(mStick, m);
+		return true;
 	}
 	void hkFludd(int has)
 	{
@@ -6018,6 +6060,7 @@ struct ChristmasAdditions : sms::Mod {
 				hkC = v(a.x, a.y, a.z), hkIce = a.y + 2, hkRX = fabsf(b2.x - a.x), hkRZ = fabsf(e2.z - a.z);
 				hkG[0] = v(q1.x, hkIce, q1.z), hkG[1] = v(q2.x, hkIce, q2.z), hkRef = v(r.x, r.y, r.z);
 				hkShine = game().find_object("Hockey Shine");
+				hkGoalieObj[0] = game().find_object("Goalie 1"), hkGoalieObj[1] = game().find_object("Goalie 2");
 				hp.clear();
 				for (int team = 0; team < 2; team++)
 					for (int k = 0; k < (team ? 4 : 3); k++) { // the elves: two skaters and a goalie (Mario the third skater)
@@ -6124,7 +6167,7 @@ struct ChristmasAdditions : sms::Mod {
 						if (hkFree > 0 && hkLastTouch == (int)i)
 							continue;
 						const float dx = hkPuck.x - hp[i].at.x, dz = hkPuck.z - hp[i].at.z;
-						if (hp[i].cool <= 0 && dx * dx + dz * dz < (hp[i].goalie ? 150 * 150 : 105 * 105))
+						if (hp[i].cool <= 0 && dx * dx + dz * dz < (hp[i].goalie ? (hkGoalieObj[hp[i].team] ? 200 * 200 : 150 * 150) : 105 * 105))
 							hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.3f;
 					}
 				}
@@ -6217,6 +6260,8 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				// drawn: leaning into it, swaying stride to stride; the stick in their hands
 				const float lean = fminf(0.35f, sp / 2500), sway = sp > 100 ? 0.12f * sinf(h.phase * 6) : 0, swing = h.cool > 0.3f ? -0.5f : 0;
+				if (h.goalie && hkPutGoalie(h))
+					continue;
 				if (tooFar(h.at.x, h.at.z))
 					continue;
 				if (h.team == 0) {
@@ -6237,6 +6282,8 @@ struct ChristmasAdditions : sms::Mod {
 		if (hkState != 1) { // between games: the players stand about the rink, the puck at the middle
 			for (size_t i = 0; i < hp.size(); i++) {
 				const HPlayer& h = hp[i];
+				if (h.goalie && hkPutGoalie(h))
+					continue;
 				if (h.team == 0)
 					toyFrame(m, h.at, h.yaw), draw(mHkElf[h.goalie ? 1 : 0], m), toyFrame(m, add(h.at, v(0, kElfNeckY, 0)), h.yaw), draw(mHkElfHead[h.goalie ? 1 : 0], m);
 				else
@@ -6851,7 +6898,17 @@ struct ChristmasAdditions : sms::Mod {
 						bareHead(o, 1);
 						bare.insert(o);
 					}
-					draw(hat, m);
+					const char* nm = game().object_name ? game().object_name(o) : nullptr; // hockey's goalies: their teams' hats
+					if (nm && !strcmp(nm, "Goalie 1")) {
+						if (!mGoalieHat[0])
+							mGoalieHat[0] = make(piantaElfHat), mGoalieHat[1] = make(piantaBearskin);
+						draw(mGoalieHat[0], m);
+					} else if (nm && !strcmp(nm, "Goalie 2")) {
+						if (!mGoalieHat[0])
+							mGoalieHat[0] = make(piantaElfHat), mGoalieHat[1] = make(piantaBearskin);
+						draw(mGoalieHat[1], m);
+					} else
+						draw(hat, m);
 				}
 				if (clothes && !dressed.count(o)) {
 					unsigned pick = (unsigned)(m[0][3] * 0.37f + m[2][3] * 0.61f);
