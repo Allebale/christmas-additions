@@ -6128,6 +6128,12 @@ struct ChristmasAdditions : sms::Mod {
 		sound(kSndTackle, add(from, v(0, 60, 0))), addPuff(add(v(p.position.x, hkIce, p.position.z), v(0, 40, 0)), 40);
 	}
 	// a player knocked down (a check or a tackle): down a while, the puck off his stick
+	// how likely a check knocks him down: the checker's way against the way he faces (from behind likeliest)
+	static float hkCheckChance(V way, float yaw)
+	{
+		const float along = way.x * sinf(yaw) + way.z * cosf(yaw); // 1 from behind, -1 head on
+		return along > 0.5f ? 0.75f : along > -0.5f ? 0.45f : 0.15f;
+	}
 	void hkKnockDown(int i, V from, float t)
 	{
 		HPlayer& h = hp[i];
@@ -6228,38 +6234,23 @@ struct ChristmasAdditions : sms::Mod {
 			if (!hkBtnX)
 				hkCharge = 0;
 			(void)shootNow;
-			// B: a lunge ahead; a soldier in front of him knocked down, the puck his if they had it
-			if (hkPressB && live && hkTackleCool <= 0 && marioOnIce && hkMarioDown <= 0) {
-				hkLunge = 0.25f, hkTackleCool = 1.1f, sound(0x3867, mario);
-				for (size_t i = 0; i < hp.size(); i++) {
-					const V d = sub(hp[i].at, mario);
-					const float dd = sqrtf(d.x * d.x + d.z * d.z);
-					if (hp[i].team == 1 && !hp[i].goalie && dd < 220 && (d.x * mfwd.x + d.z * mfwd.z) > dd * 0.55f && frand(itemSeed) < 0.55f)
-						hkKnockDown((int)i, mario, 1.5f);
-				}
-			}
-			hkPressB = false;
-			// A held: faster for a while (its stamina back over a few seconds once let go)
-			float push = 0;
-			if (hkBtnA && hkStamina > 0 && marioOnIce) // (a little faster, a short while: it was too strong, Allebale)
-				hkStamina -= dt, push = 0.3f;
-			else if (!hkBtnA)
-				hkStamina = fminf(0.8f, hkStamina + dt * 0.25f);
-			if (hkLunge > 0)
-				hkLunge -= dt;
-			if (live && marioOnIce && hkMarioDown <= 0 && player().set_position && game().out_of_walls && (push > 0 || hkLunge > 0) && p.forward_speed > 1) {
-				const float extra = hkLunge > 0 ? 1500 * dt : fminf(p.forward_speed, 120.0f) * push;
-				SmsVec3 want = {p.position.x + mfwd.x * extra, p.position.y, p.position.z + mfwd.z * extra}, out = want;
-				game().out_of_walls(&want, 60.0f, &out, nullptr);
-				if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
-					player().set_position(&want);
-			}
+			// (no tackles nor sprint: too easy, Allebale; checks only)
+			const float push = 0;
+			hkPressB = false, hkLunge = 0;
 			// running into a soldier fast: a check (him down, the puck loose)
-			if (live && marioOnIce && push > 0 && hkMarioSpeed > 900 && hkMarioDown <= 0) // (flat out, A held: not just walking into them)
+			// skating into a soldier: a check, likelier from behind or the side than head on (one try a soldier a second)
+			(void)push;
+			if (live && marioOnIce && hkMarioSpeed > 450 && hkMarioDown <= 0)
 				for (size_t i = 0; i < hp.size(); i++) {
-					const float dx = hp[i].at.x - mario.x, dz = hp[i].at.z - mario.z;
-					if (hp[i].team == 1 && !hp[i].goalie && hp[i].down <= 0 && dx * dx + dz * dz < 100 * 100 && frand(itemSeed) < 0.5f)
-						hkKnockDown((int)i, mario, 1.1f);
+					HPlayer& h = hp[i];
+					const float dx = h.at.x - mario.x, dz = h.at.z - mario.z;
+					if (h.team != 1 || h.goalie || h.down > 0 || h.tackleCool > 0 || dx * dx + dz * dz > 105 * 105)
+						continue;
+					h.tackleCool = 1.0f;
+					if (frand(itemSeed) < hkCheckChance(mfwd, h.yaw))
+						hkKnockDown((int)i, mario, 1.2f);
+					else
+						sound(kSndCheck, h.at); // (it bounced off him)
 				}
 		}
 		{
@@ -6426,34 +6417,28 @@ struct ChristmasAdditions : sms::Mod {
 					}
 					if (chaser == (int)i) {
 						target = add(hkPuck, mul(hkPuckVel, 0.25f));
-						// at whoever has it: a tackle (a lunge) when close
-						const bool marioHas = hkOwner == -2 && h.team == 1;
-						const V carrier = marioHas ? mario : hkOwner >= 0 ? hp[hkOwner].at : h.at;
-						const float cx = carrier.x - h.at.x, cz = carrier.z - h.at.z, cd = sqrtf(cx * cx + cz * cz);
-						if ((marioHas || hkOwner >= 0) && cd < 280 && h.tackleCool <= 0 && frand(itemSeed) < 2.0f * dt)
-							h.lunge = 0.3f, h.tackleCool = 2.5f + frand(itemSeed) * 2;
-						if (h.lunge > 0 && cd < 130) { // it lands
-							h.lunge = 0;
-							if (marioHas)
-								hkKnockMario(p, h.at);
-							else if (hkOwner >= 0)
-								hkKnockDown(hkOwner, h.at, 1.3f);
-						}
 					} else
 						target = add(add(mul(hkPuck, 0.55f), mul(own, 0.45f)), v((h.lane - 1) * 600.0f, 0, 0)), speed *= 0.8f;
 				}
 				// a check: skating fast into a player of the other side (Mario too)
 				const float sp0 = sqrtf(h.vel.x * h.vel.x + h.vel.z * h.vel.z);
-				if (live && h.down <= 0 && !h.goalie && sp0 > 600) {
+				if (live && h.down <= 0 && !h.goalie && sp0 > 450 && h.tackleCool <= 0) {
+					const V hf = v(h.vel.x / sp0, 0, h.vel.z / sp0);
 					for (size_t j = 0; j < hp.size(); j++)
 						if (hp[j].team != h.team && !hp[j].goalie && hp[j].down <= 0) {
 							const float dx = hp[j].at.x - h.at.x, dz = hp[j].at.z - h.at.z;
-							if (dx * dx + dz * dz < 95 * 95 && frand(itemSeed) < 0.5f)
-								hkKnockDown((int)j, h.at, 1.0f);
+							if (dx * dx + dz * dz < 95 * 95) {
+								h.tackleCool = 1.5f;
+								if (frand(itemSeed) < hkCheckChance(hf, hp[j].yaw))
+									hkKnockDown((int)j, h.at, 1.0f);
+							}
 						}
 					const float dx = mario.x - h.at.x, dz = mario.z - h.at.z;
-					if (h.team == 1 && marioOnIce && hkMarioDown <= 0 && dx * dx + dz * dz < 95 * 95 && hkOwner == -2)
-						hkKnockMario(p, h.at);
+					if (h.team == 1 && marioOnIce && hkMarioDown <= 0 && dx * dx + dz * dz < 95 * 95 && hkOwner == -2) {
+						h.tackleCool = 1.5f;
+						if (frand(itemSeed) < hkCheckChance(hf, p.yaw / 57.29578f))
+							hkKnockMario(p, h.at);
+					}
 				}
 				// skate there (gliding: turning the speed over, not at once; a lunge fast), inside the boards
 				h.lunge -= dt;
@@ -7322,7 +7307,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (b && !hkHeldB)
 				hkPressB = true;
 			hkHeldB = b, hkBtnX = (bt & SMS_PAD_X) != 0, hkBtnA = (bt & SMS_PAD_A) != 0;
-			r.pads[0].buttons &= (uint16_t)~(SMS_PAD_B | SMS_PAD_X | SMS_PAD_A); // (his own jump, and what else they did, off in a game)
+			r.pads[0].buttons &= (uint16_t)~SMS_PAD_X; // (shooting's; A and B his own again: no sprint nor tackle)
 		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage&) { // FLUDD back on his back for the next stage
 			if (hkFluddOff)
