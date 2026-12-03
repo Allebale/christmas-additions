@@ -6010,6 +6010,14 @@ struct ChristmasAdditions : sms::Mod {
 	SmsObject hkGoalieObj[2] = {0, 0}; // the goalies: Piantas the level puts ("Goalie 1", the elves'; "Goalie 2")
 	double hkClockT = -1;
 	static const int kHkW = 450; // a goal's mouth: half its width
+	// the game's own sounds for hockey (MSound's ids)
+	static const uint32_t kSndShot = 0x1818, kSndSlap = 0x181A, kSndBoards = 0x384E, kSndPost = 0x193A, kSndGoal = 0x3809, kSndGo = 0x4851,
+	                      kSndTackle = 0x180E, kSndCheck = 0x195A, kSndHurry = 0x4036, kSndWin = 0x484D, kSndLose = 0x484B, kSndPeriod = 0x484A;
+	static uint32_t hkCheer(float r) { return r < 0.5f ? 0x8873u : 0x8878u; }                     // Piantas laughing
+	static uint32_t hkBoo(float r) { return r < 0.33f ? 0x886Cu : r < 0.66f ? 0x8869u : 0x8868u; } // displeased, cross, disgusted
+	float hkSwing = 0, hkSwingPower = 0, hkCrowd = 0; // Mario's stick's follow-through; the crowd's cheering or booing left
+	bool hkCrowdCheer = true;
+	int hkHurryLast = -1;
 	static void hockeyStick(Mesh& m)
 	{
 		m.cylinder(v(10, 100, 24), v(28, 10, 140), 6, 6, kRifleWood, 6);
@@ -6099,7 +6107,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (l < 0.001f)
 			return;
 		hkPuckVel = v(dir.x / l * speed, 0, dir.z / l * speed), hkOwner = -1, hkFree = 0.25f, hkLastTouch = who;
-		sound(0x3867, hkPuck);
+		sound(speed > 2800 ? kSndSlap : kSndShot, hkPuck);
 	}
 	// Mario knocked down on the ice by a check or a tackle (no harm done: just hockey); the puck off his stick
 	void hkKnockMario(const SmsPlayer& p, V from)
@@ -6117,7 +6125,7 @@ struct ChristmasAdditions : sms::Mod {
 		hkMarioDown = 1.2f;
 		if (hkOwner == -2)
 			hkOwner = -1, hkPuckVel = v(dx / l * 500, 0, dz / l * 500), hkFree = 0.6f, hkLastTouch = -2;
-		sound(0x2839, add(from, v(0, 60, 0))), addPuff(add(v(p.position.x, hkIce, p.position.z), v(0, 40, 0)), 40);
+		sound(kSndTackle, add(from, v(0, 60, 0))), addPuff(add(v(p.position.x, hkIce, p.position.z), v(0, 40, 0)), 40);
 	}
 	// a player knocked down (a check or a tackle): down a while, the puck off his stick
 	void hkKnockDown(int i, V from, float t)
@@ -6131,7 +6139,7 @@ struct ChristmasAdditions : sms::Mod {
 		h.vel = v(away.x / l * 500, 0, away.z / l * 500);
 		if (hkOwner == i)
 			hkOwner = -1, hkPuckVel = v(away.x / l * 600, 0, away.z / l * 600), hkFree = 0.4f, hkLastTouch = i;
-		sound(0x2839, h.at), addPuff(add(h.at, v(0, 40, 0)), 40);
+		sound(t > 1.2f ? kSndTackle : kSndCheck, h.at), addPuff(add(h.at, v(0, 40, 0)), 40);
 	}
 	void hkMark(V& last, float& t, V at, float speed, float dt)
 	{
@@ -6212,8 +6220,11 @@ struct ChristmasAdditions : sms::Mod {
 				hkCharge = fminf(1.0f, hkCharge + dt);
 			const bool release = hkWasX && !hkBtnX;
 			hkWasX = hkBtnX;
-			if (release && live && hkOwner == -2)
-				hkShootPuck(mfwd, 1700 + 2100 * hkCharge, -2), hkMarioCool = 0.4f, addPuff(add(hkPuck, v(0, 30, 0)), 18 + 30 * hkCharge);
+			if (release && live) { // the swing (whether or not he has the puck), the puck away if he has
+				hkSwing = 0.32f, hkSwingPower = hkCharge, sound(0x3867, mario);
+				if (hkOwner == -2)
+					hkShootPuck(mfwd, 1700 + 2100 * hkCharge, -2), hkMarioCool = 0.4f, addPuff(add(hkPuck, v(0, 30, 0)), 18 + 30 * hkCharge);
+			}
 			if (!hkBtnX)
 				hkCharge = 0;
 			(void)shootNow;
@@ -6223,8 +6234,8 @@ struct ChristmasAdditions : sms::Mod {
 				for (size_t i = 0; i < hp.size(); i++) {
 					const V d = sub(hp[i].at, mario);
 					const float dd = sqrtf(d.x * d.x + d.z * d.z);
-					if (hp[i].team == 1 && !hp[i].goalie && dd < 260 && (d.x * mfwd.x + d.z * mfwd.z) > dd * 0.3f)
-						hkKnockDown((int)i, mario, 1.6f);
+					if (hp[i].team == 1 && !hp[i].goalie && dd < 220 && (d.x * mfwd.x + d.z * mfwd.z) > dd * 0.55f && frand(itemSeed) < 0.55f)
+						hkKnockDown((int)i, mario, 1.5f);
 				}
 			}
 			hkPressB = false;
@@ -6244,16 +6255,24 @@ struct ChristmasAdditions : sms::Mod {
 					player().set_position(&want);
 			}
 			// running into a soldier fast: a check (him down, the puck loose)
-			if (live && marioOnIce && hkMarioSpeed > 550 && hkMarioDown <= 0)
+			if (live && marioOnIce && push > 0 && hkMarioSpeed > 900 && hkMarioDown <= 0) // (flat out, A held: not just walking into them)
 				for (size_t i = 0; i < hp.size(); i++) {
 					const float dx = hp[i].at.x - mario.x, dz = hp[i].at.z - mario.z;
-					if (hp[i].team == 1 && !hp[i].goalie && hp[i].down <= 0 && dx * dx + dz * dz < 110 * 110)
+					if (hp[i].team == 1 && !hp[i].goalie && hp[i].down <= 0 && dx * dx + dz * dz < 100 * 100 && frand(itemSeed) < 0.5f)
 						hkKnockDown((int)i, mario, 1.1f);
 				}
 		}
 		{
-			const float wind = hkCharge > 0 ? -0.9f * hkCharge : (hkMarioCool > 0.2f ? 0.5f * (hkMarioCool - 0.2f) / 0.2f : 0);
-			toyFrame(m, v(p.position.x, p.position.y + 4, p.position.z), p.yaw / 57.29578f, wind, v(-20, 76, 10)), draw(mStickMario, m);
+			// held back and up as he charges; let go, it sweeps through (down, across his front and up the other side)
+			float pitch = 0, turn = 0;
+			if (hkCharge > 0)
+				pitch = -0.4f - 1.1f * hkCharge, turn = -0.5f * hkCharge;
+			else if (hkSwing > 0) {
+				hkSwing -= dt;
+				const float k = 1 - fmaxf(0, hkSwing) / 0.32f, from = -0.4f - 1.1f * hkSwingPower;
+				pitch = from + (0.9f - from) * k, turn = -0.5f * hkSwingPower + (0.9f + 0.5f * hkSwingPower) * k;
+			}
+			toyFrame(m, v(p.position.x, p.position.y + 4, p.position.z), p.yaw / 57.29578f + turn, pitch, v(-20, 76, 10)), draw(mStickMario, m);
 		}
 		if (marioOnIce)
 			hkMark(hkMarioMark, hkMarioMarkT, mario, hkMarioSpeed, dt);
@@ -6261,17 +6280,20 @@ struct ChristmasAdditions : sms::Mod {
 			if (hkPause > 0) {
 				hkPause -= dt;
 				if (hkPause <= 0)
-					hkMsg = "Go!", hkMsgT = 0.8f;
+					hkMsg = "Go!", hkMsgT = 0.8f, sound(kSndGo, hkC);
 			} else {
 				hkClock -= dt;
+				if (hkPeriod == 3 && hkClock < 10 && hkClock > 0 && (int)hkClock != hkHurryLast) // the last ten seconds ticking
+					hkHurryLast = (int)hkClock, sound(kSndHurry, mario);
 				if (hkClock <= 0) { // the period over
 					if (hkPeriod < 3) {
-						snprintf(hkMsgBuf, sizeof hkMsgBuf, "End of period %d", hkPeriod), hkMsg = hkMsgBuf, hkMsgT = 2.5f;
+						snprintf(hkMsgBuf, sizeof hkMsgBuf, "End of period %d", hkPeriod), hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndPeriod, mario);
 						hkPeriod++, hkClock = 100, hkFaceoff(), hkPause = 3.0f;
 					} else if (hkScore[0] > hkScore[1]) {
-						hkState = 3, hkMsg = "You won!", hkMsgT = 4, hkShineBring = 3;
+						hkState = 3, hkMsg = "You won!", hkMsgT = 4, hkShineBring = 3, sound(kSndWin, mario), hkCrowd = 5, hkCrowdCheer = true;
 					} else {
 						hkState = 0, hkMsg = hkScore[0] == hkScore[1] ? "A tie! Talk to the referee to play again" : "You lost! Talk to the referee to play again", hkMsgT = 4;
+						sound(kSndLose, mario), hkCrowd = 3, hkCrowdCheer = false;
 					}
 				}
 			}
@@ -6293,7 +6315,7 @@ struct ChristmasAdditions : sms::Mod {
 						if (was <= 0 && is > 0 && ax < kHkW - 25) {
 							hkScore[1 - g]++;
 							snprintf(hkMsgBuf, sizeof hkMsgBuf, "%s scored!  %d - %d", g ? "The elves" : "The soldiers", hkScore[0], hkScore[1]);
-							hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(0x2858, hkG[g]);
+							hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndGoal, hkG[g]), hkCrowd = 3.5f, hkCrowdCheer = g == 1; // (the elves' scoring cheered, the soldiers' booed)
 							for (int k = 0; k < 6; k++)
 								addPuff(add(hkG[g], v((k - 2.5f) * 120, 150, s * 150)), 40);
 							hkFaceoff(), hkPause = 2.5f;
@@ -6301,9 +6323,9 @@ struct ChristmasAdditions : sms::Mod {
 						}
 						if (is > 0 && is < 420 && ax < kHkW + 40) { // behind the line by the net: off its sides or back
 							if (was <= 0)
-								hkPuckVel.z = -hkPuckVel.z * 0.6f, hkPuck.z = prev.z;
+								hkPuckVel.z = -hkPuckVel.z * 0.6f, hkPuck.z = prev.z, sound(kSndPost, hkPuck); // off the post: a clang
 							else if (ax > kHkW - 40)
-								hkPuckVel.x = -hkPuckVel.x * 0.6f, hkPuck.x = prev.x;
+								hkPuckVel.x = -hkPuckVel.x * 0.6f, hkPuck.x = prev.x, sound(kSndBoards, hkPuck);
 						}
 					}
 					// the boards: off them
@@ -6315,7 +6337,7 @@ struct ChristmasAdditions : sms::Mod {
 							hkPuckVel = sub(hkPuckVel, mul(n, 1.75f * vn));
 						hkPuck = hkClamp(hkPuck, 40);
 						if (fabsf(vn) > 300)
-							sound(0x2839, hkPuck);
+							sound(kSndBoards, hkPuck);
 					}
 					// picked up: by Mario, or a player on his feet
 					if (hkFree <= 0 || hkLastTouch != -2) {
@@ -6340,7 +6362,7 @@ struct ChristmasAdditions : sms::Mod {
 					if (dx * dx + dz * dz < 120 * 120 && frand(itemSeed) < (hkOwner == -2 ? 0.8f : 1.2f) * dt) {
 						if (hkOwner >= 0)
 							hp[hkOwner].cool = 0.6f;
-						hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.5f, sound(0x3867, hkPuck);
+						hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.5f, sound(kSndShot, hkPuck);
 					}
 				}
 			}
@@ -6466,6 +6488,13 @@ struct ChristmasAdditions : sms::Mod {
 			for (size_t i = 0; i < hp.size(); i++)
 				hp[i].down = 0, hp[i].wind = 0, hkDrawPlayer(hp[i], 0);
 		toyFrame(m, hkPuck, 0), draw(mPuck, m);
+		if (hkCrowd > 0) { // the crowd: Piantas' voices from the stands, a few a second (cheers, or boos)
+			hkCrowd -= dt;
+			if (frand(itemSeed) < 6 * dt) {
+				const uint32_t id = hkCrowdCheer ? hkCheer(frand(itemSeed)) : hkBoo(frand(itemSeed));
+				sound(id, add(hkRef, v(-300 - 500 * frand(itemSeed), 300, (frand(itemSeed) - 0.5f) * 3000)));
+			}
+		}
 		// the skates' marks on the ice, fading
 		if (!marks.empty() && SMS_API_HAS(&api(), models) && api().models->draw_triangles) {
 			static std::vector<SmsCorner> c;
