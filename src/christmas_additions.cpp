@@ -5988,7 +5988,8 @@ struct ChristmasAdditions : sms::Mod {
 	bool hockeyHere = false, hkFluddOff = false, hkShoot = false, hkHeldB = false;
 	// the buttons in a game (Xbox X shoots, held for a harder shot; B tackles; A held skates faster for a while)
 	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
-	float hkCharge = 0, hkStamina = 0.8f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
+	float hkBoostCool = 0;
+	float hkCharge = 0, hkStamina = 2.0f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
 	V hkMarioLast, hkMarioMark;
 	float hkMarioSpeed = 0, hkMarioMarkT = 0;
 	struct SkateMark {
@@ -6231,9 +6232,25 @@ struct ChristmasAdditions : sms::Mod {
 			if (!hkBtnX)
 				hkCharge = 0;
 			(void)shootNow;
-			// (no tackles nor sprint: too easy, Allebale; checks only)
-			const float push = 0;
-			hkPressB = false, hkLunge = 0;
+			// (no tackles: too easy, Allebale; checks only.) A held: 15% faster for up to 2 s, then 4 s to rest
+			float push = 0;
+			hkPressB = false, hkLunge = 0, hkBoostCool -= dt;
+			if (hkBtnA && live && marioOnIce && hkBoostCool <= 0 && hkStamina > 0) {
+				hkStamina -= dt, push = 0.15f;
+				if (hkStamina <= 0)
+					hkBoostCool = 4.0f;
+			} else if (!hkBtnA && hkStamina < 2.0f && hkBoostCool <= 0) { // let go early: a rest for what was used, then full
+				if (hkStamina > 0)
+					hkBoostCool = 4.0f * (1 - hkStamina / 2.0f);
+				hkStamina = 2.0f;
+			}
+			if (push > 0 && hkMarioDown <= 0 && p.forward_speed > 1 && player().set_position && game().out_of_walls) {
+				const float extra = fminf(p.forward_speed, 120.0f) * push;
+				SmsVec3 want = {p.position.x + mfwd.x * extra, p.position.y, p.position.z + mfwd.z * extra}, out = want;
+				game().out_of_walls(&want, 60.0f, &out, nullptr);
+				if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
+					player().set_position(&want);
+			}
 			// running into a soldier fast: a check (him down, the puck loose)
 			// skating into a soldier: a check, likelier from behind or the side than head on (one try a soldier a second)
 			(void)push;
@@ -6564,6 +6581,12 @@ struct ChristmasAdditions : sms::Mod {
 			const int t = (int)ceilf(fmaxf(0, hkClock));
 			snprintf(buf, sizeof buf, "Period %d   %d:%02d   Elves %d - %d Soldiers", hkPeriod, t / 60, t % 60, hkScore[0], hkScore[1]);
 			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
+			// the boost: a bar, grey while it rests
+			const float bw = 120, bx = cw / 2 - bw / 2, by = 44, f = hkBoostCool > 0 ? 1 - hkBoostCool / 4.0f : hkStamina / 2.0f; // (resting: filling back up)
+			if (dr->rect) {
+				dr->rect(bx - 2, by - 2, bw + 4, 12, SMS_RGBA(0, 0, 0, 160));
+				dr->rect(bx, by, bw * fmaxf(0, fminf(1, f)), 8, hkBoostCool > 0 ? SMS_RGBA(150, 150, 150, 220) : SMS_RGBA(90, 200, 255, 240));
+			}
 		}
 		if (hkMsgT > 0)
 			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, hkMsg);
@@ -7322,7 +7345,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (b && !hkHeldB)
 				hkPressB = true;
 			hkHeldB = b, hkBtnX = (bt & SMS_PAD_X) != 0, hkBtnA = (bt & SMS_PAD_A) != 0;
-			r.pads[0].buttons &= (uint16_t)~SMS_PAD_X; // (shooting's; A and B his own again: no sprint nor tackle)
+			r.pads[0].buttons &= (uint16_t)~(SMS_PAD_X | SMS_PAD_A); // (shooting's, and A the speed boost: no jumping in a game; B his own)
 		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage&) { // FLUDD back on his back for the next stage
 			if (hkFluddOff)
