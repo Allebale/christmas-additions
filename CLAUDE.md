@@ -60,8 +60,11 @@ Next, in order:
   "Hammer N", "Sprayer N" (timed loops that hurt), "Assembly N" (two elves building toys piece by piece), "Magic tree N"
   (grows, felled, its log rolled onto the belt; falls the way it faces) and "Plastic pool N" (hot; a ladle pours blobs
   on the belt). What rides the belts goes Belt N to the belt starting at its end, sawn, stamped, built, painted, and
-  falls off the last one into Santa's sack, in three lanes across, at 650 a second, hurting Mario to touch; every 30 s on a belt a julmust bottle (kind 5, one at a time) 500 ahead of Mario in his lane: drunk, Mario runs 1.75 times as fast for 60 s (julmustTick, a push along his facing); the line starts full (prefillItems), at most kItemsMax (64). Editor looks
+  falls off the last one into Santa's sack, in three lanes across, at 650 a second, hurting Mario to touch; the line starts full (prefillItems), at most kItemsMax (64). Editor looks
   in mod/editor (tools/editor-models.sh).
+
+- **Julmust** (Dec 3): invisible coins "Julmust N" (any level) drawn as a bottle (no brand); touched, Mario runs faster
+  for 60 s (option julmust_speed, percent, 75; a push along his facing in julmustTick) and it is back a minute later.
 
 ## Later (Allebale, Nov 20: "add later")
 

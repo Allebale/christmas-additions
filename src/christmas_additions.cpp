@@ -5287,7 +5287,7 @@ struct ChristmasAdditions : sms::Mod {
 	std::vector<Item> items;
 	std::vector<int> beltNext;
 	int factoryLooks = 0;
-	float julmust = 0, julmustWait = 30; // the julmust's minute of speed left; till the next bottle
+	float julmust = 0; // the julmust's minute of speed left
 	unsigned itemSeed = 1;
 	double factoryClock = -1;
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
@@ -5477,17 +5477,58 @@ struct ChristmasAdditions : sms::Mod {
 	// a point in a machine's frame, in the world
 	static V worldOf(const Machine& mc, V l) { return add(mc.at, v(cosf(mc.yaw) * l.x + sinf(mc.yaw) * l.z, l.y, -sinf(mc.yaw) * l.x + cosf(mc.yaw) * l.z)); }
 
-	// julmust drunk: Mario runs 1.75 times as fast for a minute (pushed on along where he runs, out of walls)
+	// julmust: where a level puts invisible coins named "Julmust N", a bottle standing there, turning; Mario touching it
+	// drinks it and runs faster for a minute (the "julmust_speed" setting: how much, in percent; pushed on along where
+	// he runs, kept out of walls), and another stands there a minute later
+	struct Julmust {
+		V at;
+		float gone;
+	};
+	std::vector<Julmust> julmusts;
+	int julmustLooks = 0;
 	double julmustClock = -1;
 	void julmustTick(const SmsPlayer& p)
 	{
 		const float dt = julmustClock < 0 ? 0.0f : fminf(0.1f, (float)(now - julmustClock));
 		julmustClock = now;
+		if (julmusts.empty() && julmustLooks < 8 && game().find_object && game().object_position) {
+			julmustLooks++;
+			for (int i = 1; i <= 40; i++) {
+				char name[24];
+				snprintf(name, sizeof name, "Julmust %d", i);
+				SmsObject o = game().find_object(name);
+				SmsVec3 a;
+				if (o && game().object_position(o, &a)) {
+					Julmust j = {v(a.x, a.y, a.z), 0};
+					julmusts.push_back(j);
+				}
+			}
+			if (!julmusts.empty()) {
+				julmustLooks = 99, info("%d bottles of julmust here", (int)julmusts.size());
+				if (!mJulmust)
+					mJulmust = make(julmustBottle);
+			}
+		}
+		float m[3][4];
+		for (size_t i = 0; i < julmusts.size(); i++) {
+			Julmust& j = julmusts[i];
+			if (j.gone > 0) {
+				j.gone -= dt;
+				continue;
+			}
+			const float dx = p.position.x - j.at.x, dz = p.position.z - j.at.z, dy = p.position.y - j.at.y;
+			if (dx * dx + dz * dz < 120 * 120 && dy > -150 && dy < 340) {
+				julmust = 60, j.gone = 60, sound(0x3867, j.at), addPuff(add(j.at, v(0, 150, 0)), 50);
+				continue;
+			}
+			toyFrame(m, add(j.at, v(0, 15 + 12 * sinf((float)now * 2.5f + i), 0)), (float)now * 1.5f + i), draw(mJulmust, m);
+		}
 		if (julmust <= 0)
 			return;
 		julmust -= dt;
-		if (p.on_ground && p.forward_speed > 1 && p.status != 0x810446 && player().set_position && game().out_of_walls) {
-			const float extra = fminf(p.forward_speed, 120.0f) * 0.75f; // (its speed is a tick's)
+		const float more = setting("julmust_speed", 75) / 100.0f;
+		if (more > 0 && p.on_ground && p.forward_speed > 1 && p.status != 0x810446 && player().set_position && game().out_of_walls) {
+			const float extra = fminf(p.forward_speed, 120.0f) * more; // (its speed is a tick's)
 			SmsVec3 want = {p.position.x + sinf(p.yaw / 57.29578f) * extra, p.position.y, p.position.z + cosf(p.yaw / 57.29578f) * extra}, out = want;
 			game().out_of_walls(&want, 60.0f, &out, nullptr);
 			if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
@@ -5703,29 +5744,6 @@ struct ChristmasAdditions : sms::Mod {
 					twinkle(glow, cam, add(at, v(0, 40, 0)), 160, 5, t, 18);
 					if (tt > 3.8f && tt < 7.5f)
 						twinkle(glow, cam, v(mc.at.x, surf, mc.at.z), 380, 9, t);
-				}
-			}
-		}
-		// every 30 s Mario spends on a belt, a bottle of julmust on it 500 ahead of him (the way he faces), in his lane
-		// (one at a time; Allebale: a bottle somewhere on the belts was too hard to see)
-		{
-			int mb;
-			float ms;
-			if (p.on_ground && onBelt(v(p.position.x, p.position.y, p.position.z), mb, ms) < 660 && mb >= 0) {
-				julmustWait -= dt;
-				if (julmustWait <= 0) {
-					julmustWait = 30;
-					V dir;
-					const V at = beltPoint(mb, ms, &dir), fwd = v(sinf(p.yaw / 57.29578f), 0, cosf(p.yaw / 57.29578f));
-					const float h = sqrtf(dir.x * dir.x + dir.z * dir.z), across = h > 0.01f ? ((p.position.x - at.x) * dir.z - (p.position.z - at.z) * dir.x) / h : 0;
-					const float len = beltLen(mb), s0 = fmaxf(0, fminf(len - 50, ms + (fwd.x * dir.x + fwd.z * dir.z >= 0 ? 500.0f : -500.0f)));
-					for (size_t i = 0; i < items.size(); i++)
-						if (items[i].kind == 5)
-							items[i] = items.back(), items.pop_back(), i--;
-					const size_t before = items.size();
-					spawnItem(5, mb, s0, 0, true);
-					if (items.size() > before)
-						items.back().lane = fmaxf(-450, fminf(450, across)), items.back().at = itemPoint(items.back(), s0);
 				}
 			}
 		}
@@ -5974,14 +5992,6 @@ struct ChristmasAdditions : sms::Mod {
 	// the clock and what's said, at the top of the screen
 	void raceHud()
 	{
-		if (julmust > 0 && SMS_API_HAS(&api(), draw)) { // the julmust's minute, counting down
-			float cw = 640, ch = 480;
-			if (api().draw->canvas)
-				api().draw->canvas(&cw, &ch);
-			char jb[32];
-			snprintf(jb, sizeof jb, "Julmust! %d", (int)ceilf(julmust));
-			api().draw->text(cw / 2, 52, 20, SMS_RGBA(255, 120, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, jb);
-		}
 		if (gates.empty() || !SMS_API_HAS(&api(), draw) || (raceState != 1 && raceMsg <= 0))
 			return;
 		const SmsDrawApi* dr = api().draw;
@@ -6541,6 +6551,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
+		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
 		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
 		optionBool("toys", "Toys come alive and the toy factory's machines run where a level puts them", true);
 		optionBool("gingerbread_chase", "Gingerbread men chase and hit Mario (jump on them)", true);
@@ -6792,7 +6803,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
@@ -6945,8 +6956,8 @@ int main(int argc, char** argv)
 		}
 	}
 	{ // the workshop's toys, and its factory's machines (as each stands at rest)
-		const char* const kFiles[10] = {"toy-soldier.obj", "rocking-horse.obj", "jack.obj", "saw.obj", "press.obj", "hammer.obj", "sprayer.obj", "assembly.obj", "magic-tree.obj", "plastic-pool.obj"};
-		for (int k = 0; k < 10; k++) {
+		const char* const kFiles[11] = {"toy-soldier.obj", "rocking-horse.obj", "jack.obj", "saw.obj", "press.obj", "hammer.obj", "sprayer.obj", "assembly.obj", "magic-tree.obj", "plastic-pool.obj", "julmust.obj"};
+		for (int k = 0; k < 11; k++) {
 			Obj o = {fopen((dir + "/" + kFiles[k]).c_str(), "w"), 0};
 			if (!o.f)
 				return 1;
@@ -6974,8 +6985,10 @@ int main(int argc, char** argv)
 					parts.push_back(std::make_pair(workBench, v(sd * 1000.0f, 0, sd * 260.0f))), parts.push_back(std::make_pair(sd < 0 ? elfWorker<0> : elfWorker<1>, v(sd * 770.0f, 0, sd * 260.0f)));
 			else if (k == 8)
 				parts.push_back(std::make_pair(magicTrunk, v(0, 0, 0))), parts.push_back(std::make_pair(magicCrown, v(0, 0, 0)));
-			else
+			else if (k == 9)
 				parts.push_back(std::make_pair(poolRim, v(0, 0, 0))), parts.push_back(std::make_pair(poolSurface<0>, v(0, 96, 0)));
+			else
+				parts.push_back(std::make_pair(julmustBottle, v(0, 15, 0)));
 			for (size_t j = 0; j < parts.size(); j++) {
 				Mesh a;
 				parts[j].first(a);
