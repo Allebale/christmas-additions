@@ -60,6 +60,8 @@ struct Rgb {
 // the side. The light comes from above, a little in front.
 const float kPi = 3.14159265f;
 
+static const Rgb* gMeshPlain = 0; // building a toy unpainted (bare wood): every colour this one, a little shaded by its own
+
 struct Mesh {
 	std::vector<SmsCorner> corners;
 	V light;
@@ -79,6 +81,10 @@ struct Mesh {
 		float lit = dot(n, light);
 		float s   = 0.55f + 0.45f * (lit > 0 ? lit : 0.0f);
 		SmsCorner k;
+		if (gMeshPlain) {
+			const float lum = 0.8f + 0.2f * (col.r + col.g + col.b) / 765.0f;
+			col = Rgb{(uint8_t)(gMeshPlain->r * lum), (uint8_t)(gMeshPlain->g * lum), (uint8_t)(gMeshPlain->b * lum)};
+		}
 		k.r = (uint8_t)(col.r * s), k.g = (uint8_t)(col.g * s), k.b = (uint8_t)(col.b * s), k.a = 255;
 		const V p[3] = {a, b, c};
 		for (int i = 0; i < 3; i++) {
@@ -1378,6 +1384,186 @@ void elfHead(Mesh& m, int look)
 	m.sphere(v(8.5f, 61, -38), 6, kElfWhite, 9, 6);                  // the pompom
 }
 
+// ---- Santa's Workshop's factory (Dec 3): machines over the belts, the magic grove's trees and pools of plastic, the
+// elves putting the toys together. Each built in its own frame: x across the belt, y up from its top, z along it.
+const Rgb kSteel = {150, 155, 165}, kSteelDark = {80, 84, 92}, kHazard = {240, 200, 40}, kFactoryRed = {190, 40, 40}, kBark = {110, 70, 40},
+          kWoodPale = {222, 184, 135}, kLeaf = {40, 140, 70}, kLeafDark = {28, 104, 52}, kMagicGold = {255, 214, 90};
+const Rgb kPlastic[4] = {{230, 50, 60}, {60, 120, 235}, {250, 205, 50}, {70, 190, 90}};
+// posts each side of the belt (hazard stripes at their feet) and a beam across at `h`
+static void gantry(Mesh& m, float h, float x)
+{
+	for (int s = -1; s <= 1; s += 2) {
+		presentBox(m, v(s * x, h * 0.5f, 0), v(24, h * 0.5f, 24), kSteelDark);
+		for (int k = 0; k < 4; k++)
+			presentBox(m, v(s * x, 50 + k * 100.0f, 0), v(26, 25, 26), k % 2 ? kSoldierBlack : kHazard);
+	}
+	presentBox(m, v(0, h, 0), v(x + 30, 28, 36), kSteel);
+}
+// the saw: its gantry, a red motor on the beam
+void sawHousing(Mesh& m)
+{
+	gantry(m, 900, 390);
+	presentBox(m, v(0, 980, 0), v(90, 55, 110), kFactoryRed);
+	m.cylinder(v(0, 925, 0), v(0, 900, 0), 50, 50, kSteelDark, 12);
+}
+// the blade: a toothed disc square to the belt (turning about z), its hub
+void sawBlade(Mesh& m)
+{
+	m.cylinder(v(0, 0, -5), v(0, 0, 5), 150, 150, kSteel, 32);
+	for (int k = 0; k < 24; k++) {
+		const float a0 = k / 24.0f * 2 * kPi, a1 = (k + 0.6f) / 24.0f * 2 * kPi;
+		const V p0 = v(150 * cosf(a0), 150 * sinf(a0), 0), p1 = v(150 * cosf(a1), 150 * sinf(a1), 0), tip = v(175 * cosf(a0), 175 * sinf(a0), 0);
+		m.tri(add(p0, v(0, 0, 4)), add(tip, v(0, 0, 4)), add(p1, v(0, 0, 4)), kSteel), m.tri(add(p0, v(0, 0, -4)), add(p1, v(0, 0, -4)), add(tip, v(0, 0, -4)), kSteel);
+	}
+	m.cylinder(v(0, 0, -14), v(0, 0, 14), 32, 32, kSteelDark, 12);
+	for (int k = 0; k < 3; k++) // spokes painted on it, to see it turn
+		presentBox(m, v(0, 0, 0), v(k == 0 ? 120.0f : 8, k == 0 ? 8 : 120.0f, 6.5f), kHazard);
+}
+// a rod from 0 down to -1 (drawn stretched to its length)
+void factoryRodDown(Mesh& m) { m.cylinder(v(0, 0, 0), v(0, -1, 0), 18, 18, kSteelDark, 10); }
+// a rod from 0 up to 1
+void factoryRodUp(Mesh& m) { m.cylinder(v(0, 0, 0), v(0, 1, 0), 42, 42, kSteel, 14); }
+// the stamping press: its frame, the head that slams down (its bottom at 0)
+void pressFrame(Mesh& m)
+{
+	gantry(m, 1000, 400);
+	m.cylinder(v(0, 860, 0), v(0, 1060, 0), 95, 95, kFactoryRed, 16);
+}
+void pressHead(Mesh& m)
+{
+	presentBox(m, v(0, 75, 0), v(300, 75, 250), kSteel);
+	presentBox(m, v(0, 132, 0), v(304, 14, 254), kHazard);
+	for (int k = -2; k <= 2; k++) // black stripes on the yellow band
+		presentBox(m, v(k * 120.0f, 132, 0), v(25, 15, 256), kSoldierBlack);
+	presentBox(m, v(0, 4, 0), v(290, 4, 240), kSteelDark);
+}
+// the swinging hammer: its gantry (the pivot at 0 1050 0), and the hammer hanging from the pivot (0 0 0): an arm down
+// to a mallet head across the belt at -900
+void hammerGantry(Mesh& m)
+{
+	gantry(m, 1050, 400);
+	m.cylinder(v(-60, 1050, 0), v(60, 1050, 0), 45, 45, kFactoryRed, 12);
+}
+void hammerSwing(Mesh& m)
+{
+	m.cylinder(v(0, 0, 0), v(0, -840, 0), 22, 22, kSteelDark, 10);
+	m.cylinder(v(-280, -900, 0), v(280, -900, 0), 70, 70, kFactoryRed, 16);
+	m.cylinder(v(-292, -900, 0), v(-280, -900, 0), 74, 74, kSteel, 16);
+	m.cylinder(v(280, -900, 0), v(292, -900, 0), 74, 74, kSteel, 16);
+	presentBox(m, v(0, -900, 0), v(40, 78, 78), kSteelDark);
+}
+// the paint sprayer: a post at the belt's side, a tank on it, a nozzle aimed across at 140 up
+void sprayerPost(Mesh& m)
+{
+	m.cylinder(v(440, 0, 0), v(440, 330, 0), 28, 28, kSteelDark, 10);
+	m.sphere(v(440, 400, 0), 75, kFactoryRed, 12, 8);
+	for (int k = 0; k < 4; k++)
+		m.sphere(v(440 + 50 * cosf(k * 1.57f), 440, 50 * sinf(k * 1.57f)), 22, kPlastic[k], 8, 5);
+	m.cylinder(v(440, 140, 0), v(360, 140, 0), 24, 12, kSteel, 10);
+	m.cylinder(v(440, 330, 0), v(440, 140, 0), 9, 9, kSoldierBlack, 6);
+}
+template <int K> void sprayDrop(Mesh& m) { m.sphere(v(0, 0, 0), 15, kPlastic[K], 6, 4); }
+// a magic tree: its trunk (its foot at 0) and its crown of three green cones with golden fruit
+void magicTrunk(Mesh& m)
+{
+	m.cylinder(v(0, -10, 0), v(0, 320, 0), 60, 40, kBark, 12);
+	for (int k = 0; k < 4; k++)
+		m.cylinder(v(0, 30, 0), v(90 * cosf(k * 1.57f + 0.4f), -5, 90 * sinf(k * 1.57f + 0.4f)), 26, 8, kBark, 6);
+}
+void magicCrown(Mesh& m)
+{
+	m.cylinder(v(0, 250, 0), v(0, 660, 0), 310, 12, kLeaf, 14);
+	m.cylinder(v(0, 470, 0), v(0, 860, 0), 245, 10, kLeafDark, 14);
+	m.cylinder(v(0, 690, 0), v(0, 1060, 0), 180, 6, kLeaf, 14);
+	const float fruit[][3] = {{220, 320, 60}, {-160, 340, 170}, {40, 300, -230}, {150, 540, -90}, {-140, 560, -70}, {60, 760, 120}, {-70, 780, -80}};
+	for (int k = 0; k < 7; k++)
+		m.sphere(v(fruit[k][0], fruit[k][1], fruit[k][2]), 24, k % 2 ? kMagicGold : Rgb{240, 120, 200}, 8, 5);
+	m.sphere(v(0, 1075, 0), 40, kMagicGold, 10, 6);
+}
+// a log, lying along z
+void logMesh(Mesh& m)
+{
+	m.cylinder(v(0, 58, -250), v(0, 58, 250), 58, 58, kBark, 12);
+	m.cylinder(v(0, 58, 250), v(0, 58, 254), 54, 54, kWoodPale, 12);
+	m.cylinder(v(0, 58, -254), v(0, 58, -250), 54, 54, kWoodPale, 12);
+	m.cylinder(v(0, 58, 254), v(0, 58, 256), 22, 22, kBark, 8);
+}
+// the log sawn into blocks
+void cutWood(Mesh& m)
+{
+	for (int k = -1; k <= 1; k++) {
+		presentBox(m, v(0, 45, k * 170.0f), v(70, 45, 70), kWoodPale);
+		presentBox(m, v(0, 92, k * 170.0f), v(66, 3, 66), kBark);
+	}
+}
+// the enchanted axe that fells the trees: the handle up from its grip (0), the head at its top
+void magicAxe(Mesh& m)
+{
+	m.cylinder(v(0, 0, 0), v(0, 480, 0), 13, 11, kRifleWood, 8);
+	presentBox(m, v(0, 440, 45), v(10, 55, 50), kSteel);
+	m.tri(v(-10, 380, 95), v(-10, 500, 95), v(-10, 440, 120), kSteel), m.tri(v(10, 380, 95), v(10, 440, 120), v(10, 500, 95), kSteel);
+}
+// a pool of melted plastic: its rim (a ring at 100 up, radius 400) and its surface (a disc at 0, drawn at the level)
+void poolRim(Mesh& m)
+{
+	std::vector<V> c;
+	std::vector<float> r;
+	for (int k = 0; k <= 32; k++) {
+		const float a = k / 32.0f * 2 * kPi;
+		c.push_back(v(410 * cosf(a), 100, 410 * sinf(a))), r.push_back(34);
+	}
+	c.back() = c[0];
+	m.tube(c, r, kSteel, 8, false);
+}
+template <int K> void poolSurface(Mesh& m)
+{
+	const Rgb c = kPlastic[K], hi = {(uint8_t)(c.r / 2 + 127), (uint8_t)(c.g / 2 + 127), (uint8_t)(c.b / 2 + 127)};
+	for (int k = 0; k < 24; k++) {
+		const float a0 = k / 24.0f * 2 * kPi, a1 = (k + 1) / 24.0f * 2 * kPi;
+		m.tri(v(0, 0, 0), v(400 * cosf(a1), 0, 400 * sinf(a1)), v(400 * cosf(a0), 0, 400 * sinf(a0)), k % 3 ? c : hi);
+	}
+}
+template <int K> void plasticBlob(Mesh& m)
+{
+	m.sphere(v(0, 55, 0), 70, kPlastic[K], 12, 8);
+	m.sphere(v(25, 85, 30), 20, Rgb{255, 255, 255}, 6, 4);
+}
+// stamped plastic parts: a plate and two wheels
+template <int K> void plasticParts(Mesh& m)
+{
+	presentBox(m, v(0, 16, 0), v(100, 16, 70), kPlastic[K]);
+	for (int s = -1; s <= 1; s += 2)
+		m.cylinder(v(-30, 50, s * 140.0f), v(30, 50, s * 140.0f), 50, 50, kPlastic[(K + 1) & 3], 14);
+}
+// the magic ladle that scoops the plastic: its bowl at 0, its handle up and back
+void magicLadle(Mesh& m)
+{
+	m.sphere(v(0, 0, 0), 95, kSteel, 12, 6);
+	m.cylinder(v(0, 60, -40), v(0, 720, -260), 14, 14, kSteel, 8);
+	m.sphere(v(0, 725, -262), 22, kFactoryRed, 8, 5);
+}
+// an elf at work: standing, his hands out in front over the belt; and his bench (a bin of parts on it) behind him
+template <int L> void elfWorker(Mesh& m)
+{
+	const Rgb coat = kElfCoat[L & 1];
+	for (int s = -1; s <= 1; s += 2)
+		elfLeg(m, v(s * 8.0f, 58, 0), v(s * 8.5f, 32, 1), v(s * 8.5f, 7, 0), v(s * 9.5f, 4, 20), coat);
+	elfTorso(m, 54, v(-12, 84, 30), v(12, 84, 30), L);
+}
+template <int L> void elfWorkerHead(Mesh& m) { elfHead(m, L); }
+void workBench(Mesh& m)
+{
+	presentBox(m, v(0, 76, 0), v(150, 8, 230), kWoodPale);
+	for (int sx = -1; sx <= 1; sx += 2)
+		for (int sz = -1; sz <= 1; sz += 2)
+			presentBox(m, v(sx * 130.0f, 34, sz * 210.0f), v(9, 34, 9), kRifleWood);
+	presentBox(m, v(0, 106, -100), v(100, 22, 80), kFactoryRed); // a bin
+	for (int k = 0; k < 5; k++)
+		m.sphere(v(-60 + k * 30.0f, 130, -100 + (k % 2) * 30.0f), 18, kPlastic[k & 3], 6, 4);
+	presentBox(m, v(0, 96, 120), v(36, 12, 50), kSoldierRed);  // a toy waiting
+	m.cylinder(v(60, 87, 100), v(60, 87, 170), 7, 7, kRifleWood, 6); // a little hammer
+	presentBox(m, v(60, 89, 176), v(12, 12, 20), kSteel);
+}
 // Santa's sleigh (the "Sleigh" marker; "Tipped sleigh": knocked over on its side, the sack and the presents
 // spilled out on the snow): its frame x right, y up, z forward, the runners on the ground at y 0, as big as
 // Christmas Mountain's (two thousand units long).
@@ -5000,6 +5186,491 @@ struct ChristmasAdditions : sms::Mod {
 			api().models->draw_triangles(&c[0], (int)c.size());
 	}
 
+	// ==== Santa's Workshop's factory (Dec 3): where a level puts invisible coins named so, on its belts ("Belt N",
+	// the way the goods go): "Saw N" (a blade drops across the belt and lifts again), "Press N" (a head slams down),
+	// "Hammer N" (a mallet swings along the belt), "Sprayer N" (paint across it in bursts), each on a loop to time and
+	// hurting Mario if it catches him; "Assembly N" (two elves building toys out of what comes past); "Magic tree N"
+	// (a tree grows by magic, an enchanted axe fells it and its log rolls onto the nearest belt) and "Plastic pool N"
+	// (hot plastic, a magic ladle pouring it onto the belt, the pool filling up again). What rides the belts goes
+	// from belt to belt, sawn, stamped, built into toys and painted, and falls off the last one (into Santa's sack).
+	struct Machine {
+		int kind; // 0 saw, 1 press, 2 hammer, 3 sprayer, 4 assembly, 5 magic tree, 6 plastic pool
+		V at;
+		float yaw, phase, s, last;
+		int belt, color;
+		bool idle; // a tree or a pool waiting a round (the line full)
+		V drop; // a tree's or a pool's: where on its belt what it makes lands
+	};
+	struct Item {
+		int kind; // 0 a log, 1 sawn wood, 2 a plastic blob, 3 stamped parts, 4 a toy
+		int belt, color, toy;
+		float s, fall, built, spin;
+		bool painted;
+		V at, vel;
+	};
+	std::vector<Machine> machines;
+	std::vector<Item> items;
+	std::vector<int> beltNext;
+	int factoryLooks = 0;
+	unsigned itemSeed = 1;
+	double factoryClock = -1;
+	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
+	        mDrop[4] = {}, mTrunk = 0, mCrown = 0, mLog = 0, mCut = 0, mAxe = 0, mRim = 0, mSurf[4] = {}, mBlob[4] = {}, mParts[4] = {}, mLadle = 0,
+	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {};
+	static const int kBeltSpeed = 260; // as beltsTick runs them
+	SmsMesh makeRange(const Mesh& m, size_t from, size_t to)
+	{
+		from -= from % 3, to -= to % 3;
+		if (to <= from)
+			return 0;
+		return api().models->create(handle(), &m.corners[from], (int)(to - from));
+	}
+	void factoryMeshes()
+	{
+		mSawHouse = make(sawHousing), mSawBlade = make(sawBlade), mRodDown = make(factoryRodDown), mRodUp = make(factoryRodUp);
+		mPressFrame = make(pressFrame), mPressHead = make(pressHead), mHammerG = make(hammerGantry), mHammerS = make(hammerSwing), mSprayPost = make(sprayerPost);
+		mDrop[0] = make(sprayDrop<0>), mDrop[1] = make(sprayDrop<1>), mDrop[2] = make(sprayDrop<2>), mDrop[3] = make(sprayDrop<3>);
+		mTrunk = make(magicTrunk), mCrown = make(magicCrown), mLog = make(logMesh), mCut = make(cutWood), mAxe = make(magicAxe), mRim = make(poolRim);
+		mSurf[0] = make(poolSurface<0>), mSurf[1] = make(poolSurface<1>), mSurf[2] = make(poolSurface<2>), mSurf[3] = make(poolSurface<3>);
+		mBlob[0] = make(plasticBlob<0>), mBlob[1] = make(plasticBlob<1>), mBlob[2] = make(plasticBlob<2>), mBlob[3] = make(plasticBlob<3>);
+		mParts[0] = make(plasticParts<0>), mParts[1] = make(plasticParts<1>), mParts[2] = make(plasticParts<2>), mParts[3] = make(plasticParts<3>);
+		mLadle = make(magicLadle), mWorker[0] = make(elfWorker<0>), mWorker[1] = make(elfWorker<1>), mWorkerHead[0] = make(elfWorkerHead<0>);
+		mWorkerHead[1] = make(elfWorkerHead<1>), mBench = make(workBench);
+		// the toys unpainted (bare wood): built as they are, every colour the wood's
+		static const Rgb plain = kWoodPale;
+		gMeshPlain = &plain;
+		void (*const soldier[7])(Mesh&) = {soldierLegL, soldierLegR, soldierBody, soldierArmL, soldierArmR, soldierHead, soldierHat};
+		for (int k = 0; k < 7; k++)
+			mPlainSoldier[k] = make(soldier[k]);
+		mPlainJack[0] = make(jackBox), mPlainJack[1] = make(jackSpring), mPlainJack[2] = make(jackHead);
+		for (int painted = 0; painted < 2; painted++) { // the horse in five pieces, as it is built
+			gMeshPlain = painted ? 0 : &plain;
+			Mesh h;
+			rockingHorse(h);
+			const size_t n = h.corners.size() / 3;
+			for (int k = 0; k < 5; k++)
+				mHorse[painted][k] = makeRange(h, n * k / 5 * 3, n * (k + 1) / 5 * 3);
+		}
+		gMeshPlain = 0;
+		if (!tsHat) {
+			tsHat = make(soldierHat), tsHead = make(soldierHead), tsBody = make(soldierBody), tsLeg[0] = make(soldierLegL), tsLeg[1] = make(soldierLegR);
+			tsArm[0] = make(soldierArmL), tsArm[1] = make(soldierArmR), horseMesh = make(rockingHorse), jBox = make(jackBox), jSpring = make(jackSpring);
+			jHead = make(jackHead), corkMesh = make(corkBuild);
+		}
+	}
+	// the nearest point on a belt (by the ground plan) to `at`: its belt and how far along; the distance
+	float onBelt(V at, int& belt, float& s) const
+	{
+		float best = 1e9f;
+		belt = -1, s = 0;
+		for (size_t i = 0; i < belts.size(); i++) {
+			const V ab = sub(belts[i].b, belts[i].a);
+			const float hl2 = ab.x * ab.x + ab.z * ab.z;
+			if (hl2 < 1)
+				continue;
+			float t = ((at.x - belts[i].a.x) * ab.x + (at.z - belts[i].a.z) * ab.z) / hl2;
+			t = t < 0 ? 0 : t > 1 ? 1 : t;
+			const float dx = belts[i].a.x + ab.x * t - at.x, dz = belts[i].a.z + ab.z * t - at.z, dy = belts[i].a.y + ab.y * t - at.y;
+			const float d = sqrtf(dx * dx + dz * dz) + fabsf(dy) * 2; // (a belt on another floor is far)
+			if (d < best)
+				best = d, belt = (int)i, s = t * sqrtf(dot(ab, ab));
+		}
+		return best;
+	}
+	V beltPoint(int belt, float s, V* dir = 0) const
+	{
+		const V ab = sub(belts[belt].b, belts[belt].a);
+		const V d = mul(ab, 1 / fmaxf(1, sqrtf(dot(ab, ab))));
+		if (dir)
+			*dir = d;
+		return add(belts[belt].a, mul(d, s));
+	}
+	float beltLen(int belt) const
+	{
+		const V ab = sub(belts[belt].b, belts[belt].a);
+		return sqrtf(dot(ab, ab));
+	}
+	// the machines on its belt that it went past (from `before` to where it is) working on it
+	void stations(Item& it, float before, bool puffs)
+	{
+		for (size_t k = 0; k < machines.size(); k++) {
+			const Machine& mc = machines[k];
+			if (mc.belt != it.belt || mc.kind > 4)
+				continue;
+			const bool past = before < mc.s && it.s >= mc.s;
+			if (mc.kind == 0 && past && it.kind == 0) {
+				it.kind = 1;
+				if (puffs)
+					addPuff(add(beltPoint(it.belt, it.s), v(0, 80, 0)), 26);
+			} else if (mc.kind == 1 && past && it.kind == 2)
+				it.kind = 3;
+			else if (mc.kind == 3 && past && it.kind == 4 && it.built >= 1)
+				it.painted = true;
+			else if (mc.kind == 4 && it.s > mc.s - 800 && before < mc.s + 700) {
+				if (it.kind < 4)
+					it.kind = 4, it.built = 0, it.painted = false;
+				it.built = fmaxf(it.built, fminf(1, (it.s - (mc.s - 800)) / 1500));
+			}
+		}
+	}
+	// along its belts by `ds`, worked on by what it passes; false once off the last one (then falling)
+	bool moveItem(Item& it, float ds, bool puffs)
+	{
+		for (int guard = 0; guard < 64; guard++) {
+			const float len = beltLen(it.belt), before = it.s, step = fminf(ds, len - it.s);
+			it.s += step, ds -= step;
+			stations(it, before, puffs);
+			if (it.s < len - 0.01f)
+				return true;
+			const int nx = it.belt < (int)beltNext.size() ? beltNext[it.belt] : -1;
+			if (nx < 0) {
+				V dir;
+				it.at = beltPoint(it.belt, len, &dir), it.vel = mul(dir, (float)kBeltSpeed), it.fall = 0.001f;
+				return false;
+			}
+			it.belt = nx, it.s = 0;
+			if (ds <= 0)
+				return true;
+		}
+		return true;
+	}
+	static const int kItemsMax = 64;
+	// the line already running when Mario comes: what is on its belts all the way down, spaced out
+	void prefillItems()
+	{
+		int start = -1;
+		for (size_t i = 0; i < belts.size() && start < 0; i++) {
+			bool fed = false;
+			for (size_t j = 0; j < beltNext.size(); j++)
+				fed = fed || beltNext[j] == (int)i;
+			if (!fed)
+				start = (int)i;
+		}
+		if (start < 0)
+			return;
+		float total = 0;
+		for (int b = start, n = 0; b >= 0 && n < 64; b = beltNext[b], n++)
+			total += beltLen(b);
+		const int n = (int)fminf(kItemsMax - 6, total / 1150);
+		for (int k = 0; k < n; k++) {
+			Item it;
+			it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.vel = v(0, 0, 0);
+			if (moveItem(it, total * (k + 0.5f) / n, false))
+				it.at = beltPoint(it.belt, it.s), items.push_back(it);
+		}
+	}
+	void spawnItem(int kind, int belt, float s, int color)
+	{
+		if (belt < 0 || items.size() >= (size_t)kItemsMax)
+			return;
+		Item it;
+		it.kind = kind, it.belt = belt, it.s = s, it.color = color & 3, it.toy = (int)(frand(itemSeed) * 3) % 3, it.fall = 0, it.built = 0,
+		it.spin = 0, it.painted = false, it.at = beltPoint(belt, s), it.vel = v(0, 0, 0);
+		items.push_back(it);
+	}
+	// golden sparkles of magic about `at` (within r), twinkling
+	void twinkle(std::vector<SmsTexCorner>& c, const SmsCamera& cam, V at, float r, int n, float t, float size = 26)
+	{
+		const V right = norm(v(cam.view[0][0], cam.view[0][1], cam.view[0][2])), up = norm(v(cam.view[1][0], cam.view[1][1], cam.view[1][2]));
+		for (int i = 0; i < n; i++) {
+			const float a = i * 2.39996f + t * 0.8f, h = fmodf(i * 0.37f + t * 0.5f, 1.0f), rr = r * (0.3f + 0.7f * fmodf(i * 0.618f, 1.0f));
+			const V p = add(at, v(rr * cosf(a), h * r * 1.2f, rr * sinf(a)));
+			const float s = size * (0.5f + 0.5f * sinf(t * 9 + i * 1.3f)) + 4;
+			const V hr = mul(right, s), hu = mul(up, s);
+			quad(c, add(sub(p, hr), hu), add(add(p, hr), hu), sub(add(p, hr), hu), sub(sub(p, hr), hu), 255, (uint8_t)(200 + (i % 3) * 20), (uint8_t)(90 + (i % 4) * 40),
+			     (uint8_t)(255 * (1 - h)));
+		}
+	}
+	// Mario in a machine's frame: across, up from it, along
+	static V localOf(const Machine& mc, const SmsPlayer& p)
+	{
+		const float dx = p.position.x - mc.at.x, dz = p.position.z - mc.at.z;
+		return v(cosf(mc.yaw) * dx - sinf(mc.yaw) * dz, p.position.y - mc.at.y, sinf(mc.yaw) * dx + cosf(mc.yaw) * dz);
+	}
+	static float ease(float k) { return k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k); }
+	// a point in a machine's frame, in the world
+	static V worldOf(const Machine& mc, V l) { return add(mc.at, v(cosf(mc.yaw) * l.x + sinf(mc.yaw) * l.z, l.y, -sinf(mc.yaw) * l.x + cosf(mc.yaw) * l.z)); }
+
+	void factoryTick(const SmsPlayer& p)
+	{
+		float dt = factoryClock < 0 ? 0.0f : (float)(now - factoryClock);
+		factoryClock = now;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		if (machines.empty() && factoryLooks < 8 && !belts.empty() && game().find_object && game().object_position) {
+			factoryLooks++;
+			const char* const kNames[7] = {"Saw %d", "Press %d", "Hammer %d", "Sprayer %d", "Assembly %d", "Magic tree %d", "Plastic pool %d"};
+			for (int kind = 0; kind < 7; kind++)
+				for (int i = 1; i <= 24; i++) {
+					char name[32];
+					snprintf(name, sizeof name, kNames[kind], i);
+					SmsObject o = game().find_object(name);
+					SmsVec3 a;
+					if (!o || !game().object_position(o, &a))
+						continue;
+					Machine mc;
+					mc.kind = kind, mc.at = v(a.x, a.y, a.z), mc.yaw = objectYaw(mc.at) * kPi / 180, mc.phase = i * 0.83f + kind * 0.31f, mc.color = (i - 1) & 3, mc.last = -1, mc.idle = false;
+					onBelt(kind >= 5 ? add(mc.at, v(sinf(mc.yaw) * 1200, 250, cosf(mc.yaw) * 1200)) : mc.at, mc.belt, mc.s);
+					if (mc.belt >= 0) {
+						V dir;
+						mc.drop = beltPoint(mc.belt, mc.s, &dir);
+						if (kind < 5) // a machine turned along its belt, whichever way the marker faced
+							mc.yaw = atan2f(dir.x, dir.z);
+					}
+					machines.push_back(mc);
+				}
+			beltNext.assign(belts.size(), -1);
+			for (size_t i = 0; i < belts.size(); i++)
+				for (size_t j = 0; j < belts.size(); j++) {
+					const V d = sub(belts[j].a, belts[i].b);
+					if (j != i && dot(d, d) < 80 * 80)
+						beltNext[i] = (int)j;
+				}
+			if (!machines.empty()) {
+				factoryLooks = 99, info("a toy factory: %d machines", (int)machines.size());
+				if (!mSawHouse)
+					factoryMeshes();
+				prefillItems();
+			}
+		}
+		if (machines.empty())
+			return;
+		const bool canHurt = SMS_API_HAS(&api(), player) && player().size >= offsetof(SmsPlayerApi, hurt) + sizeof(void*) && player().hurt;
+		const bool down = (p.status & 0xFFFF0u) == 0x208B0u;
+		const float t = (float)fmod(now, 100000.0);
+		SmsCamera cam;
+		memset(&cam, 0, sizeof cam);
+		cam.size = sizeof cam;
+		const bool haveCam = SMS_API_HAS(&api(), camera) && api().camera->get(&cam) && cam.valid;
+		std::vector<SmsTexCorner> glow;
+		float m[3][4];
+		for (size_t i = 0; i < machines.size(); i++) {
+			Machine& mc = machines[i];
+			const V l = localOf(mc, p);
+			const bool seen = !tooFar(mc.at.x, mc.at.z);
+			const float near2 = (p.position.x - mc.at.x) * (p.position.x - mc.at.x) + (p.position.z - mc.at.z) * (p.position.z - mc.at.z);
+			if (mc.kind == 0) { // ---- the saw: up 1.6 s, down fast, 0.6 s cutting, up again; 3 s
+				const float tt = fmodf(t + mc.phase, 3.0f);
+				const float cy = tt < 1.6f ? 520 : tt < 1.85f ? 520 - 370 * ease((tt - 1.6f) / 0.25f) : tt < 2.45f ? 150 : 150 + 370 * ease((tt - 2.45f) / 0.55f);
+				if (mc.last < 1.6f && tt >= 1.6f && near2 < 2500.0f * 2500.0f)
+					sound(0x3867, mc.at);
+				mc.last = tt;
+				if (canHurt && !down && fabsf(l.z) < 75 && fabsf(l.x) < 320 && l.y + 160 > cy - 175 && l.y < cy + 175)
+					toyHit(p, add(mc.at, v(0, l.y, 0)));
+				if (seen) {
+					toyFrame(m, mc.at, mc.yaw), draw(mSawHouse, m);
+					toyFrame(m, add(mc.at, v(0, 900, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, 900 - cy, 1)), draw(mRodDown, m);
+					toyFrame(m, add(mc.at, v(0, cy, 0)), mc.yaw, 0, v(0, 0, 0), t * 14), draw(mSawBlade, m);
+				}
+			} else if (mc.kind == 1) { // ---- the press: up, a slam, held, up slowly; 3.2 s
+				const float tt = fmodf(t + mc.phase, 3.2f);
+				const float b = tt < 1.4f ? 650 : tt < 1.55f ? 650 - 630 * ((tt - 1.4f) / 0.15f) * ((tt - 1.4f) / 0.15f) : tt < 2.1f ? 20 : 20 + 630 * ease((tt - 2.1f) / 1.1f);
+				if (mc.last < 1.55f && tt >= 1.55f && near2 < 2500.0f * 2500.0f)
+					sound(0x2839, mc.at), addPuff(add(mc.at, v(0, 40, 0)), 50);
+				mc.last = tt;
+				if (canHurt && !down && tt > 1.4f && tt < 2.3f && fabsf(l.z) < 290 && fabsf(l.x) < 340 && l.y + 160 > b && l.y < b + 150)
+					toyHit(p, add(mc.at, v(0, l.y, 0)));
+				if (seen) {
+					toyFrame(m, mc.at, mc.yaw), draw(mPressFrame, m);
+					toyFrame(m, add(mc.at, v(0, b, 0)), mc.yaw), draw(mPressHead, m);
+					toyFrame(m, add(mc.at, v(0, b + 146, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, fmaxf(1, 870 - b - 146), 1)), draw(mRodUp, m);
+				}
+			} else if (mc.kind == 2) { // ---- the hammer: swinging along the belt through its lowest point, 2.6 s a swing to and fro
+				const float a = 1.15f * sinf((t + mc.phase) * 2 * kPi / 2.6f);
+				const float hz = -900 * sinf(a), hy = 1050 - 900 * cosf(a);
+				if (canHurt && !down && fabsf(l.x) < 320 && fabsf(l.z - hz) < 110 && l.y + 160 > hy - 75 && l.y < hy + 75)
+					toyHit(p, worldOf(mc, v(0, l.y, hz)));
+				if (fabsf(a) < 0.08f && mc.last > 0.3f && near2 < 2000.0f * 2000.0f)
+					sound(0x3867, mc.at), mc.last = 0;
+				mc.last += dt;
+				if (seen) {
+					toyFrame(m, mc.at, mc.yaw), draw(mHammerG, m);
+					toyFrame(m, add(mc.at, v(0, 1050, 0)), mc.yaw, a), draw(mHammerS, m);
+				}
+			} else if (mc.kind == 3) { // ---- the sprayer: a burst of paint across the belt, 1.1 s of every 2.8
+				const float tt = fmodf(t + mc.phase, 2.8f);
+				const bool on = tt < 1.1f;
+				const int col = (int)((t + mc.phase) / 2.8f) & 3;
+				if (canHurt && !down && on && tt > 0.1f && fabsf(l.z) < 140 && l.x > -340 && l.x < 380 && l.y < 280 && l.y > -60)
+					toyHit(p, worldOf(mc, v(420, l.y, l.z)));
+				if (seen) {
+					toyFrame(m, mc.at, mc.yaw), draw(mSprayPost, m);
+					if (on)
+						for (int k = 0; k < 12; k++) {
+							const float f = fmodf(tt * 2.2f + k * 0.23f, 1.0f), sp = (k % 5 - 2) * 0.12f;
+							toyFrame(m, worldOf(mc, v(360 - f * 720, 140 + sp * 300 * f - 120 * f * f, (k % 7 - 3) * 22.0f * f)), 0), draw(mDrop[col], m);
+						}
+				}
+			} else if (mc.kind == 4) { // ---- an assembly: an elf each side at a bench, building what comes past
+				if (seen)
+					for (int s = -1; s <= 1; s += 2) {
+						const float bob = 1 + 0.03f * sinf(t * 5 + s), turn = 0.25f * sinf(t * 2.3f + s * 1.7f);
+						const float side = mc.yaw + (s < 0 ? kPi / 2 : -kPi / 2); // facing the belt
+						const V at = worldOf(mc, v(s * 470.0f, 0, s * 260.0f));
+						toyFrame(m, worldOf(mc, v(s * 700.0f, 0, s * 260.0f)), mc.yaw), draw(mBench, m);
+						V r, u, f;
+						deerFrame(side + turn, 0, r, u, f);
+						const float bm[3][4] = {{r.x, 0, f.x, at.x}, {0, bob, 0, at.y}, {r.z, 0, f.z, at.z}};
+						draw(mWorker[s > 0], bm);
+						toyFrame(m, add(at, v(0, kElfNeckY * bob, 0)), side + turn * 1.4f, -0.25f + 0.15f * sinf(t * 3 + s)), draw(mWorkerHead[s > 0], m);
+					}
+			} else if (mc.kind == 5) { // ---- a magic tree: sparkles, growing, felled, its log rolling to the belt; 11 s
+				float tt = fmodf(t + mc.phase * 1.7f, 11.0f);
+				if (tt < mc.last - 5) // a new round: only if the line has room for another log
+					mc.idle = items.size() >= (size_t)kItemsMax - 2;
+				const bool idle = mc.idle;
+				const V fwd = v(sinf(mc.yaw), 0, cosf(mc.yaw));
+				if (idle) { // waiting, grown
+					mc.last = tt;
+					if (seen)
+						toyFrame(m, mc.at, mc.yaw), draw(mTrunk, m), draw(mCrown, m);
+					continue;
+				}
+				if (mc.last < 8.8f && tt >= 8.8f && mc.belt >= 0)
+					spawnItem(0, mc.belt, mc.s, 0);
+				if (mc.last < 7.9f && tt >= 7.9f && near2 < 3000.0f * 3000.0f)
+					sound(0x2839, mc.at), addPuff(add(mc.at, mul(fwd, 600)), 70);
+				const float chop = tt > 5.6f && tt < 7.0f ? fmodf(tt - 5.6f, 0.47f) / 0.47f : -1;
+				if (chop >= 0 && chop < dt / 0.47f + 0.001f && near2 < 2500.0f * 2500.0f)
+					sound(0x3867, mc.at);
+				mc.last = tt;
+				if (!seen)
+					continue;
+				if (tt > 0.6f && tt < 7.9f) {
+					const float g = tt < 5.6f ? 0.05f + 0.95f * ease((tt - 0.6f) / 5.0f) : 1;
+					const float fall = tt < 7.0f ? 0 : (tt - 7.0f) / 0.9f * ((tt - 7.0f) / 0.9f) * kPi / 2;
+					toyFrame(m, mc.at, mc.yaw, fall, v(0, 0, 0), 0, v(g, g, g)), draw(mTrunk, m), draw(mCrown, m);
+					if (chop >= 0) { // the axe, floating, swinging in at the trunk from behind
+						const float sw = chop < 0.6f ? -1.1f + chop / 0.6f * 0.4f : -0.7f - (chop - 0.6f) / 0.4f * 0.9f;
+						toyFrame(m, add(add(mc.at, mul(fwd, -380)), v(0, 60, 0)), mc.yaw, -sw), draw(mAxe, m);
+					}
+				} else if (tt >= 7.9f && tt < 8.8f && mc.belt >= 0) { // the fallen tree magicked into a log, rolling over to the belt
+					const float k = (tt - 7.9f) / 0.9f;
+					toyFrame(m, mc.at, mc.yaw, kPi / 2, v(0, 0, 0), 0, v(1 - k, 1 - k, 1 - k)), draw(mTrunk, m), draw(mCrown, m);
+					V dir;
+					beltPoint(mc.belt, mc.s, &dir);
+					const V from = add(mc.at, mul(fwd, 500)), at = add(add(from, mul(sub(mc.drop, from), k)), v(0, 120 * sinf(k * kPi), 0));
+					toyFrame(m, at, atan2f(dir.x, dir.z), 0, v(0, 58, 0), k * 8, v(k, k, 1)), draw(mLog, m);
+				}
+				if (haveCam && puffTex && (tt < 1.2f || (tt > 7.8f && tt < 9.0f) || tt > 10.3f || (tt > 0.6f && tt < 5.6f)))
+					twinkle(glow, cam, mc.at, tt > 7.8f && tt < 9.0f ? 500.0f : 300.0f, 10, t);
+			} else { // ---- a plastic pool: bubbling; the ladle scoops, pours on the belt, comes back; filling again; 9 s
+				const float t9 = fmodf(t + mc.phase * 1.3f, 9.0f);
+				if (t9 < mc.last - 4) // a new round: a scoop only if the line has room
+					mc.idle = items.size() >= (size_t)kItemsMax - 2;
+				const float tt = mc.idle ? 6.0f : t9; // (resting this round)
+				if (!mc.idle && mc.last < 3.5f && tt >= 3.5f && mc.belt >= 0)
+					spawnItem(2, mc.belt, mc.s, mc.color);
+				mc.last = t9;
+				const float level = tt < 0.7f ? 0 : tt < 1.2f ? -40 * (tt - 0.7f) / 0.5f : tt < 3.8f ? -40 : tt < 7.5f ? -40 + 40 * (tt - 3.8f) / 3.7f : 0;
+				const float surf = mc.at.y + 96 + level;
+				const float dx = p.position.x - mc.at.x, dz = p.position.z - mc.at.z;
+				if (canHurt && !down && dx * dx + dz * dz < 380 * 380 && p.position.y < surf + 40 && p.position.y > surf - 120) // hot!
+					toyHit(p, mc.at);
+				if (!seen)
+					continue;
+				toyFrame(m, mc.at, 0), draw(mRim, m);
+				toyFrame(m, v(mc.at.x, surf, mc.at.z), t * 0.3f), draw(mSurf[mc.color], m);
+				for (int k = 0; k < 4; k++) { // bubbles growing and popping
+					const float bt = fmodf(t * 0.8f + k * 0.37f + mc.phase, 1.0f), a = k * 1.9f + mc.phase, r = 80 + k * 70.0f;
+					toyFrame(m, v(mc.at.x + r * cosf(a), surf - 50, mc.at.z + r * sinf(a)), 0, 0, v(0, 0, 0), 0, v(bt * 0.6f, bt * 0.5f, bt * 0.6f)), draw(mBlob[mc.color], m);
+				}
+				// the ladle: resting over the pool, dipping in, over to the belt, tipping, and back
+				const V home = add(mc.at, v(0, 420 + 30 * sinf(t * 1.5f), 0)), over = add(mc.drop, v(0, 380, 0));
+				V at = home;
+				float tip = 0;
+				bool full = false;
+				if (tt < 1.5f)
+					at = add(home, v(0, (tt < 0.7f ? -ease(tt / 0.7f) : -1 + ease((tt - 0.7f) / 0.8f)) * (home.y - surf + 40), 0)), full = tt > 0.7f;
+				else if (tt < 3.3f) {
+					const float k = ease((tt - 1.5f) / 1.8f);
+					at = add(add(home, mul(sub(over, home), k)), v(0, 260 * sinf(k * kPi), 0)), full = true;
+				} else if (tt < 3.8f)
+					at = over, tip = sinf((tt - 3.3f) / 0.5f * kPi) * 1.6f, full = tt < 3.5f;
+				else if (tt < 5.3f) {
+					const float k = ease((tt - 3.8f) / 1.5f);
+					at = add(add(over, mul(sub(home, over), k)), v(0, 200 * sinf(k * kPi), 0));
+				}
+				const float face = atan2f(mc.drop.x - mc.at.x, mc.drop.z - mc.at.z);
+				toyFrame(m, at, face + kPi, tip), draw(mLadle, m);
+				if (full)
+					toyFrame(m, add(at, v(0, -10, 0)), 0, 0, v(0, 0, 0), 0, v(0.9f, 0.7f, 0.9f)), draw(mBlob[mc.color], m);
+				if (haveCam && puffTex) {
+					twinkle(glow, cam, add(at, v(0, 40, 0)), 160, 5, t, 18);
+					if (tt > 3.8f && tt < 7.5f)
+						twinkle(glow, cam, v(mc.at.x, surf, mc.at.z), 380, 9, t);
+				}
+			}
+		}
+		// ---- what rides the belts
+		for (size_t i = 0; i < items.size();) {
+			Item& it = items[i];
+			V dir = v(0, 0, 1);
+			if (it.fall > 0) { // off the last belt: falling (into the sack), gone when it lands
+				it.fall += dt, it.vel.y -= 2600 * dt, it.at = add(it.at, mul(it.vel, dt)), it.spin += dt * 3;
+				if (it.fall > 2.0f || (it.vel.y < 0 && groundBelow(it.at, 40) > it.at.y)) {
+					items[i] = items.back(), items.pop_back();
+					continue;
+				}
+			} else if (moveItem(it, kBeltSpeed * dt, true))
+				it.at = beltPoint(it.belt, it.s, &dir);
+			else
+				dir = norm(it.vel);
+			if (!tooFar(it.at.x, it.at.z)) {
+				const float yaw = it.fall > 0 ? atan2f(it.vel.x, it.vel.z) : atan2f(dir.x, dir.z);
+				const float pitch = it.fall > 0 ? it.spin : -atan2f(dir.y, sqrtf(dir.x * dir.x + dir.z * dir.z));
+				const V at = add(it.at, v(0, 3, 0));
+				toyFrame(m, at, yaw, pitch);
+				if (it.kind == 0)
+					draw(mLog, m);
+				else if (it.kind == 1)
+					draw(mCut, m);
+				else if (it.kind == 2)
+					draw(mBlob[it.color], m);
+				else if (it.kind == 3)
+					draw(mParts[it.color], m);
+				else {
+					const int n = it.toy == 0 ? 7 : it.toy == 1 ? 5 : 3;
+					const float bn = it.built * n;
+					const int shown = it.built >= 1 ? n : (int)bn;
+					for (int k = 0; k <= shown && k < n; k++) {
+						float pm[3][4];
+						memcpy(pm, m, sizeof pm);
+						if (k == shown) { // the next piece, coming from an elf's hands
+							const float f = (bn - shown - 0.45f) / 0.55f;
+							if (f <= 0)
+								break;
+							const float sd = (k % 2 ? 470.0f : -470.0f);
+							const V from = add(at, v(cosf(yaw) * sd, 90, -sinf(yaw) * sd));
+							toyFrame(pm, add(add(from, mul(sub(at, from), f)), v(0, 150 * sinf(f * kPi) - 90 * (1 - f), 0)), yaw, pitch);
+						}
+						SmsMesh piece = 0;
+						if (it.toy == 0) {
+							SmsMesh const painted[7] = {tsLeg[0], tsLeg[1], tsBody, tsArm[0], tsArm[1], tsHead, tsHat};
+							piece = it.painted ? painted[k] : mPlainSoldier[k];
+						} else if (it.toy == 1)
+							piece = mHorse[it.painted][k];
+						else {
+							SmsMesh const painted[3] = {jBox, jSpring, jHead};
+							piece = it.painted ? painted[k] : mPlainJack[k];
+							if (k > 0) { // the spring and the head on top of the box
+								float q[3][4];
+								toyFrame(q, add(at, v(0, 120 + (k == 2 ? 100 : 0), 0)), yaw, pitch);
+								if (k == shown)
+									memcpy(q[0] + 3, pm[0] + 3, sizeof(float)), memcpy(q[1] + 3, pm[1] + 3, sizeof(float)), memcpy(q[2] + 3, pm[2] + 3, sizeof(float));
+								memcpy(pm, q, sizeof pm);
+							}
+						}
+						draw(piece, pm);
+					}
+				}
+			}
+			i++;
+		}
+		if (!glow.empty() && api().models->draw_textured)
+			api().models->draw_textured(&glow[0], (int)glow.size(), puffTex, SMS_BLEND_ADD);
+	}
+
 	// ==== the snowmobile race (a level's "Race start" and "Race gate N" markers, its "Snowmobile" surfing Blooper
 	// and its "Race Shine", kept out of reach): cross the start on the snowmobile and the clock starts (5 minutes);
 	// through every gate in turn and back over the start line, the Shine comes down to it. Off the snowmobile, or
@@ -5663,6 +6334,8 @@ struct ChristmasAdditions : sms::Mod {
 		if (setting("toys", 1)) // Santa's Workshop's toys, alive
 			toysTick(p);
 		beltsTick(p);
+		if (setting("toys", 1)) // and its factory's machines, trees and pools
+			factoryTick(p);
 		{ // the snowmobile race
 			static double raceClock = -1;
 			float rdt = raceClock < 0 ? 0.0f : (float)(now - raceClock);
@@ -5710,7 +6383,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
-		optionBool("toys", "Toy soldiers, rocking horses and jack-in-the-boxes come alive where a level puts them", true);
+		optionBool("toys", "Toys come alive and the toy factory's machines run where a level puts them", true);
 		optionBool("gingerbread_chase", "Gingerbread men chase and hit Mario (jump on them)", true);
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
@@ -5960,7 +6633,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
@@ -6108,6 +6781,48 @@ int main(int argc, char** argv)
 			else {
 				k == 3 ? sleighUpright(a) : sleighTipped(a);
 				frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, 0, 0)), o.add(a, t);
+			}
+			fclose(o.f);
+		}
+	}
+	{ // the workshop's toys, and its factory's machines (as each stands at rest)
+		const char* const kFiles[10] = {"toy-soldier.obj", "rocking-horse.obj", "jack.obj", "saw.obj", "press.obj", "hammer.obj", "sprayer.obj", "assembly.obj", "magic-tree.obj", "plastic-pool.obj"};
+		for (int k = 0; k < 10; k++) {
+			Obj o = {fopen((dir + "/" + kFiles[k]).c_str(), "w"), 0};
+			if (!o.f)
+				return 1;
+			fprintf(o.f, "# Christmas Additions: %s (made by tools/editor-models.sh)\n", kFiles[k]);
+			float t[3][4];
+			std::vector<std::pair<void (*)(Mesh&), V> > parts; // a piece and where its origin goes
+			void (*const soldier[7])(Mesh&) = {soldierLegL, soldierLegR, soldierBody, soldierArmL, soldierArmR, soldierHead, soldierHat};
+			if (k == 0)
+				for (int j = 0; j < 7; j++)
+					parts.push_back(std::make_pair(soldier[j], v(0, 0, 0)));
+			else if (k == 1)
+				parts.push_back(std::make_pair(rockingHorse, v(0, 0, 0)));
+			else if (k == 2)
+				parts.push_back(std::make_pair(jackBox, v(0, 0, 0))), parts.push_back(std::make_pair(jackSpring, v(0, 120, 0))), parts.push_back(std::make_pair(jackHead, v(0, 220, 0)));
+			else if (k == 3)
+				parts.push_back(std::make_pair(sawHousing, v(0, 0, 0))), parts.push_back(std::make_pair(sawBlade, v(0, 520, 0)));
+			else if (k == 4)
+				parts.push_back(std::make_pair(pressFrame, v(0, 0, 0))), parts.push_back(std::make_pair(pressHead, v(0, 650, 0)));
+			else if (k == 5)
+				parts.push_back(std::make_pair(hammerGantry, v(0, 0, 0))), parts.push_back(std::make_pair(hammerSwing, v(0, 1050, 0)));
+			else if (k == 6)
+				parts.push_back(std::make_pair(sprayerPost, v(0, 0, 0)));
+			else if (k == 7)
+				for (int sd = -1; sd <= 1; sd += 2)
+					parts.push_back(std::make_pair(workBench, v(sd * 700.0f, 0, sd * 260.0f))), parts.push_back(std::make_pair(sd < 0 ? elfWorker<0> : elfWorker<1>, v(sd * 470.0f, 0, sd * 260.0f)));
+			else if (k == 8)
+				parts.push_back(std::make_pair(magicTrunk, v(0, 0, 0))), parts.push_back(std::make_pair(magicCrown, v(0, 0, 0)));
+			else
+				parts.push_back(std::make_pair(poolRim, v(0, 0, 0))), parts.push_back(std::make_pair(poolSurface<0>, v(0, 96, 0)));
+			for (size_t j = 0; j < parts.size(); j++) {
+				Mesh a;
+				parts[j].first(a);
+				// the assembly's elves face the belt (their own z turned to the middle)
+				const float turn = k == 7 && (j % 2) ? (parts[j].second.x < 0 ? kPi / 2 : -kPi / 2) : 0;
+				toyFrame(t, parts[j].second, turn), o.add(a, t);
 			}
 			fclose(o.f);
 		}

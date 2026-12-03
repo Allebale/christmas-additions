@@ -56,6 +56,13 @@ Next, in order:
   Christmas Mountain episode 1: tipped sleigh, Santa in the stable, elves and Piantas at the awnings,
   "Home elf N" in every cabin (they miss the castle).
 
+- **The toy factory** (Dec 3, Santa's Workshop, under the "toys" option): markers on the belts "Saw N", "Press N",
+  "Hammer N", "Sprayer N" (timed loops that hurt), "Assembly N" (two elves building toys piece by piece), "Magic tree N"
+  (grows, felled, its log rolled onto the belt; falls the way it faces) and "Plastic pool N" (hot; a ladle pours blobs
+  on the belt). What rides the belts goes Belt N to the belt starting at its end, sawn, stamped, built, painted, and
+  falls off the last one into Santa's sack; the line starts full (prefillItems), at most kItemsMax (64). Editor looks
+  in mod/editor (tools/editor-models.sh).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
