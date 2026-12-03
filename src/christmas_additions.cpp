@@ -1535,6 +1535,30 @@ template <int K> void plasticParts(Mesh& m)
 	for (int s = -1; s <= 1; s += 2)
 		m.cylinder(v(-30, 50, s * 140.0f), v(30, 50, s * 140.0f), 50, 50, kPlastic[(K + 1) & 3], 14);
 }
+// a bottle of julmust (Allebale: the Swedish Christmas soda; no brand on it): dark brown through clear plastic, a red
+// cap, a red label with a white band and a little green tree; its foot at 0, as tall as Mario
+void julmustBottle(Mesh& m)
+{
+	const Rgb drink = {58, 26, 16}, label = {200, 30, 36}, band = {245, 238, 220}, cap = {214, 34, 40};
+	std::vector<V> c;
+	std::vector<float> r;
+	const float ys[] = {0, 8, 30, 60, 175, 205, 235, 262, 285, 300};
+	const float rs[] = {34, 44, 46, 44, 44, 40, 28, 18, 15, 15};
+	for (int k = 0; k < 10; k++)
+		c.push_back(v(0, ys[k], 0)), r.push_back(rs[k]);
+	m.tube(c, r, drink, 16);
+	for (int k = 0; k < 5; k++) // the foot's lobes
+		m.sphere(v(30 * cosf(k * 1.2566f), 12, 30 * sinf(k * 1.2566f)), 18, drink, 8, 4);
+	m.cylinder(v(0, 70, 0), v(0, 168, 0), 46.5f, 46.5f, label, 18);  // the label
+	m.cylinder(v(0, 140, 0), v(0, 158, 0), 47.2f, 47.2f, band, 18); // its white band (the name's)
+	m.cylinder(v(0, 76, 0), v(0, 82, 0), 47.2f, 47.2f, kSoldierGold, 18);
+	m.cylinder(v(0, 100, 46), v(0, 132, 47), 1, 1, kLeaf, 3);
+	m.tri(v(-14, 96, 47.5f), v(14, 96, 47.5f), v(0, 134, 47.5f), kLeaf); // a little tree on it
+	m.tri(v(-10, 112, 47.6f), v(10, 112, 47.6f), v(0, 138, 47.6f), kLeafDark);
+	m.cylinder(v(0, 298, 0), v(0, 322, 0), 18, 18, cap, 12); // the cap
+	m.cylinder(v(0, 296, 0), v(0, 300, 0), 21, 21, cap, 12);
+	m.sphere(v(14, 230, 24), 9, Rgb{255, 255, 255}, 6, 4); // a shine on the plastic
+}
 // the magic ladle that scoops the plastic: its bowl at 0, its handle up and back
 void magicLadle(Mesh& m)
 {
@@ -5253,7 +5277,7 @@ struct ChristmasAdditions : sms::Mod {
 		V drop; // a tree's or a pool's: where on its belt what it makes lands
 	};
 	struct Item {
-		int kind; // 0 a log, 1 sawn wood, 2 a plastic blob, 3 stamped parts, 4 a toy
+		int kind; // 0 a log, 1 sawn wood, 2 a plastic blob, 3 stamped parts, 4 a toy, 5 a bottle of julmust
 		int belt, color, toy;
 		float s, fall, built, spin, lane; // lane: across the belt (one of three)
 		bool painted;
@@ -5263,11 +5287,12 @@ struct ChristmasAdditions : sms::Mod {
 	std::vector<Item> items;
 	std::vector<int> beltNext;
 	int factoryLooks = 0;
+	float julmust = 0, julmustWait = 20; // the julmust's minute of speed left; till the next bottle
 	unsigned itemSeed = 1;
 	double factoryClock = -1;
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
 	        mDrop[4] = {}, mTrunk = 0, mCrown = 0, mLog = 0, mCut = 0, mAxe = 0, mRim = 0, mSurf[4] = {}, mBlob[4] = {}, mParts[4] = {}, mLadle = 0,
-	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {};
+	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mJulmust = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {};
 	static const int kBeltSpeed = 650; // as beltsTick runs them
 	SmsMesh makeRange(const Mesh& m, size_t from, size_t to)
 	{
@@ -5286,7 +5311,7 @@ struct ChristmasAdditions : sms::Mod {
 		mBlob[0] = make(plasticBlob<0>), mBlob[1] = make(plasticBlob<1>), mBlob[2] = make(plasticBlob<2>), mBlob[3] = make(plasticBlob<3>);
 		mParts[0] = make(plasticParts<0>), mParts[1] = make(plasticParts<1>), mParts[2] = make(plasticParts<2>), mParts[3] = make(plasticParts<3>);
 		mLadle = make(magicLadle), mWorker[0] = make(elfWorker<0>), mWorker[1] = make(elfWorker<1>), mWorkerHead[0] = make(elfWorkerHead<0>);
-		mWorkerHead[1] = make(elfWorkerHead<1>), mBench = make(workBench);
+		mWorkerHead[1] = make(elfWorkerHead<1>), mBench = make(workBench), mJulmust = make(julmustBottle);
 		// the toys unpainted (bare wood): built as they are, every colour the wood's
 		static const Rgb plain = kWoodPale;
 		gMeshPlain = &plain;
@@ -5356,7 +5381,7 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		for (size_t k = 0; k < machines.size(); k++) {
 			const Machine& mc = machines[k];
-			if (mc.belt != it.belt || mc.kind > 4)
+			if (mc.belt != it.belt || mc.kind > 4 || it.kind == 5)
 				continue;
 			const bool past = before < mc.s && it.s >= mc.s;
 			if (mc.kind == 0 && past && it.kind == 0) {
@@ -5420,9 +5445,9 @@ struct ChristmasAdditions : sms::Mod {
 				it.at = itemPoint(it, it.s), items.push_back(it);
 		}
 	}
-	void spawnItem(int kind, int belt, float s, int color)
+	void spawnItem(int kind, int belt, float s, int color, bool extra = false)
 	{
-		if (belt < 0 || items.size() >= (size_t)kItemsMax)
+		if (belt < 0 || items.size() >= (size_t)kItemsMax + (extra ? 1 : 0))
 			return;
 		Item it;
 		it.kind = kind, it.belt = belt, it.s = s, it.color = color & 3, it.toy = (int)(frand(itemSeed) * 3) % 3, it.fall = 0, it.built = 0,
@@ -5452,6 +5477,23 @@ struct ChristmasAdditions : sms::Mod {
 	// a point in a machine's frame, in the world
 	static V worldOf(const Machine& mc, V l) { return add(mc.at, v(cosf(mc.yaw) * l.x + sinf(mc.yaw) * l.z, l.y, -sinf(mc.yaw) * l.x + cosf(mc.yaw) * l.z)); }
 
+	// julmust drunk: Mario runs 1.75 times as fast for a minute (pushed on along where he runs, out of walls)
+	double julmustClock = -1;
+	void julmustTick(const SmsPlayer& p)
+	{
+		const float dt = julmustClock < 0 ? 0.0f : fminf(0.1f, (float)(now - julmustClock));
+		julmustClock = now;
+		if (julmust <= 0)
+			return;
+		julmust -= dt;
+		if (p.on_ground && p.forward_speed > 1 && p.status != 0x810446 && player().set_position && game().out_of_walls) {
+			const float extra = fminf(p.forward_speed, 120.0f) * 0.75f; // (its speed is a tick's)
+			SmsVec3 want = {p.position.x + sinf(p.yaw / 57.29578f) * extra, p.position.y, p.position.z + cosf(p.yaw / 57.29578f) * extra}, out = want;
+			game().out_of_walls(&want, 60.0f, &out, nullptr);
+			if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
+				player().set_position(&want);
+		}
+	}
 	void factoryTick(const SmsPlayer& p)
 	{
 		float dt = factoryClock < 0 ? 0.0f : (float)(now - factoryClock);
@@ -5664,6 +5706,17 @@ struct ChristmasAdditions : sms::Mod {
 				}
 			}
 		}
+		// now and then a bottle of julmust on a belt somewhere (one at a time)
+		julmustWait -= dt;
+		if (julmustWait <= 0 && !belts.empty()) {
+			julmustWait = 25 + frand(itemSeed) * 15;
+			bool there = false;
+			for (size_t i = 0; i < items.size(); i++)
+				there = there || items[i].kind == 5;
+			const int b = (int)(frand(itemSeed) * belts.size()) % (int)belts.size();
+			if (!there) // (one over the line's own cap)
+				spawnItem(5, b, frand(itemSeed) * beltLen(b) * 0.7f, 0, true);
+		}
 		// ---- what rides the belts
 		for (size_t i = 0; i < items.size();) {
 			Item& it = items[i];
@@ -5678,7 +5731,14 @@ struct ChristmasAdditions : sms::Mod {
 				it.at = itemPoint(it, it.s, &dir);
 			else
 				dir = norm(it.vel);
-			{ // touching it hurts Mario (in its own frame: across, along, up)
+			if (it.kind == 5) { // julmust: Mario touching it drinks it (faster for a minute)
+				const float dx = p.position.x - it.at.x, dz = p.position.z - it.at.z, dy = p.position.y - it.at.y;
+				if (dx * dx + dz * dz < 130 * 130 && dy > -150 && dy < 330) {
+					julmust = 60, sound(0x3867, it.at), addPuff(add(it.at, v(0, 150, 0)), 50);
+					items[i] = items.back(), items.pop_back();
+					continue;
+				}
+			} else { // touching it hurts Mario (in its own frame: across, along, up)
 				const float hy = it.fall > 0 ? 0 : atan2f(dir.x, dir.z), dx = p.position.x - it.at.x, dz = p.position.z - it.at.z;
 				const float lx = cosf(hy) * dx - sinf(hy) * dz, lz = sinf(hy) * dx + cosf(hy) * dz, ly = p.position.y - it.at.y;
 				static const float kBox[5][3] = {{70, 270, 120}, {85, 260, 100}, {85, 85, 130}, {120, 200, 100}, {0, 0, 0}}; // half across, half along, high
@@ -5695,7 +5755,10 @@ struct ChristmasAdditions : sms::Mod {
 				const float pitch = it.fall > 0 ? it.spin : -atan2f(dir.y, sqrtf(dir.x * dir.x + dir.z * dir.z));
 				const V at = add(it.at, v(0, 3, 0));
 				toyFrame(m, at, yaw, pitch);
-				if (it.kind == 0)
+				if (it.kind == 5) {
+					toyFrame(m, at, yaw + t * 1.5f, 0);
+					draw(mJulmust, m);
+				} else if (it.kind == 0)
 					draw(mLog, m);
 				else if (it.kind == 1)
 					draw(mCut, m);
@@ -5899,6 +5962,14 @@ struct ChristmasAdditions : sms::Mod {
 	// the clock and what's said, at the top of the screen
 	void raceHud()
 	{
+		if (julmust > 0 && SMS_API_HAS(&api(), draw)) { // the julmust's minute, counting down
+			float cw = 640, ch = 480;
+			if (api().draw->canvas)
+				api().draw->canvas(&cw, &ch);
+			char jb[32];
+			snprintf(jb, sizeof jb, "Julmust! %d", (int)ceilf(julmust));
+			api().draw->text(cw / 2, 52, 20, SMS_RGBA(255, 120, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, jb);
+		}
 		if (gates.empty() || !SMS_API_HAS(&api(), draw) || (raceState != 1 && raceMsg <= 0))
 			return;
 		const SmsDrawApi* dr = api().draw;
@@ -6410,6 +6481,7 @@ struct ChristmasAdditions : sms::Mod {
 		beltsTick(p);
 		if (setting("toys", 1)) // and its factory's machines, trees and pools
 			factoryTick(p);
+		julmustTick(p);
 		{ // the snowmobile race
 			static double raceClock = -1;
 			float rdt = raceClock < 0 ? 0.0f : (float)(now - raceClock);
@@ -6903,6 +6975,14 @@ int main(int argc, char** argv)
 		}
 	}
 	if (argc > 2) { // a look at the presents (not shipped): present0..2.obj and present0..2.rgba
+		{ // and the julmust bottle
+			Obj o = {fopen((std::string(argv[2]) + "/julmust.obj").c_str(), "w"), 0};
+			Mesh m;
+			julmustBottle(m);
+			float t[3][4];
+			frameAt(t, v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0, 0, 0)), o.add(m, t);
+			fclose(o.f);
+		}
 		{
 			Obj o = {fopen((std::string(argv[2]) + "/star.obj").c_str(), "w"), 0};
 			Mesh m;
