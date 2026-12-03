@@ -5988,7 +5988,7 @@ struct ChristmasAdditions : sms::Mod {
 	bool hockeyHere = false, hkFluddOff = false, hkShoot = false, hkHeldB = false;
 	// the buttons in a game (Xbox X shoots, held for a harder shot; B tackles; A held skates faster for a while)
 	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
-	float hkCharge = 0, hkStamina = 1.2f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
+	float hkCharge = 0, hkStamina = 0.8f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
 	V hkMarioLast, hkMarioMark;
 	float hkMarioSpeed = 0, hkMarioMarkT = 0;
 	struct SkateMark {
@@ -6241,10 +6241,10 @@ struct ChristmasAdditions : sms::Mod {
 			hkPressB = false;
 			// A held: faster for a while (its stamina back over a few seconds once let go)
 			float push = 0;
-			if (hkBtnA && hkStamina > 0 && marioOnIce)
-				hkStamina -= dt, push = 0.6f;
+			if (hkBtnA && hkStamina > 0 && marioOnIce) // (a little faster, a short while: it was too strong, Allebale)
+				hkStamina -= dt, push = 0.3f;
 			else if (!hkBtnA)
-				hkStamina = fminf(1.2f, hkStamina + dt * 0.4f);
+				hkStamina = fminf(0.8f, hkStamina + dt * 0.25f);
 			if (hkLunge > 0)
 				hkLunge -= dt;
 			if (live && marioOnIce && hkMarioDown <= 0 && player().set_position && game().out_of_walls && (push > 0 || hkLunge > 0) && p.forward_speed > 1) {
