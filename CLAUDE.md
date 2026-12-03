@@ -75,7 +75,7 @@ Next, in order:
   bearskin on them). Mario and 2 elves
   and an elf goalie against 3 toy soldiers and a goalie, all the mod's own (hp), the puck too; 3 periods of 60 s (3 minutes, Allebale); faceoffs by timing (hkFo: the puck drops after 0.4-1.8 s, X on Go! within the soldier centre's 0.16-0.38 s wins it, X too early loses it; touching no longer wins); in a game
   X shoots (held: harder; swallowed in SMS_EV_PAD_READ); no tackles (too easy); A held 15% faster for up to 2 s, then a rest (4 s from empty, less if let go early; a bar under the clock; A swallowed in a game, so no jumping); checks (skating into a
-  player, likelier from behind 88% / side 45% / head on 15%, one try a second) both ways stagger and shove, never knock down (the puck comes loose; Mario: no harm); soldiers check Mario whenever near and go at him; players skate 1060 (1140 at Mario; 900 too slow, 1300 too fast); the elves pass up to Mario when he's 900+ away on the soldiers' half with no soldier in the way; skates on all, Mario glides (the
+  player, likelier from behind 88% / side 45% / head on 15%, one try a second) both ways stagger and shove, never knock down (the puck comes loose; Mario: no harm); soldiers check Mario whenever near and go at him; players skate 1060, soldiers 1000 (1080 at Mario; 900 too slow, 1300 too fast); the elves pass up to Mario when he's 900+ away on the soldiers' half with no soldier in the way; the camera on the puck in a game (option hockey_puck_camera, On: SMS_EV_CAMERA's view moved over, eased); skates on all, Mario glides (the
   ice option's glide on), skate marks on the ice, FLUDD off in such a stage (set_fludd, back on leaving). Christmas Mountain
   episode 5 ("The Big Hockey Game", Shine 8).
 

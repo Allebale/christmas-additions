@@ -6002,6 +6002,7 @@ struct ChristmasAdditions : sms::Mod {
 	int hkFo = 0; // the faceoff: 1 waiting for the drop, 2 dropped (X first wins it)
 	float hkFoT = 0;
 	bool hkFoWasX = false, hkFoSwallow = false;
+	V hkCamOff = {0, 0, 0};
 	float hkClock = 0, hkPause = 0, hkMsgT = 0, hkMarioCool = 0, hkFree = 0, hkShineBring = 0;
 	const char* hkMsg = "";
 	char hkMsgBuf[64];
@@ -6412,7 +6413,7 @@ struct ChristmasAdditions : sms::Mod {
 				const float s = hkSide(h.team);
 				const V own = hkG[h.team], opp = hkG[1 - h.team];
 				V target = h.at;
-				float speed = h.team ? 1060.0f : 1060.0f; // (Mario gliding is quick: Allebale)
+				float speed = h.team ? 1000.0f : 1060.0f; // (the soldiers a little slower: Allebale) // (Mario gliding is quick: Allebale)
 				if (!live)
 					target = h.at, speed = 0;
 				else if (h.down > 0) // staggering: drifting on
@@ -6486,7 +6487,7 @@ struct ChristmasAdditions : sms::Mod {
 					// a soldier near Mario goes at him for a check now and then
 					const float mx = mario.x - h.at.x, mz = mario.z - h.at.z;
 					if (h.team == 1 && chaser != (int)i && marioOnIce && h.tackleCool <= 0 && mx * mx + mz * mz < 600 * 600)
-						target = mario, speed = 1140.0f;
+						target = mario, speed = 1080.0f;
 				}
 				// a check: skating fast into a player of the other side (Mario too)
 				const float sp0 = sqrtf(h.vel.x * h.vel.x + h.vel.z * h.vel.z);
@@ -7355,6 +7356,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
 		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
+		optionBool("hockey_puck_camera", "In an ice hockey game the camera follows the puck", true);
 		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
 
 		// snow: the stage's markers looked for again, its prints and puffs gone with it
@@ -7380,10 +7382,20 @@ struct ChristmasAdditions : sms::Mod {
 			hkHeldB = b, hkBtnX = (bt & SMS_PAD_X) != 0, hkBtnA = (bt & SMS_PAD_A) != 0;
 			r.pads[0].buttons &= (uint16_t)~(SMS_PAD_X | SMS_PAD_A); // (shooting's, and A the speed boost: no jumping in a game; B his own)
 		});
+		// the camera on the puck in a game ("hockey_puck_camera"): the game's own view moved over, the puck in its middle
+		on<SmsEvCamera>(SMS_EV_CAMERA, [this](SmsEvCamera& c) {
+			const bool on = hockeyHere && hkState == 1 && setting("hockey_puck_camera", 1);
+			const V want = on ? v(hkPuck.x - c.target.x, hkPuck.y + 60 - c.target.y, hkPuck.z - c.target.z) : v(0, 0, 0);
+			hkCamOff = add(hkCamOff, mul(sub(want, hkCamOff), 0.15f)); // (eased there and back)
+			if (!on && dot(hkCamOff, hkCamOff) < 1)
+				return;
+			c.position.x += hkCamOff.x, c.position.y += hkCamOff.y, c.position.z += hkCamOff.z;
+			c.target.x += hkCamOff.x, c.target.y += hkCamOff.y, c.target.z += hkCamOff.z;
+		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage&) { // FLUDD back on his back for the next stage
 			if (hkFluddOff)
 				hkFludd(1);
-			hkFluddOff = false;
+			hkFluddOff = false, hkCamOff = v(0, 0, 0);
 		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage& st) {
 			SmsGameState g;
