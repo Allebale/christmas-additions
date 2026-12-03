@@ -5986,7 +5986,7 @@ struct ChristmasAdditions : sms::Mod {
 	};
 	std::vector<HPlayer> hp;
 	bool hockeyHere = false, hkFluddOff = false, hkShoot = false, hkHeldB = false;
-	// the buttons in a game (Xbox X shoots, held for a harder shot; B tackles; A held skates faster for a while)
+	// the buttons in a game (B shoots, held for a harder shot; A held skates a little faster for a while)
 	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
 	float hkBoostCool = 0;
 	float hkCharge = 0, hkStamina = 2.0f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
@@ -5999,7 +5999,7 @@ struct ChristmasAdditions : sms::Mod {
 	std::vector<SkateMark> marks;
 	SmsMesh mSkates = 0, mMarioSkate[2] = {}, mStickMario = 0;
 	int hockeyLooks = 0, hkState = 0, hkPeriod = 0, hkScore[2] = {0, 0}, hkOwner = -1; // owner: -1 loose, -2 Mario, else a player
-	int hkFo = 0; // the faceoff: 1 waiting for the drop, 2 dropped (X first wins it)
+	int hkFo = 0, hkFoCount = 0; // the faceoff: 1 waiting for the drop, 2 dropped (X first wins it)
 	float hkFoT = 0;
 	bool hkFoWasX = false, hkFoSwallow = false;
 	float hkClock = 0, hkPause = 0, hkMsgT = 0, hkMarioCool = 0, hkFree = 0, hkShineBring = 0;
@@ -6292,7 +6292,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (hkPause > 0) {
 				hkPause -= dt;
 				if (hkPause <= 0) // the faceoff: the puck drops after a moment no one knows
-					hkFo = 1, hkFoT = 0.4f + 1.4f * frand(itemSeed), hkMsg = "Faceoff: press X on Go!", hkMsgT = 3;
+					hkFo = 1, hkFoT = 2.4f, hkFoCount = 0, hkMsg = "Faceoff: press B on Go!", hkMsgT = 3;
 			} else if (hkFo) {
 				// X as it drops wins it (near the dot); too early, or slower than their centre, it's theirs
 				const float dx = mario.x - hkC.x, dz = mario.z - hkC.z;
@@ -6300,10 +6300,13 @@ struct ChristmasAdditions : sms::Mod {
 				int win = 0; // 1 Mario, 2 the soldiers
 				hkFoT -= dt;
 				if (hkFo == 1) {
+					const int n = (int)ceilf(hkFoT / 0.8f); // 3, 2, 1 counted down to the drop
+					if (n != hkFoCount && n > 0 && n <= 3)
+						hkFoCount = n, snprintf(hkMsgBuf, sizeof hkMsgBuf, "Faceoff: press B on Go!  %d", n), hkMsg = hkMsgBuf, hkMsgT = 1, sound(kSndHurry, mario);
 					if (foPress && there)
 						win = 2, hkMsg = "Too early!", hkMsgT = 1.2f;
 					else if (hkFoT <= 0)
-						hkFo = 2, hkFoT = 0.16f + 0.22f * frand(itemSeed), hkMsg = "Go!", hkMsgT = 0.8f, sound(kSndGo, hkC);
+						hkFo = 2, hkFoT = 0.35f + 0.25f * frand(itemSeed), hkMsg = "Go!", hkMsgT = 0.8f, sound(kSndGo, hkC);
 				} else if (foPress && there)
 					win = 1;
 				else if (hkFoT <= 0)
@@ -7377,8 +7380,8 @@ struct ChristmasAdditions : sms::Mod {
 			const bool b = (bt & SMS_PAD_B) != 0;
 			if (b && !hkHeldB)
 				hkPressB = true;
-			hkHeldB = b, hkBtnX = (bt & SMS_PAD_X) != 0, hkBtnA = (bt & SMS_PAD_A) != 0;
-			r.pads[0].buttons &= (uint16_t)~(SMS_PAD_X | SMS_PAD_A); // (shooting's, and A the speed boost: no jumping in a game; B his own)
+			hkHeldB = b, hkBtnX = b, hkBtnA = (bt & SMS_PAD_A) != 0; // (hkBtnX: the shot's button, B again: Allebale)
+			r.pads[0].buttons &= (uint16_t)~(SMS_PAD_B | SMS_PAD_A); // (B shoots, A the speed boost: no jumping in a game)
 		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage&) { // FLUDD back on his back for the next stage
 			if (hkFluddOff)
