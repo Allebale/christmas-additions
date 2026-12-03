@@ -3724,7 +3724,7 @@ struct ChristmasAdditions : sms::Mod {
 			elfLooks++;
 			const size_t had = elves.size();
 			for (int sit = 0; sit < 3; sit++) // standing, sitting, at home (standing)
-				for (int i = 0; i < 24; i++) {
+				for (int i = 0; i < 48; i++) { // (48: the hockey stands' spectators)
 					char name[32];
 					snprintf(name, sizeof name, sit == 1 ? "Sitting elf %d" : sit == 2 ? "Home elf %d" : "Elf %d", i);
 					SmsObject o = game().find_object(name);
@@ -5958,7 +5958,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	// a goal's direction from the middle (into its net): +1 or -1 along z
 	float hkSide(int g) const { return hkG[g].z > hkC.z ? 1.0f : -1.0f; }
-	void hkFaceoff()
+	void hkFaceoff(bool moveMario = true)
 	{
 		hkPuck = v(hkC.x, hkIce, hkC.z), hkPuckVel = v(0, 0, 0), hkOwner = -1, hkFree = 0, hkPause = 1.8f, hkLastTouch = -1;
 		for (size_t i = 0; i < hp.size(); i++) {
@@ -5970,7 +5970,7 @@ struct ChristmasAdditions : sms::Mod {
 				h.at = v(hkC.x + (h.lane - 1) * 650.0f, hkIce, hkC.z + s * (h.lane == 1 ? 260.0f : 700.0f));
 			h.vel = v(0, 0, 0), h.yaw = s > 0 ? kPi : 0, h.cool = 0.5f;
 		}
-		if (player().set_position) { // Mario at the faceoff, his own side
+		if (moveMario && player().set_position) { // Mario at the faceoff, his own side
 			SmsVec3 at = {hkC.x - 300, hkIce + 5, hkC.z + hkSide(0) * 260};
 			player().set_position(&at);
 		}
@@ -6033,7 +6033,7 @@ struct ChristmasAdditions : sms::Mod {
 						tsHat = make(soldierHat), tsHead = make(soldierHead), tsBody = make(soldierBody), tsLeg[0] = make(soldierLegL), tsLeg[1] = make(soldierLegR),
 						tsArm[0] = make(soldierArmL), tsArm[1] = make(soldierArmR);
 				}
-				hkFaceoff(), hkPause = 0, hkMsgT = 0;
+				hkFaceoff(false), hkPause = 0, hkMsgT = 0; // (Mario left where he is till a game starts)
 				hkFludd(0);
 				info("an ice hockey rink here");
 			}
@@ -7009,7 +7009,7 @@ struct ChristmasAdditions : sms::Mod {
 		// a stage left by its own way out (a stage exit): Mario starts beside the exit back to it
 		// hockey: B shoots (kept from the game: no FLUDD's, nor anything else of his, while there's a rink)
 		on<SmsEvPadRead>(SMS_EV_PAD_READ, [this](SmsEvPadRead& r) {
-			if (!r.pads || !hockeyHere)
+			if (!r.pads || !hockeyHere || hkState != 1) // (only while a game is on: B talks before it)
 				return;
 			const bool b = (r.pads[0].buttons & SMS_PAD_B) != 0;
 			if (b && !hkHeldB)
