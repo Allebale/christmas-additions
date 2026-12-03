@@ -5187,7 +5187,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (belts.empty())
 			return;
-		const float kHalf = 590, kSpeed = 260, kGap = 70; // half its width; how fast it runs; slat to slat
+		const float kHalf = 590, kSpeed = 420, kGap = 70; // half its width; how fast it runs; slat to slat
 		static std::vector<SmsCorner> c;
 		c.clear();
 		bool carried = false;
@@ -5255,7 +5255,7 @@ struct ChristmasAdditions : sms::Mod {
 	struct Item {
 		int kind; // 0 a log, 1 sawn wood, 2 a plastic blob, 3 stamped parts, 4 a toy
 		int belt, color, toy;
-		float s, fall, built, spin;
+		float s, fall, built, spin, lane; // lane: across the belt (one of three)
 		bool painted;
 		V at, vel;
 	};
@@ -5268,7 +5268,7 @@ struct ChristmasAdditions : sms::Mod {
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
 	        mDrop[4] = {}, mTrunk = 0, mCrown = 0, mLog = 0, mCut = 0, mAxe = 0, mRim = 0, mSurf[4] = {}, mBlob[4] = {}, mParts[4] = {}, mLadle = 0,
 	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {};
-	static const int kBeltSpeed = 260; // as beltsTick runs them
+	static const int kBeltSpeed = 420; // as beltsTick runs them
 	SmsMesh makeRange(const Mesh& m, size_t from, size_t to)
 	{
 		from -= from % 3, to -= to % 3;
@@ -5336,6 +5336,16 @@ struct ChristmasAdditions : sms::Mod {
 			*dir = d;
 		return add(belts[belt].a, mul(d, s));
 	}
+	// where on its belt an item rides: along it, and out to its lane
+	V itemPoint(const Item& it, float s, V* dir = 0) const
+	{
+		V d;
+		const V at = beltPoint(it.belt, s, &d);
+		if (dir)
+			*dir = d;
+		const float h = sqrtf(d.x * d.x + d.z * d.z);
+		return h > 0.01f ? add(at, v(d.z / h * it.lane, 0, -d.x / h * it.lane)) : at;
+	}
 	float beltLen(int belt) const
 	{
 		const V ab = sub(belts[belt].b, belts[belt].a);
@@ -5376,7 +5386,7 @@ struct ChristmasAdditions : sms::Mod {
 			const int nx = it.belt < (int)beltNext.size() ? beltNext[it.belt] : -1;
 			if (nx < 0) {
 				V dir;
-				it.at = beltPoint(it.belt, len, &dir), it.vel = mul(dir, (float)kBeltSpeed), it.fall = 0.001f;
+				beltPoint(it.belt, len, &dir), it.at = itemPoint(it, len), it.vel = mul(dir, (float)kBeltSpeed), it.fall = 0.001f;
 				return false;
 			}
 			it.belt = nx, it.s = 0;
@@ -5405,9 +5415,9 @@ struct ChristmasAdditions : sms::Mod {
 		const int n = (int)fminf(kItemsMax - 6, total / 1150);
 		for (int k = 0; k < n; k++) {
 			Item it;
-			it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.vel = v(0, 0, 0);
+			it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.vel = v(0, 0, 0), it.lane = (float)((k * 7) % 3 - 1) * 360;
 			if (moveItem(it, total * (k + 0.5f) / n, false))
-				it.at = beltPoint(it.belt, it.s), items.push_back(it);
+				it.at = itemPoint(it, it.s), items.push_back(it);
 		}
 	}
 	void spawnItem(int kind, int belt, float s, int color)
@@ -5416,7 +5426,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		Item it;
 		it.kind = kind, it.belt = belt, it.s = s, it.color = color & 3, it.toy = (int)(frand(itemSeed) * 3) % 3, it.fall = 0, it.built = 0,
-		it.spin = 0, it.painted = false, it.at = beltPoint(belt, s), it.vel = v(0, 0, 0);
+		it.spin = 0, it.painted = false, it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
 		items.push_back(it);
 	}
 	// golden sparkles of magic about `at` (within r), twinkling
@@ -5665,7 +5675,7 @@ struct ChristmasAdditions : sms::Mod {
 					continue;
 				}
 			} else if (moveItem(it, kBeltSpeed * dt, true))
-				it.at = beltPoint(it.belt, it.s, &dir);
+				it.at = itemPoint(it, it.s, &dir);
 			else
 				dir = norm(it.vel);
 			if (!tooFar(it.at.x, it.at.z)) {
