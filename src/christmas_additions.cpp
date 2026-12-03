@@ -5033,7 +5033,7 @@ struct ChristmasAdditions : sms::Mod {
 								corks.push_back(c);
 							sound(0x3867, t.at); // MSD_SE_OBJ_SWING1 (a pop)
 							addPuff(from, 18);
-							t.actKind = 0, t.cool = 2.4f + frand(t.seed);
+							t.actKind = 0, t.cool = 7.0f + frand(t.seed) * 3; // (seldom: they shot too often, Allebale)
 						}
 					} else if (t.cool <= 0 && canHurt && fabsf(dy) < 300 && d < 300)
 						t.actKind = 1, t.act = 0, sound(0x3867, t.at);
