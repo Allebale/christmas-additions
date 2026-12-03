@@ -5287,7 +5287,7 @@ struct ChristmasAdditions : sms::Mod {
 	std::vector<Item> items;
 	std::vector<int> beltNext;
 	int factoryLooks = 0;
-	float julmust = 0, julmustWait = 20; // the julmust's minute of speed left; till the next bottle
+	float julmust = 0, julmustWait = 30; // the julmust's minute of speed left; till the next bottle
 	unsigned itemSeed = 1;
 	double factoryClock = -1;
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
@@ -5706,16 +5706,28 @@ struct ChristmasAdditions : sms::Mod {
 				}
 			}
 		}
-		// now and then a bottle of julmust on a belt somewhere (one at a time)
-		julmustWait -= dt;
-		if (julmustWait <= 0 && !belts.empty()) {
-			julmustWait = 25 + frand(itemSeed) * 15;
-			bool there = false;
-			for (size_t i = 0; i < items.size(); i++)
-				there = there || items[i].kind == 5;
-			const int b = (int)(frand(itemSeed) * belts.size()) % (int)belts.size();
-			if (!there) // (one over the line's own cap)
-				spawnItem(5, b, frand(itemSeed) * beltLen(b) * 0.7f, 0, true);
+		// every 30 s Mario spends on a belt, a bottle of julmust on it 500 ahead of him (the way he faces), in his lane
+		// (one at a time; Allebale: a bottle somewhere on the belts was too hard to see)
+		{
+			int mb;
+			float ms;
+			if (p.on_ground && onBelt(v(p.position.x, p.position.y, p.position.z), mb, ms) < 660 && mb >= 0) {
+				julmustWait -= dt;
+				if (julmustWait <= 0) {
+					julmustWait = 30;
+					V dir;
+					const V at = beltPoint(mb, ms, &dir), fwd = v(sinf(p.yaw / 57.29578f), 0, cosf(p.yaw / 57.29578f));
+					const float h = sqrtf(dir.x * dir.x + dir.z * dir.z), across = h > 0.01f ? ((p.position.x - at.x) * dir.z - (p.position.z - at.z) * dir.x) / h : 0;
+					const float len = beltLen(mb), s0 = fmaxf(0, fminf(len - 50, ms + (fwd.x * dir.x + fwd.z * dir.z >= 0 ? 500.0f : -500.0f)));
+					for (size_t i = 0; i < items.size(); i++)
+						if (items[i].kind == 5)
+							items[i] = items.back(), items.pop_back(), i--;
+					const size_t before = items.size();
+					spawnItem(5, mb, s0, 0, true);
+					if (items.size() > before)
+						items.back().lane = fmaxf(-450, fminf(450, across)), items.back().at = itemPoint(items.back(), s0);
+				}
+			}
 		}
 		// ---- what rides the belts
 		for (size_t i = 0; i < items.size();) {
