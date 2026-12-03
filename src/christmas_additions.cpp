@@ -5839,7 +5839,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 
 	// ==== the snowmobile race (a level's "Race start" and "Race gate N" markers, its "Snowmobile" surfing Blooper
-	// and its "Race Shine", kept out of reach): cross the start on the snowmobile and the clock starts (5 minutes);
+	// and its "Race Shine", kept out of reach): cross the start on the snowmobile and the clock starts (a minute: Allebale won it in one);
 	// through every gate in turn and back over the start line, the Shine comes down to it. Off the snowmobile, or
 	// the time up: back to the start to try again (crashing hard is the game's own: Mario's lost, the race starts over).
 	struct Gate { V at; float yaw; };
@@ -5866,7 +5866,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	void raceArm()
 	{
-		raceState = 1, nextGate = 0, raceTime = 300, offSled = 0, ridden = false, raceText = "Go!", raceMsg = 1.5f;
+		raceState = 1, nextGate = 0, raceTime = 60, offSled = 0, ridden = false, raceText = "Go!", raceMsg = 1.5f;
 		sound(0x3867, raceStart.at);
 	}
 	// out of the race (crashed, off the snowmobile, or out of time): Mario lost, the episode starts over
@@ -6706,8 +6706,8 @@ struct ChristmasAdditions : sms::Mod {
 						raceArm();
 					return;
 				}
-				e.text = raceState == 2 ? "You did it! That was the fastest sled ride I have ever seen!"
-				                        : "Ready for the snowmobile race? Hop on, go through every gate in turn and back over this line within 5 minutes. Crash and you're out! Ready... GO!";
+				// (short and wrapped: the balloon shows three lines of 20; Allebale: the long one ran off it)
+				e.text = wrap20(raceState == 2 ? "You did it! The fastest sled ride ever!" : "All gates and back in a minute. Don't crash! GO!");
 				return;
 			}
 			if (!e.npc || e.what == SMS_TALK_END || !setting("santa", 1))
