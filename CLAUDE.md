@@ -66,6 +66,10 @@ Next, in order:
 - **Julmust** (Dec 3): invisible coins "Julmust N" (any level) drawn as a bottle (no brand); touched, Mario runs faster
   for 60 s (option julmust_speed, percent, 75; a push along his facing in julmustTick) and it is back a minute later.
 
+- **Ice Cave hazards** (Dec 3): "Icicle N" (where it hangs from: shakes, drops and shatters on Mario under it, grows
+  back in 4 s) and an object named "Freezing water" (that stage's water hurts at once and every second, whatever the
+  cold_water setting). Christmas Mountain episode 4 ("The Ice Cave", Shine 6) opens the well down to it.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

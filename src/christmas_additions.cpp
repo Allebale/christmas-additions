@@ -1559,6 +1559,15 @@ void julmustBottle(Mesh& m)
 	m.cylinder(v(0, 296, 0), v(0, 300, 0), 21, 21, cap, 12);
 	m.sphere(v(14, 230, 24), 9, Rgb{255, 255, 255}, 6, 4); // a shine on the plastic
 }
+// an icicle hanging from its top (0) down to its tip (-340), ridged
+void icicleMesh(Mesh& m)
+{
+	m.cylinder(v(0, 0, 0), v(0, -200, 0), 48, 30, Rgb{205, 235, 255}, 8);
+	m.cylinder(v(0, -200, 0), v(0, -340, 0), 30, 1, Rgb{230, 248, 255}, 8);
+	m.cylinder(v(14, -20, 10), v(14, -150, 10), 18, 1, Rgb{190, 225, 250}, 6);
+	m.cylinder(v(-16, -20, -6), v(-16, -120, -6), 16, 1, Rgb{190, 225, 250}, 6);
+	m.cylinder(v(0, 4, 0), v(0, 0, 0), 60, 50, Rgb{240, 250, 255}, 8);
+}
 // the magic ladle that scoops the plastic: its bowl at 0, its handle up and back
 void magicLadle(Mesh& m)
 {
@@ -5477,6 +5486,71 @@ struct ChristmasAdditions : sms::Mod {
 	// a point in a machine's frame, in the world
 	static V worldOf(const Machine& mc, V l) { return add(mc.at, v(cosf(mc.yaw) * l.x + sinf(mc.yaw) * l.z, l.y, -sinf(mc.yaw) * l.x + cosf(mc.yaw) * l.z)); }
 
+	// icicles: where a level puts invisible coins named "Icicle N" (where one hangs from), an icicle hanging there; Mario
+	// under it, it shakes, drops and shatters on what it hits (hurting him if it hits him), and grows back
+	struct Icicle {
+		V at;
+		int state; // 0 hanging, 1 shaking, 2 falling, 3 growing back
+		float t, y, vy;
+	};
+	std::vector<Icicle> icicles;
+	int icicleLooks = 0;
+	double icicleClock = -1;
+	SmsMesh mIcicle = 0;
+	void iciclesTick(const SmsPlayer& p)
+	{
+		const float dt = icicleClock < 0 ? 0.0f : fminf(0.1f, (float)(now - icicleClock));
+		icicleClock = now;
+		if (icicles.empty() && icicleLooks < 8 && game().find_object && game().object_position) {
+			icicleLooks++;
+			for (int i = 1; i <= 40; i++) {
+				char name[24];
+				snprintf(name, sizeof name, "Icicle %d", i);
+				SmsObject o = game().find_object(name);
+				SmsVec3 a;
+				if (o && game().object_position(o, &a)) {
+					Icicle c = {v(a.x, a.y, a.z), 0, 0, a.y, 0};
+					icicles.push_back(c);
+				}
+			}
+			if (!icicles.empty()) {
+				icicleLooks = 99, info("%d icicles here", (int)icicles.size());
+				if (!mIcicle)
+					mIcicle = make(icicleMesh);
+			}
+		}
+		const bool canHurt = SMS_API_HAS(&api(), player) && player().size >= offsetof(SmsPlayerApi, hurt) + sizeof(void*) && player().hurt;
+		float m[3][4];
+		for (size_t i = 0; i < icicles.size(); i++) {
+			Icicle& c = icicles[i];
+			const float dx = p.position.x - c.at.x, dz = p.position.z - c.at.z, below = c.at.y - p.position.y;
+			float sx = 0, scale = 1;
+			c.t += dt;
+			if (c.state == 0 && dx * dx + dz * dz < 280 * 280 && below > 200 && below < 4000)
+				c.state = 1, c.t = 0, sound(0x3857, c.at);
+			else if (c.state == 1) {
+				sx = 10 * sinf(c.t * 60);
+				if (c.t > 0.55f)
+					c.state = 2, c.t = 0, c.vy = 0, c.y = c.at.y;
+			} else if (c.state == 2) {
+				c.vy -= 2600 * dt, c.y += c.vy * dt;
+				const float tip = c.y - 340;
+				if (canHurt && dx * dx + dz * dz < 95 * 95 && tip < p.position.y + 170 && c.y > p.position.y)
+					toyHit(p, v(c.at.x, p.position.y, c.at.z)), c.state = 3, c.t = 0, addPuff(v(c.at.x, tip, c.at.z), 40);
+				else if (tip < groundBelow(v(c.at.x, tip, c.at.z), 60) || c.t > 4) {
+					c.state = 3, c.t = 0, addPuff(v(c.at.x, tip + 40, c.at.z), 50), sound(0x3857, v(c.at.x, tip, c.at.z));
+				}
+			} else if (c.state == 3) {
+				scale = fminf(1, c.t / 4.0f);
+				if (c.t > 4.0f)
+					c.state = 0, c.t = 0, c.y = c.at.y;
+			}
+			const float y = c.state == 2 ? c.y : c.at.y;
+			if (c.state == 3 && c.t < 0.3f)
+				continue;
+			toyFrame(m, v(c.at.x + sx, y, c.at.z), 0, 0, v(0, 0, 0), 0, v(scale, scale, scale)), draw(mIcicle, m);
+		}
+	}
 	// julmust: where a level puts invisible coins named "Julmust N", a bottle standing there, turning; Mario touching it
 	// drinks it and runs faster for a minute (the "julmust_speed" setting: how much, in percent; pushed on along where
 	// he runs, kept out of walls), and another stands there a minute later
@@ -6340,18 +6414,25 @@ struct ChristmasAdditions : sms::Mod {
 
 	// the water of a Christmas level is freezing (the "cold_water" setting): a point of health every 3 seconds in it
 	// (under water the game takes air instead)
+	// A level with an object named "Freezing water" (the Ice Cave): its water always hurts, at once and every second
 	double coldSince = -1;
+	int freezingLooks = 0;
+	bool freezing = false;
 	void coldWater(const SmsPlayer& p)
 	{
 		const double now = api().core->time();
-		if (!p.in_water || !christmasLevel || !setting("cold_water", 0) ||
+		if (freezingLooks < 8 && game().find_object)
+			freezingLooks++, freezing = freezing || game().find_object("Freezing water") != nullptr;
+		if (!p.in_water || !(freezing || (christmasLevel && setting("cold_water", 0))) ||
 		    player().size < offsetof(SmsPlayerApi, hurt) + sizeof(void*) || !player().hurt || p.invincible) {
 			coldSince = -1;
 			return;
 		}
-		if (coldSince < 0)
+		if (coldSince < 0) {
 			coldSince = now;
-		else if (now - coldSince >= 3.0)
+			if (freezing)
+				player().hurt(1);
+		} else if (now - coldSince >= (freezing ? 1.0 : 3.0))
 			player().hurt(1), coldSince = now;
 	}
 
@@ -6504,6 +6585,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (setting("toys", 1)) // and its factory's machines, trees and pools
 			factoryTick(p);
 		julmustTick(p);
+		iciclesTick(p);
 		{ // the snowmobile race
 			static double raceClock = -1;
 			float rdt = raceClock < 0 ? 0.0f : (float)(now - raceClock);
@@ -6803,7 +6885,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
@@ -6956,8 +7038,8 @@ int main(int argc, char** argv)
 		}
 	}
 	{ // the workshop's toys, and its factory's machines (as each stands at rest)
-		const char* const kFiles[11] = {"toy-soldier.obj", "rocking-horse.obj", "jack.obj", "saw.obj", "press.obj", "hammer.obj", "sprayer.obj", "assembly.obj", "magic-tree.obj", "plastic-pool.obj", "julmust.obj"};
-		for (int k = 0; k < 11; k++) {
+		const char* const kFiles[12] = {"toy-soldier.obj", "rocking-horse.obj", "jack.obj", "saw.obj", "press.obj", "hammer.obj", "sprayer.obj", "assembly.obj", "magic-tree.obj", "plastic-pool.obj", "julmust.obj", "icicle.obj"};
+		for (int k = 0; k < 12; k++) {
 			Obj o = {fopen((dir + "/" + kFiles[k]).c_str(), "w"), 0};
 			if (!o.f)
 				return 1;
@@ -6987,8 +7069,10 @@ int main(int argc, char** argv)
 				parts.push_back(std::make_pair(magicTrunk, v(0, 0, 0))), parts.push_back(std::make_pair(magicCrown, v(0, 0, 0)));
 			else if (k == 9)
 				parts.push_back(std::make_pair(poolRim, v(0, 0, 0))), parts.push_back(std::make_pair(poolSurface<0>, v(0, 96, 0)));
-			else
+			else if (k == 10)
 				parts.push_back(std::make_pair(julmustBottle, v(0, 15, 0)));
+			else
+				parts.push_back(std::make_pair(icicleMesh, v(0, 0, 0)));
 			for (size_t j = 0; j < parts.size(); j++) {
 				Mesh a;
 				parts[j].first(a);
