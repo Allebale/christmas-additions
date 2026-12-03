@@ -1917,6 +1917,36 @@ void santaLegCuff(Mesh& m, float side, const RestFrame& f)
 }
 void santaLegCuffR(Mesh& m) { santaLegCuff(m, -1, kMarioLegR); }
 void santaLegCuffL(Mesh& m) { santaLegCuff(m, 1, kMarioLegL); }
+// hockey skates on Mario's feet (made in his rest pose under each shoe, carried into his lower leg's frame), and a
+// pair for the mod's own players (their feet 9 either side, the blades under them)
+static void skateBlade(Mesh& m, float x, float y0, float z0, float z1)
+{
+	const Rgb boot = {28, 28, 32}, steel = {200, 205, 215};
+	presentBox(m, v(x, y0 - 4, (z0 + z1) / 2), v(9, 4, (z1 - z0) / 2 - 4), boot);        // the sole's plate
+	for (int k = 0; k < 2; k++)                                                          // the holder's posts
+		presentBox(m, v(x, y0 - 10, k ? z1 - 10 : z0 + 10), v(3, 4, 4), boot);
+	presentBox(m, v(x, y0 - 17, (z0 + z1) / 2), v(1.6f, 3.5f, (z1 - z0) / 2 + 4), steel); // the blade
+}
+void marioSkate(Mesh& m, float side, const RestFrame& f)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	skateBlade(m, side * 11.2f, 0, -10, 24);
+	intoFrame(m, f);
+}
+void marioSkateR(Mesh& m) { marioSkate(m, -1, kMarioLegR); }
+void marioSkateL(Mesh& m) { marioSkate(m, 1, kMarioLegL); }
+void skatesPair(Mesh& m)
+{
+	for (int s = -1; s <= 1; s += 2)
+		skateBlade(m, s * 9.0f, 0, -8, 26);
+}
+// Mario's hockey stick: his right hand at his hip, the blade on the ice ahead and a little to his left
+void marioStick(Mesh& m)
+{
+	m.cylinder(v(-22, 78, 10), v(10, 6, 108), 3.5f, 3.5f, Rgb{120, 70, 36}, 6);
+	m.cylinder(v(10, 6, 108), v(46, 4, 116), 6, 6, Rgb{30, 30, 34}, 6);
+	m.cylinder(v(-19, 70, 20), v(-14, 60, 35), 4.2f, 4.2f, Rgb{30, 30, 34}, 6);
+}
 // Santa's beard (the "santa_beard" option, Off): one soft, full mass from his sideburns close round his jaw,
 // over his mouth and down to a rounded point, its locks waving, off-white and a little grey-blue in the hollows
 // between them. A grid round his face (u from one ear to the other) and down (v from where it meets his face
@@ -2698,7 +2728,7 @@ struct ChristmasAdditions : sms::Mod {
 		SmsPlayer m;
 		memset(&m, 0, sizeof m);
 		m.size = sizeof m;
-		if (!icyGround || config().get_int(handle(), "ice", 0) == 0 || !player().get || !player().get(&m) || !m.valid ||
+		if (!icyGround || (config().get_int(handle(), "ice", 0) == 0 && !hockeyHere) || !player().get || !player().get(&m) || !m.valid ||
 		    !player().set_position) {
 			skate.have = skate.gliding = false;
 			return;
@@ -5950,9 +5980,23 @@ struct ChristmasAdditions : sms::Mod {
 		V at, vel;
 		float yaw, cool, phase;
 		int lane;
+		float down, wind, windFor, lunge, tackleCool; // knocked down; winding up a shot (and how long); lunging
+		V lastMark;
+		float markT;
 	};
 	std::vector<HPlayer> hp;
 	bool hockeyHere = false, hkFluddOff = false, hkShoot = false, hkHeldB = false;
+	// the buttons in a game (Xbox X shoots, held for a harder shot; B tackles; A held skates faster for a while)
+	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
+	float hkCharge = 0, hkStamina = 1.2f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
+	V hkMarioLast, hkMarioMark;
+	float hkMarioSpeed = 0, hkMarioMarkT = 0;
+	struct SkateMark {
+		V a, b;
+		float life;
+	};
+	std::vector<SkateMark> marks;
+	SmsMesh mSkates = 0, mMarioSkate[2] = {}, mStickMario = 0;
 	int hockeyLooks = 0, hkState = 0, hkPeriod = 0, hkScore[2] = {0, 0}, hkOwner = -1; // owner: -1 loose, -2 Mario, else a player
 	float hkClock = 0, hkPause = 0, hkMsgT = 0, hkMarioCool = 0, hkFree = 0, hkShineBring = 0;
 	const char* hkMsg = "";
@@ -5962,6 +6006,7 @@ struct ChristmasAdditions : sms::Mod {
 	int hkLastTouch = -1;
 	SmsObject hkShine = 0;
 	SmsMesh mStick = 0, mPuck = 0, mHkElf[2] = {}, mHkElfHead[2] = {}, mGoalieHat[2] = {};
+	int hkHatLogs = 0;
 	SmsObject hkGoalieObj[2] = {0, 0}; // the goalies: Piantas the level puts ("Goalie 1", the elves'; "Goalie 2")
 	double hkClockT = -1;
 	static const int kHkW = 450; // a goal's mouth: half its width
@@ -6015,6 +6060,17 @@ struct ChristmasAdditions : sms::Mod {
 		if (api().actor->set_yaw)
 			api().actor->set_yaw(o, h.yaw * 57.29578f);
 		float m[3][4];
+		if (!bare.count(o) && partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
+			bareHead(o, 1), bare.insert(o);
+		if (parts->joint(o, "kubi", m)) // its team's hat (the Piantas' Santa hats leave the goalies alone)
+			draw(mGoalieHat[h.team], m);
+		else { // (its head's joint not to be had: over where its head is, the hat's x up)
+			const float sy = sinf(h.yaw), cy = cosf(h.yaw);
+			const float hm[3][4] = {{0, -sy, cy, h.at.x}, {1, 0, 0, h.at.y + 210}, {0, -cy, -sy, h.at.z}};
+			draw(mGoalieHat[h.team], hm);
+			if (hkHatLogs < 2)
+				hkHatLogs++, info("hockey: a goalie's head joint not found; its hat over where it stands");
+		}
 		toyFrame(m, h.at, h.yaw, h.cool > 0.3f ? -0.5f : 0, v(0, 0, 0), 0, v(1.8f, 1.8f, 1.8f)), draw(mStick, m);
 		return true;
 	}
@@ -6025,7 +6081,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	void hkStart()
 	{
-		hkState = 1, hkPeriod = 1, hkScore[0] = hkScore[1] = 0, hkClock = 120, hkShineBring = 0;
+		hkState = 1, hkPeriod = 1, hkScore[0] = hkScore[1] = 0, hkClock = 100, hkShineBring = 0;
 		hkFaceoff();
 		hkFludd(0);
 	}
@@ -6045,6 +6101,55 @@ struct ChristmasAdditions : sms::Mod {
 		hkPuckVel = v(dir.x / l * speed, 0, dir.z / l * speed), hkOwner = -1, hkFree = 0.25f, hkLastTouch = who;
 		sound(0x3867, hkPuck);
 	}
+	// Mario knocked down on the ice by a check or a tackle (no harm done: just hockey); the puck off his stick
+	void hkKnockMario(const SmsPlayer& p, V from)
+	{
+		const float dx = p.position.x - from.x, dz = p.position.z - from.z, l = sqrtf(dx * dx + dz * dz) + 0.01f;
+		if (player().set_yaw)
+			player().set_yaw(atan2f(-dx, -dz) * 57.29578f);
+		if (player().set_status)
+			player().set_status(0x208B3, 0); // knocked back onto his back
+		if (player().set_forward_speed)
+			player().set_forward_speed(-22);
+		SmsVec3 kb = {dx / l * 10, 22, dz / l * 10};
+		if (player().set_velocity)
+			player().set_velocity(&kb);
+		hkMarioDown = 1.2f;
+		if (hkOwner == -2)
+			hkOwner = -1, hkPuckVel = v(dx / l * 500, 0, dz / l * 500), hkFree = 0.6f, hkLastTouch = -2;
+		sound(0x2839, add(from, v(0, 60, 0))), addPuff(add(v(p.position.x, hkIce, p.position.z), v(0, 40, 0)), 40);
+	}
+	// a player knocked down (a check or a tackle): down a while, the puck off his stick
+	void hkKnockDown(int i, V from, float t)
+	{
+		HPlayer& h = hp[i];
+		if (h.down > 0)
+			return;
+		h.down = t, h.wind = 0, h.lunge = 0;
+		const V away = sub(h.at, from);
+		const float l = sqrtf(away.x * away.x + away.z * away.z) + 0.01f;
+		h.vel = v(away.x / l * 500, 0, away.z / l * 500);
+		if (hkOwner == i)
+			hkOwner = -1, hkPuckVel = v(away.x / l * 600, 0, away.z / l * 600), hkFree = 0.4f, hkLastTouch = i;
+		sound(0x2839, h.at), addPuff(add(h.at, v(0, 40, 0)), 40);
+	}
+	void hkMark(V& last, float& t, V at, float speed, float dt)
+	{
+		t -= dt;
+		if (speed < 250 || !hkInside(at, 20)) {
+			last = at;
+			return;
+		}
+		if (t <= 0) {
+			t = 0.09f;
+			const float dx = at.x - last.x, dz = at.z - last.z;
+			if (dx * dx + dz * dz > 20 * 20 && dx * dx + dz * dz < 300 * 300 && marks.size() < 420) {
+				SkateMark k = {v(last.x, hkIce + 1.5f, last.z), v(at.x, hkIce + 1.5f, at.z), 9};
+				marks.push_back(k);
+			}
+			last = at;
+		}
+	}
 	void hockeyTick(const SmsPlayer& p)
 	{
 		const float dt = hkClockT < 0 ? 0.0f : fminf(0.1f, (float)(now - hkClockT));
@@ -6061,39 +6166,97 @@ struct ChristmasAdditions : sms::Mod {
 				hkG[0] = v(q1.x, hkIce, q1.z), hkG[1] = v(q2.x, hkIce, q2.z), hkRef = v(r.x, r.y, r.z);
 				hkShine = game().find_object("Hockey Shine");
 				hkGoalieObj[0] = game().find_object("Goalie 1"), hkGoalieObj[1] = game().find_object("Goalie 2");
-				hp.clear();
+				hp.clear(), marks.clear();
 				for (int team = 0; team < 2; team++)
 					for (int k = 0; k < (team ? 4 : 3); k++) { // the elves: two skaters and a goalie (Mario the third skater)
-						HPlayer h;
+						HPlayer h = HPlayer();
 						h.team = team, h.goalie = k == 0, h.lane = team ? k - 1 : (k == 1 ? 0 : 2), h.phase = k * 1.3f + team, h.cool = 0;
-						h.at = hkC, h.vel = v(0, 0, 0), h.yaw = 0;
+						h.at = hkC, h.vel = v(0, 0, 0), h.yaw = 0, h.lastMark = hkC, h.tackleCool = 2 + k;
 						hp.push_back(h);
 					}
 				if (!mStick) {
+					mSkates = make(skatesPair), mMarioSkate[0] = make(marioSkateR), mMarioSkate[1] = make(marioSkateL), mStickMario = make(marioStick);
 					mStick = make(hockeyStick), mPuck = make(hockeyPuck), mHkElf[0] = make(elfWorker<0>), mHkElf[1] = make(elfWorker<1>);
 					mHkElfHead[0] = make(elfWorkerHead<0>), mHkElfHead[1] = make(elfWorkerHead<1>);
+					mGoalieHat[0] = make(piantaElfHat), mGoalieHat[1] = make(piantaBearskin);
 					if (!tsHat)
 						tsHat = make(soldierHat), tsHead = make(soldierHead), tsBody = make(soldierBody), tsLeg[0] = make(soldierLegL), tsLeg[1] = make(soldierLegR),
 						tsArm[0] = make(soldierArmL), tsArm[1] = make(soldierArmR);
 				}
 				hkFaceoff(false), hkPause = 0, hkMsgT = 0; // (Mario left where he is till a game starts)
 				hkFludd(0);
+				hkMarioLast = hkMarioMark = v(p.position.x, p.position.y, p.position.z);
 				info("an ice hockey rink here");
 			}
 		}
 		if (!hockeyHere)
 			return;
-		const bool shoot = hkShoot;
+		const bool shootNow = hkShoot;
 		hkShoot = false;
-		hkMsgT -= dt, hkMarioCool -= dt, hkFree -= dt;
+		hkMsgT -= dt, hkMarioCool -= dt, hkFree -= dt, hkTackleCool -= dt, hkMarioDown -= dt;
 		float m[3][4];
 		const V mario = v(p.position.x, p.position.y, p.position.z), mfwd = v(sinf(p.yaw / 57.29578f), 0, cosf(p.yaw / 57.29578f));
 		const bool marioOnIce = hkInside(mario, 0) && fabsf(p.position.y - hkIce) < 120;
-		// Mario's stick, in his hands (drawn in the world, at his side, the blade on the ice ahead)
-		{
-			const float swing = hkMarioCool > 0.2f ? -0.6f * (hkMarioCool - 0.2f) / 0.2f : 0;
-			toyFrame(m, v(p.position.x, p.position.y + 6, p.position.z), p.yaw / 57.29578f, swing), draw(mStick, m);
+		{ // how fast he goes (for checks), from where he was
+			const float dx = mario.x - hkMarioLast.x, dz = mario.z - hkMarioLast.z;
+			if (dt > 0)
+				hkMarioSpeed += (sqrtf(dx * dx + dz * dz) / dt - hkMarioSpeed) * fminf(1, dt * 10);
+			hkMarioLast = mario;
 		}
+		const bool live = hkState == 1 && hkPause <= 0;
+		// ---- Mario's own: skates, the stick (wound back as he charges a shot), the shot, the tackle, the push
+		if (SmsObject mo = parts->player_part(SMS_PARTS_MARIO))
+			drawOn(mo, "jnt_leg_R2", mMarioSkate[0]), drawOn(mo, "jnt_leg_L2", mMarioSkate[1]);
+		if (hkState == 1) {
+			if (hkBtnX && live)
+				hkCharge = fminf(1.0f, hkCharge + dt);
+			const bool release = hkWasX && !hkBtnX;
+			hkWasX = hkBtnX;
+			if (release && live && hkOwner == -2)
+				hkShootPuck(mfwd, 1700 + 2100 * hkCharge, -2), hkMarioCool = 0.4f, addPuff(add(hkPuck, v(0, 30, 0)), 18 + 30 * hkCharge);
+			if (!hkBtnX)
+				hkCharge = 0;
+			(void)shootNow;
+			// B: a lunge ahead; a soldier in front of him knocked down, the puck his if they had it
+			if (hkPressB && live && hkTackleCool <= 0 && marioOnIce && hkMarioDown <= 0) {
+				hkLunge = 0.25f, hkTackleCool = 1.1f, sound(0x3867, mario);
+				for (size_t i = 0; i < hp.size(); i++) {
+					const V d = sub(hp[i].at, mario);
+					const float dd = sqrtf(d.x * d.x + d.z * d.z);
+					if (hp[i].team == 1 && !hp[i].goalie && dd < 260 && (d.x * mfwd.x + d.z * mfwd.z) > dd * 0.3f)
+						hkKnockDown((int)i, mario, 1.6f);
+				}
+			}
+			hkPressB = false;
+			// A held: faster for a while (its stamina back over a few seconds once let go)
+			float push = 0;
+			if (hkBtnA && hkStamina > 0 && marioOnIce)
+				hkStamina -= dt, push = 0.6f;
+			else if (!hkBtnA)
+				hkStamina = fminf(1.2f, hkStamina + dt * 0.4f);
+			if (hkLunge > 0)
+				hkLunge -= dt;
+			if (live && marioOnIce && hkMarioDown <= 0 && player().set_position && game().out_of_walls && (push > 0 || hkLunge > 0) && p.forward_speed > 1) {
+				const float extra = hkLunge > 0 ? 1500 * dt : fminf(p.forward_speed, 120.0f) * push;
+				SmsVec3 want = {p.position.x + mfwd.x * extra, p.position.y, p.position.z + mfwd.z * extra}, out = want;
+				game().out_of_walls(&want, 60.0f, &out, nullptr);
+				if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
+					player().set_position(&want);
+			}
+			// running into a soldier fast: a check (him down, the puck loose)
+			if (live && marioOnIce && hkMarioSpeed > 550 && hkMarioDown <= 0)
+				for (size_t i = 0; i < hp.size(); i++) {
+					const float dx = hp[i].at.x - mario.x, dz = hp[i].at.z - mario.z;
+					if (hp[i].team == 1 && !hp[i].goalie && hp[i].down <= 0 && dx * dx + dz * dz < 110 * 110)
+						hkKnockDown((int)i, mario, 1.1f);
+				}
+		}
+		{
+			const float wind = hkCharge > 0 ? -0.9f * hkCharge : (hkMarioCool > 0.2f ? 0.5f * (hkMarioCool - 0.2f) / 0.2f : 0);
+			toyFrame(m, v(p.position.x, p.position.y + 4, p.position.z), p.yaw / 57.29578f, wind, v(-20, 76, 10)), draw(mStickMario, m);
+		}
+		if (marioOnIce)
+			hkMark(hkMarioMark, hkMarioMarkT, mario, hkMarioSpeed, dt);
 		if (hkState == 1) {
 			if (hkPause > 0) {
 				hkPause -= dt;
@@ -6104,7 +6267,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (hkClock <= 0) { // the period over
 					if (hkPeriod < 3) {
 						snprintf(hkMsgBuf, sizeof hkMsgBuf, "End of period %d", hkPeriod), hkMsg = hkMsgBuf, hkMsgT = 2.5f;
-						hkPeriod++, hkClock = 120, hkFaceoff(), hkPause = 3.0f;
+						hkPeriod++, hkClock = 100, hkFaceoff(), hkPause = 3.0f;
 					} else if (hkScore[0] > hkScore[1]) {
 						hkState = 3, hkMsg = "You won!", hkMsgT = 4, hkShineBring = 3;
 					} else {
@@ -6112,15 +6275,12 @@ struct ChristmasAdditions : sms::Mod {
 					}
 				}
 			}
-			const bool live = hkPause <= 0 && hkState == 1;
 			// ---- the puck
 			if (live) {
 				if (hkOwner == -2) {
-					hkPuck = add(v(mario.x, hkIce, mario.z), mul(mfwd, 95)), hkPuckVel = v(0, 0, 0);
-					if (!marioOnIce)
+					hkPuck = add(v(mario.x, hkIce, mario.z), mul(mfwd, 100)), hkPuckVel = v(0, 0, 0);
+					if (!marioOnIce || hkMarioDown > 0)
 						hkOwner = -1;
-					else if (shoot)
-						hkShootPuck(mfwd, 2700, -2), hkMarioCool = 0.4f;
 				} else if (hkOwner >= 0) {
 					const HPlayer& o = hp[hkOwner];
 					hkPuck = add(v(o.at.x, hkIce, o.at.z), mul(v(sinf(o.yaw), 0, cosf(o.yaw)), 95)), hkPuckVel = v(0, 0, 0);
@@ -6157,57 +6317,65 @@ struct ChristmasAdditions : sms::Mod {
 						if (fabsf(vn) > 300)
 							sound(0x2839, hkPuck);
 					}
-					// picked up: by Mario, or a player
+					// picked up: by Mario, or a player on his feet
 					if (hkFree <= 0 || hkLastTouch != -2) {
 						const float dx = hkPuck.x - mario.x, dz = hkPuck.z - mario.z;
-						if (marioOnIce && hkMarioCool <= 0 && dx * dx + dz * dz < 120 * 120)
+						if (marioOnIce && hkMarioCool <= 0 && hkMarioDown <= 0 && dx * dx + dz * dz < 120 * 120)
 							hkOwner = -2;
 					}
 					for (size_t i = 0; i < hp.size() && hkOwner == -1; i++) {
-						if (hkFree > 0 && hkLastTouch == (int)i)
+						if ((hkFree > 0 && hkLastTouch == (int)i) || hp[i].down > 0)
 							continue;
 						const float dx = hkPuck.x - hp[i].at.x, dz = hkPuck.z - hp[i].at.z;
 						if (hp[i].cool <= 0 && dx * dx + dz * dz < (hp[i].goalie ? (hkGoalieObj[hp[i].team] ? 200 * 200 : 150 * 150) : 105 * 105))
 							hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.3f;
 					}
 				}
-				// stolen: a player of the other side at the puck takes it, now and then
+				// poke checks: a player of the other side at the puck takes it, now and then
 				for (size_t i = 0; i < hp.size(); i++) {
 					const int ownerTeam = hkOwner == -2 ? 0 : hkOwner >= 0 ? hp[hkOwner].team : -1;
-					if (ownerTeam < 0 || hp[i].team == ownerTeam || hp[i].cool > 0)
+					if (ownerTeam < 0 || hp[i].team == ownerTeam || hp[i].cool > 0 || hp[i].down > 0)
 						continue;
 					const float dx = hkPuck.x - hp[i].at.x, dz = hkPuck.z - hp[i].at.z;
-					if (dx * dx + dz * dz < 120 * 120 && frand(itemSeed) < (hkOwner == -2 ? 1.1f : 1.6f) * dt)
+					if (dx * dx + dz * dz < 120 * 120 && frand(itemSeed) < (hkOwner == -2 ? 0.8f : 1.2f) * dt) {
+						if (hkOwner >= 0)
+							hp[hkOwner].cool = 0.6f;
 						hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.5f, sound(0x3867, hkPuck);
+					}
 				}
 			}
 			// ---- the players
 			const int ownerTeam = hkOwner == -2 ? 0 : hkOwner >= 0 ? hp[hkOwner].team : -1;
 			for (size_t i = 0; i < hp.size(); i++) {
 				HPlayer& h = hp[i];
-				h.cool -= dt, h.phase += dt;
+				h.cool -= dt, h.phase += dt, h.down -= dt, h.tackleCool -= dt;
 				const float s = hkSide(h.team);
 				const V own = hkG[h.team], opp = hkG[1 - h.team];
 				V target = h.at;
 				float speed = h.team ? 880.0f : 920.0f;
-				if (!live)
-					target = h.at;
+				if (!live || h.down > 0)
+					target = h.at, speed = 0;
 				else if (h.goalie) { // in front of the goal, across with the puck; clearing it when he has it
 					target = v(fmaxf(own.x - kHkW + 80, fminf(own.x + kHkW - 80, own.x + (hkPuck.x - own.x) * 0.6f)), hkIce, own.z - s * 140);
 					if (hkOwner == (int)i && h.cool <= 0)
 						hkShootPuck(v((frand(itemSeed) - 0.5f) * 1.6f, 0, -s), 1800, (int)i), h.cool = 0.8f;
-				} else if (hkOwner == (int)i) { // with the puck: at their goal, then a shot; or a pass ahead
+				} else if (hkOwner == (int)i) { // with the puck: at their goal, a wound-up shot; or a pass ahead
 					const V to = sub(opp, h.at);
 					const float dist = sqrtf(to.x * to.x + to.z * to.z);
 					target = add(opp, v((h.lane - 1) * 300.0f, 0, s * 500));
-					if (dist < 1500 && h.cool <= 0) {
-						const V aim = v(opp.x + (frand(itemSeed) - 0.5f) * 2 * (kHkW - 90) - h.at.x, 0, opp.z - h.at.z);
-						hkShootPuck(aim, 2300, (int)i), h.cool = 0.6f;
-					} else if (h.cool <= 0 && frand(itemSeed) < 0.5f * dt) { // a pass to a team mate ahead (Mario too, for the elves)
+					if (h.wind > 0) { // winding up: slower, then the shot (harder the longer)
+						h.wind += dt, speed *= 0.4f;
+						if (h.wind >= h.windFor) {
+							const V aim = v(opp.x + (frand(itemSeed) - 0.5f) * 2 * (kHkW - 90) - h.at.x, 0, opp.z - h.at.z);
+							hkShootPuck(aim, 1700 + 2300 * h.windFor, (int)i), h.cool = 0.6f, h.wind = 0, addPuff(add(hkPuck, v(0, 30, 0)), 20 + 30 * h.windFor);
+						}
+					} else if (dist < 1700 && h.cool <= 0)
+						h.wind = 0.001f, h.windFor = 0.2f + 0.7f * frand(itemSeed);
+					else if (h.cool <= 0 && frand(itemSeed) < 0.5f * dt) { // a pass to a team mate ahead (Mario too, for the elves)
 						V best = h.at;
 						float gain = 400;
 						for (size_t j = 0; j < hp.size(); j++)
-							if (j != i && hp[j].team == h.team && !hp[j].goalie) {
+							if (j != i && hp[j].team == h.team && !hp[j].goalie && hp[j].down <= 0) {
 								const float g = (h.at.z - hp[j].at.z) * s;
 								if (g > gain)
 									gain = g, best = hp[j].at;
@@ -6220,11 +6388,11 @@ struct ChristmasAdditions : sms::Mod {
 				} else if (ownerTeam == h.team) { // a team mate has it: ahead of him, in my lane
 					const V lead = hkOwner == -2 ? mario : hp[hkOwner].at;
 					target = v(hkC.x + (h.lane - 1) * 900.0f, hkIce, lead.z - s * 700);
-				} else { // loose, or theirs: the nearest of us goes for it, the others back
+				} else { // loose, or theirs: the nearest of us goes for it (and at whoever has it), the others back
 					float best = 1e9f;
 					int chaser = -1;
 					for (size_t j = 0; j < hp.size(); j++)
-						if (hp[j].team == h.team && !hp[j].goalie) {
+						if (hp[j].team == h.team && !hp[j].goalie && hp[j].down <= 0) {
 							const float dx = hp[j].at.x - hkPuck.x, dz = hp[j].at.z - hkPuck.z, dd = dx * dx + dz * dz;
 							if (dd < best)
 								best = dd, chaser = (int)j;
@@ -6234,20 +6402,49 @@ struct ChristmasAdditions : sms::Mod {
 						if (dx * dx + dz * dz < best)
 							chaser = -2;
 					}
-					if (chaser == (int)i)
+					if (chaser == (int)i) {
 						target = add(hkPuck, mul(hkPuckVel, 0.25f));
-					else
+						// at whoever has it: a tackle (a lunge) when close
+						const bool marioHas = hkOwner == -2 && h.team == 1;
+						const V carrier = marioHas ? mario : hkOwner >= 0 ? hp[hkOwner].at : h.at;
+						const float cx = carrier.x - h.at.x, cz = carrier.z - h.at.z, cd = sqrtf(cx * cx + cz * cz);
+						if ((marioHas || hkOwner >= 0) && cd < 280 && h.tackleCool <= 0 && frand(itemSeed) < 2.0f * dt)
+							h.lunge = 0.3f, h.tackleCool = 2.5f + frand(itemSeed) * 2;
+						if (h.lunge > 0 && cd < 130) { // it lands
+							h.lunge = 0;
+							if (marioHas)
+								hkKnockMario(p, h.at);
+							else if (hkOwner >= 0)
+								hkKnockDown(hkOwner, h.at, 1.3f);
+						}
+					} else
 						target = add(add(mul(hkPuck, 0.55f), mul(own, 0.45f)), v((h.lane - 1) * 600.0f, 0, 0)), speed *= 0.8f;
 				}
-				// skate there (gliding: turning the speed over, not at once), inside the boards
+				// a check: skating fast into a player of the other side (Mario too)
+				const float sp0 = sqrtf(h.vel.x * h.vel.x + h.vel.z * h.vel.z);
+				if (live && h.down <= 0 && !h.goalie && sp0 > 600) {
+					for (size_t j = 0; j < hp.size(); j++)
+						if (hp[j].team != h.team && !hp[j].goalie && hp[j].down <= 0) {
+							const float dx = hp[j].at.x - h.at.x, dz = hp[j].at.z - h.at.z;
+							if (dx * dx + dz * dz < 95 * 95 && frand(itemSeed) < 0.5f)
+								hkKnockDown((int)j, h.at, 1.0f);
+						}
+					const float dx = mario.x - h.at.x, dz = mario.z - h.at.z;
+					if (h.team == 1 && marioOnIce && hkMarioDown <= 0 && dx * dx + dz * dz < 95 * 95 && hkOwner == -2)
+						hkKnockMario(p, h.at);
+				}
+				// skate there (gliding: turning the speed over, not at once; a lunge fast), inside the boards
+				h.lunge -= dt;
 				V want = sub(target, h.at);
 				want.y = 0;
 				const float wl = sqrtf(dot(want, want));
-				const V wv = wl > 40 ? mul(want, fminf(speed, wl * 3) / wl) : v(0, 0, 0);
-				h.vel = add(h.vel, mul(sub(wv, h.vel), fminf(1, dt * 3.0f)));
+				const float top = h.lunge > 0 ? 1700 : speed;
+				const V wv = wl > 40 ? mul(want, fminf(top, wl * 3) / wl) : v(0, 0, 0);
+				h.vel = add(h.vel, mul(sub(wv, h.vel), fminf(1, dt * (h.lunge > 0 ? 8.0f : h.down > 0 ? 1.5f : 3.0f))));
 				h.at = hkClamp(add(h.at, mul(h.vel, dt)), 90), h.at.y = hkIce;
 				const float sp = sqrtf(h.vel.x * h.vel.x + h.vel.z * h.vel.z);
-				if (sp > 60) {
+				hkMark(h.lastMark, h.markT, h.at, sp, dt);
+				if (sp > 60 && h.down <= 0) {
 					float a = atan2f(h.vel.x, h.vel.z) - h.yaw;
 					while (a > kPi) a -= 2 * kPi;
 					while (a < -kPi) a += 2 * kPi;
@@ -6258,40 +6455,72 @@ struct ChristmasAdditions : sms::Mod {
 					while (a < -kPi) a += 2 * kPi;
 					h.yaw += a * fminf(1, dt * 5);
 				}
-				// drawn: leaning into it, swaying stride to stride; the stick in their hands
-				const float lean = fminf(0.35f, sp / 2500), sway = sp > 100 ? 0.12f * sinf(h.phase * 6) : 0, swing = h.cool > 0.3f ? -0.5f : 0;
-				if (h.goalie && hkPutGoalie(h))
-					continue;
-				if (tooFar(h.at.x, h.at.z))
-					continue;
-				if (h.team == 0) {
-					toyFrame(m, h.at, h.yaw, lean, v(0, 0, 0), sway), draw(mHkElf[h.goalie ? 1 : 0], m);
-					toyFrame(m, add(h.at, v(sinf(h.yaw) * lean * kElfNeckY, kElfNeckY * cosf(lean), cosf(h.yaw) * lean * kElfNeckY)), h.yaw, lean * 0.5f), draw(mHkElfHead[h.goalie ? 1 : 0], m);
-				} else {
-					toyFrame(m, h.at, h.yaw, lean, v(0, 0, 0), sway), draw(tsBody, m), draw(tsHead, m), draw(tsHat, m), draw(tsArm[0], m), draw(tsArm[1], m);
-					toyFrame(m, h.at, h.yaw, lean + 0.4f * sinf(h.phase * 6) * (sp > 100), v(0, 50, 0), sway), draw(tsLeg[0], m);
-					toyFrame(m, h.at, h.yaw, lean - 0.4f * sinf(h.phase * 6) * (sp > 100), v(0, 50, 0), sway), draw(tsLeg[1], m);
-				}
-				toyFrame(m, h.at, h.yaw, swing), draw(mStick, m);
+				hkDrawPlayer(h, sp);
 			}
 		} else if (hkState == 3 && hkShineBring > 0 && hkShine && game().object_set_position) { // won: the Shine comes to Mario
 			hkShineBring -= dt;
 			SmsVec3 s3 = {p.position.x, p.position.y + 80, p.position.z};
 			game().object_set_position(hkShine, &s3);
 		}
-		if (hkState != 1) { // between games: the players stand about the rink, the puck at the middle
-			for (size_t i = 0; i < hp.size(); i++) {
-				const HPlayer& h = hp[i];
-				if (h.goalie && hkPutGoalie(h))
-					continue;
-				if (h.team == 0)
-					toyFrame(m, h.at, h.yaw), draw(mHkElf[h.goalie ? 1 : 0], m), toyFrame(m, add(h.at, v(0, kElfNeckY, 0)), h.yaw), draw(mHkElfHead[h.goalie ? 1 : 0], m);
-				else
-					toyFrame(m, h.at, h.yaw), draw(tsBody, m), draw(tsHead, m), draw(tsHat, m), draw(tsArm[0], m), draw(tsArm[1], m), draw(tsLeg[0], m), draw(tsLeg[1], m);
-				toyFrame(m, h.at, h.yaw), draw(mStick, m);
-			}
-		}
+		if (hkState != 1) // between games: the players stand about the rink, the puck at the middle
+			for (size_t i = 0; i < hp.size(); i++)
+				hp[i].down = 0, hp[i].wind = 0, hkDrawPlayer(hp[i], 0);
 		toyFrame(m, hkPuck, 0), draw(mPuck, m);
+		// the skates' marks on the ice, fading
+		if (!marks.empty() && SMS_API_HAS(&api(), models) && api().models->draw_triangles) {
+			static std::vector<SmsCorner> c;
+			c.clear();
+			for (size_t i = 0; i < marks.size();) {
+				SkateMark& k = marks[i];
+				k.life -= dt;
+				if (k.life <= 0) {
+					marks[i] = marks.back(), marks.pop_back();
+					continue;
+				}
+				const V d = sub(k.b, k.a);
+				const float l = sqrtf(d.x * d.x + d.z * d.z) + 0.01f, w = 3.0f;
+				const V sd = v(-d.z / l * w, 0, d.x / l * w);
+				const float f = fminf(1, k.life / 3);
+				SmsCorner q;
+				q.r = (uint8_t)(200 + 50 * f), q.g = (uint8_t)(225 + 28 * f), q.b = 255, q.a = 255;
+				const V pts[4] = {sub(k.a, sd), add(k.a, sd), add(k.b, sd), sub(k.b, sd)};
+				const int ord[6] = {0, 2, 1, 0, 3, 2};
+				if (f > 0.15f)
+					for (int j = 0; j < 6; j++)
+						q.x = pts[ord[j]].x, q.y = pts[ord[j]].y, q.z = pts[ord[j]].z, c.push_back(q);
+				i++;
+			}
+			if (!c.empty())
+				api().models->draw_triangles(&c[0], (int)c.size());
+		}
+	}
+	// a player drawn: leaning into his skating, swaying stride to stride; down on the ice when knocked over; his stick
+	// (wound up for a shot), his skates; a Pianta goalie put where he is instead
+	void hkDrawPlayer(HPlayer& h, float sp)
+	{
+		if (h.goalie && hkPutGoalie(h))
+			return;
+		if (tooFar(h.at.x, h.at.z))
+			return;
+		float m[3][4];
+		const V at = add(h.at, v(0, 18, 0)); // (up on his blades)
+		const float lean = h.down > 0 ? 0 : fminf(0.35f, sp / 2500), sway = sp > 100 && h.down <= 0 ? 0.12f * sinf(h.phase * 6) : 0;
+		const float roll = h.down > 0 ? 1.45f : sway, swing = h.wind > 0 ? -0.9f * fminf(1, h.wind / fmaxf(0.2f, h.windFor)) : h.cool > 0.3f ? 0.5f : 0;
+		const V base = h.down > 0 ? add(h.at, v(0, 25, 0)) : at;
+		if (h.team == 0) {
+			toyFrame(m, base, h.yaw, lean, v(0, 0, 0), roll), draw(mHkElf[h.goalie ? 1 : 0], m);
+			if (h.down > 0)
+				toyFrame(m, add(base, v(cosf(h.yaw) * -kElfNeckY, 0, -sinf(h.yaw) * -kElfNeckY)), h.yaw, 0, v(0, 0, 0), roll), draw(mHkElfHead[h.goalie ? 1 : 0], m);
+			else
+				toyFrame(m, add(base, v(sinf(h.yaw) * lean * kElfNeckY, kElfNeckY * cosf(lean), cosf(h.yaw) * lean * kElfNeckY)), h.yaw, lean * 0.5f), draw(mHkElfHead[h.goalie ? 1 : 0], m);
+		} else {
+			toyFrame(m, base, h.yaw, lean, v(0, 0, 0), roll), draw(tsBody, m), draw(tsHead, m), draw(tsHat, m), draw(tsArm[0], m), draw(tsArm[1], m);
+			const float stride = h.down > 0 ? 0 : 0.4f * sinf(h.phase * 6) * (sp > 100);
+			toyFrame(m, base, h.yaw, lean + stride, v(0, 50, 0), roll), draw(tsLeg[0], m);
+			toyFrame(m, base, h.yaw, lean - stride, v(0, 50, 0), roll), draw(tsLeg[1], m);
+		}
+		toyFrame(m, base, h.yaw, lean, v(0, 0, 0), roll), draw(mSkates, m);
+		toyFrame(m, base, h.yaw, swing, v(10, 100, 24), roll), draw(mStick, m);
 	}
 	void hockeyHud()
 	{
@@ -6898,16 +7127,7 @@ struct ChristmasAdditions : sms::Mod {
 						bareHead(o, 1);
 						bare.insert(o);
 					}
-					const char* nm = game().object_name ? game().object_name(o) : nullptr; // hockey's goalies: their teams' hats
-					if (nm && !strcmp(nm, "Goalie 1")) {
-						if (!mGoalieHat[0])
-							mGoalieHat[0] = make(piantaElfHat), mGoalieHat[1] = make(piantaBearskin);
-						draw(mGoalieHat[0], m);
-					} else if (nm && !strcmp(nm, "Goalie 2")) {
-						if (!mGoalieHat[0])
-							mGoalieHat[0] = make(piantaElfHat), mGoalieHat[1] = make(piantaBearskin);
-						draw(mGoalieHat[1], m);
-					} else
+					if (o != hkGoalieObj[0] && o != hkGoalieObj[1]) // (hockey's goalies: their teams' hats, drawn there)
 						draw(hat, m);
 				}
 				if (clothes && !dressed.count(o)) {
@@ -7068,11 +7288,12 @@ struct ChristmasAdditions : sms::Mod {
 		on<SmsEvPadRead>(SMS_EV_PAD_READ, [this](SmsEvPadRead& r) {
 			if (!r.pads || !hockeyHere || hkState != 1) // (only while a game is on: B talks before it)
 				return;
-			const bool b = (r.pads[0].buttons & SMS_PAD_B) != 0;
+			const uint16_t bt = r.pads[0].buttons;
+			const bool b = (bt & SMS_PAD_B) != 0;
 			if (b && !hkHeldB)
-				hkShoot = true;
-			hkHeldB = b;
-			r.pads[0].buttons &= (uint16_t)~SMS_PAD_B;
+				hkPressB = true;
+			hkHeldB = b, hkBtnX = (bt & SMS_PAD_X) != 0, hkBtnA = (bt & SMS_PAD_A) != 0;
+			r.pads[0].buttons &= (uint16_t)~(SMS_PAD_B | SMS_PAD_X | SMS_PAD_A); // (his own jump, and what else they did, off in a game)
 		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage&) { // FLUDD back on his back for the next stage
 			if (hkFluddOff)
@@ -7320,7 +7541,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

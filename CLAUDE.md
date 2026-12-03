@@ -73,8 +73,10 @@ Next, in order:
 - **Ice hockey** (Dec 3): markers "Hockey center", "Hockey side", "Hockey end" (the oval rink), "Hockey goal 1/2" (goal
   mouths; 1 Mario's), "Hockey referee" (talk to the NPC there to start), a Shine named "Hockey Shine", NPCs "Goalie 1"/"Goalie 2" (Piantas in goal, moved by the mod, an elf hat and a
   bearskin on them). Mario and 2 elves
-  and an elf goalie against 3 toy soldiers and a goalie, all the mod's own (hp), the puck too; 3 periods of 120 s; B
-  shoots (swallowed in SMS_EV_PAD_READ), FLUDD off in such a stage (set_fludd, back on leaving). Christmas Mountain
+  and an elf goalie against 3 toy soldiers and a goalie, all the mod's own (hp), the puck too; 3 periods of 100 s (5 minutes); in a game
+  X shoots (held: harder), B tackles, A held skates faster a while (all three swallowed in SMS_EV_PAD_READ); checks
+  (fast into a player) and tackles both ways knock down (Mario: no harm, just down); skates on all, Mario glides (the
+  ice option's glide on), skate marks on the ice, FLUDD off in such a stage (set_fludd, back on leaving). Christmas Mountain
   episode 5 ("The Big Hockey Game", Shine 8).
 
 ## Later (Allebale, Nov 20: "add later")
