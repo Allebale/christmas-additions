@@ -6002,7 +6002,7 @@ struct ChristmasAdditions : sms::Mod {
 	int hkFo = 0; // the faceoff: 1 waiting for the drop, 2 dropped (X first wins it)
 	float hkFoT = 0;
 	bool hkFoWasX = false, hkFoSwallow = false;
-	V hkCamOff = {0, 0, 0};
+	float hkCamYaw = 0, hkCamBlend = 0;
 	float hkClock = 0, hkPause = 0, hkMsgT = 0, hkMarioCool = 0, hkFree = 0, hkShineBring = 0;
 	const char* hkMsg = "";
 	char hkMsgBuf[64];
@@ -7356,7 +7356,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
 		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
-		optionBool("hockey_puck_camera", "In an ice hockey game the camera follows the puck", true);
+		optionBool("hockey_puck_camera", "In an ice hockey game the camera turns to face the puck", true);
 		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
 
 		// snow: the stage's markers looked for again, its prints and puffs gone with it
@@ -7382,20 +7382,34 @@ struct ChristmasAdditions : sms::Mod {
 			hkHeldB = b, hkBtnX = (bt & SMS_PAD_X) != 0, hkBtnA = (bt & SMS_PAD_A) != 0;
 			r.pads[0].buttons &= (uint16_t)~(SMS_PAD_X | SMS_PAD_A); // (shooting's, and A the speed boost: no jumping in a game; B his own)
 		});
-		// the camera on the puck in a game ("hockey_puck_camera"): the game's own view moved over, the puck in its middle
+		// the camera toward the puck in a game ("hockey_puck_camera"): the game's own camera, as far behind Mario and as
+		// high, swung round him so he looks at the puck (eased; kept as it was while the puck is at his stick)
 		on<SmsEvCamera>(SMS_EV_CAMERA, [this](SmsEvCamera& c) {
 			const bool on = hockeyHere && hkState == 1 && setting("hockey_puck_camera", 1);
-			const V want = on ? v(hkPuck.x - c.target.x, hkPuck.y + 60 - c.target.y, hkPuck.z - c.target.z) : v(0, 0, 0);
-			hkCamOff = add(hkCamOff, mul(sub(want, hkCamOff), 0.15f)); // (eased there and back)
-			if (!on && dot(hkCamOff, hkCamOff) < 1)
+			hkCamBlend = fmaxf(0, fminf(1, hkCamBlend + (on ? 0.05f : -0.05f)));
+			const float ox = c.position.x - c.target.x, oz = c.position.z - c.target.z, d = sqrtf(ox * ox + oz * oz);
+			const float gameYaw = atan2f(ox, oz);
+			if (hkCamBlend <= 0 || d < 1) {
+				hkCamYaw = gameYaw;
 				return;
-			c.position.x += hkCamOff.x, c.position.y += hkCamOff.y, c.position.z += hkCamOff.z;
-			c.target.x += hkCamOff.x, c.target.y += hkCamOff.y, c.target.z += hkCamOff.z;
+			}
+			const float px = hkPuck.x - c.target.x, pz = hkPuck.z - c.target.z;
+			if (px * px + pz * pz > 250 * 250) {
+				float a = atan2f(-px, -pz) - hkCamYaw;
+				while (a > kPi) a -= 2 * kPi;
+				while (a < -kPi) a += 2 * kPi;
+				hkCamYaw += a * 0.08f;
+			}
+			float a = hkCamYaw - gameYaw;
+			while (a > kPi) a -= 2 * kPi;
+			while (a < -kPi) a += 2 * kPi;
+			const float yaw = gameYaw + a * hkCamBlend;
+			c.position.x = c.target.x + sinf(yaw) * d, c.position.z = c.target.z + cosf(yaw) * d;
 		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage&) { // FLUDD back on his back for the next stage
 			if (hkFluddOff)
 				hkFludd(1);
-			hkFluddOff = false, hkCamOff = v(0, 0, 0);
+			hkFluddOff = false, hkCamBlend = 0;
 		});
 		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage& st) {
 			SmsGameState g;
