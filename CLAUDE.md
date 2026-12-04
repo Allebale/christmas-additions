@@ -67,7 +67,7 @@ Next, in order:
   for 60 s (option julmust_speed, percent, 75; a push along his facing in julmustTick) and it is back a minute later.
 
 - **Teleports** (Dec 4): invisible coins "Teleport <id>" (optional reach: "Teleport 1 400") send Mario to "Teleport <id> exit"
-  (optional facing: "Teleport 1 exit 90"); src/teleports.h, the same file as the new Teleport Markers mod's
+  (optional facing: "Teleport 1 exit 90"; "Teleport 1 corner" a box way in, "Teleport 1 look" facing it, found by name, numbers to 999); src/teleports.h, the same file as the new Teleport Markers mod's
   (Allebale/teleport-markers, local only so far), which does them instead when it's loaded (core->is_loaded). Option "teleports", On.
 
 - **Ice Cave hazards** (Dec 3): "Icicle N" (where it hangs from: shakes, drops and shatters on Mario under it, grows

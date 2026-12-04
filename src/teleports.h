@@ -2,7 +2,10 @@
 //   "Teleport <id>"             where Mario steps in (touching it: within 120 units across, a little above and below);
 //   "Teleport <id> <size>"      the same, catching him within <size> units (a pit's whole floor, say);
 //   "Teleport <id> exit"        where he comes out, facing as he was;
-//   "Teleport <id> exit <deg>"  the same, facing that way (0 the level's +Z, 90 its +X, as the editor's turn).
+//   "Teleport <id> exit <deg>"  the same, facing that way (0 the level's +Z, 90 its +X, as the editor's turn);
+//   "Teleport <id> corner"      with it, the way in is the box between it and "Teleport <id>" (a pit, a doorway);
+//   "Teleport <id> look"        with it, Mario comes out facing it.
+// (A number after a name needs the coin found as the stage makes it; "corner" and "look" are found by name.)
 // <id> is a number or a word; any number of ways in may lead to one way out. Found as the stage makes its coins
 // (SMS_EV_ITEM_SETUP), by their names, and looked for by name too ("Teleport 1" to "Teleport 99" and their exits:
 // an invisible coin makes no model, so the setup event may never tell of it). After a teleport, a way in does nothing again till Mario has left it.
@@ -19,8 +22,10 @@
 #include <cstddef>
 
 struct Teleports {
-	struct In { std::string id; SmsVec3 at; float size; };
+	struct In { std::string id; SmsVec3 at; float size; bool box; SmsVec3 lo, hi; };
 	struct Out { std::string id; SmsVec3 at; float yaw; bool turned; };
+	struct Mark { std::string id; SmsVec3 at; };
+	std::vector<Mark> corners, looks_at;
 	std::vector<In> ins;
 	std::vector<Out> outs;
 	bool fresh = true;  // the next coin set up is a new stage's
@@ -33,7 +38,7 @@ struct Teleports {
 	void coin(const SmsApi* api, SmsObject o, const SmsVec3& placed)
 	{
 		if (fresh)
-			ins.clear(), outs.clear(), seen.clear(), fresh = false, inside = -1;
+			ins.clear(), outs.clear(), corners.clear(), looks_at.clear(), seen.clear(), fresh = false, inside = -1;
 		if (!o || !api->game || !api->game->object_name)
 			return;
 		named(api, o, api->game->object_name(o), placed);
@@ -45,14 +50,18 @@ struct Teleports {
 			return;
 		looks++;
 		if (fresh)
-			ins.clear(), outs.clear(), seen.clear(), fresh = false;
-		for (int i = 1; i <= 99; i++)
-			for (int e = 0; e < 2; e++) {
-				char name[32];
-				snprintf(name, sizeof name, e ? "Teleport %d exit" : "Teleport %d", i);
+			ins.clear(), outs.clear(), corners.clear(), looks_at.clear(), seen.clear(), fresh = false;
+		static const char* const kinds[4] = {"Teleport %d", "Teleport %d exit", "Teleport %d corner", "Teleport %d look"};
+		int missing = 0;
+		for (int i = 1; i <= 999 && missing < 40; i++) { // (till 40 numbers in a row have none)
+			bool any = false;
+			for (int e = 0; e < 4; e++) {
+				char name[40];
+				snprintf(name, sizeof name, kinds[e], i);
 				SmsObject o = api->game->find_object(name);
 				if (!o)
 					continue;
+				any = true;
 				bool known = false;
 				for (const SmsObject k : seen)
 					known = known || k == o;
@@ -61,6 +70,24 @@ struct Teleports {
 				SmsVec3 zero = {0, 0, 0};
 				named(api, o, name, zero);
 			}
+			missing = any ? 0 : missing + 1;
+		}
+		finish();
+	}
+	// the boxes and the facings: each way in with its corner, each way out turned to its look
+	void finish()
+	{
+		for (In& t : ins)
+			for (const Mark& c : corners)
+				if (c.id == t.id) {
+					t.box = true;
+					t.lo = {fminf(t.at.x, c.at.x), fminf(t.at.y, c.at.y), fminf(t.at.z, c.at.z)};
+					t.hi = {fmaxf(t.at.x, c.at.x), fmaxf(t.at.y, c.at.y), fmaxf(t.at.z, c.at.z)};
+				}
+		for (Out& o : outs)
+			for (const Mark& l : looks_at)
+				if (l.id == o.id && !o.turned)
+					o.turned = true, o.yaw = atan2f(l.at.x - o.at.x, l.at.z - o.at.z) * 57.29578f;
 	}
 	std::vector<SmsObject> seen;
 	void named(const SmsApi* api, SmsObject o, const char* name, const SmsVec3& placed)
@@ -91,7 +118,16 @@ struct Teleports {
 		std::string id = w[0];
 		for (char& c : id)
 			c = (char)tolower((unsigned char)c);
-		const bool isExit = w.size() >= 2 && (w[1] == "exit" || w[1] == "Exit" || w[1] == "EXIT");
+		std::string kind = w.size() >= 2 ? w[1] : "";
+		for (char& c : kind)
+			c = (char)tolower((unsigned char)c);
+		if (kind == "corner" || kind == "look") {
+			Mark m = {id, at};
+			(kind == "corner" ? corners : looks_at).push_back(m);
+			finish();
+			return;
+		}
+		const bool isExit = kind == "exit";
 		const size_t numAt = isExit ? 2 : 1;
 		const bool hasNum = w.size() > numAt && (isdigit((unsigned char)w[numAt][0]) || w[numAt][0] == '-');
 		const float num = hasNum ? (float)atof(w[numAt].c_str()) : 0.0f;
@@ -99,26 +135,31 @@ struct Teleports {
 			Out t = {id, at, num, hasNum};
 			outs.push_back(t);
 		} else {
-			In t = {id, at, hasNum && num > 10 ? num : 120.0f};
+			In t = {id, at, hasNum && num > 10 ? num : 120.0f, false, at, at};
 			ins.push_back(t);
 		}
+		finish();
 	}
 
+	static bool within(const In& t, const SmsVec3& p)
+	{
+		if (t.box) // (a little round it: Mario's own size; from just under it to a little over)
+			return p.x > t.lo.x - 40 && p.x < t.hi.x + 40 && p.z > t.lo.z - 40 && p.z < t.hi.z + 40 && p.y > t.lo.y - 60 && p.y < t.hi.y + 40;
+		const float dx = p.x - t.at.x, dz = p.z - t.at.z, dy = p.y - t.at.y;
+		const float below = t.size > 150 ? t.size * 0.5f : 100.0f, above = t.size > 300 ? t.size : 300.0f;
+		return dx * dx + dz * dz < t.size * t.size && dy > -below && dy < above;
+	}
 	// each tick: Mario in a way in is put at its way out. True when he was moved this tick.
 	bool tick(const SmsApi* api, const SmsPlayer& p)
 	{
-		if (p.valid && (ins.empty() || outs.empty()))
+		if (p.valid && (looks < 2 || ins.empty() || outs.empty()))
 			look(api);
 		if (!p.valid || ins.empty() || outs.empty() || !api->player || !api->player->set_position)
 			return false;
 		int now = -1;
-		for (size_t i = 0; i < ins.size() && now < 0; i++) {
-			const In& t = ins[i];
-			const float dx = p.position.x - t.at.x, dz = p.position.z - t.at.z, dy = p.position.y - t.at.y;
-			const float below = t.size > 150 ? t.size * 0.5f : 100.0f, above = t.size > 300 ? t.size : 300.0f;
-			if (dx * dx + dz * dz < t.size * t.size && dy > -below && dy < above)
+		for (size_t i = 0; i < ins.size() && now < 0; i++)
+			if (within(ins[i], p.position))
 				now = (int)i;
-		}
 		if (now < 0) {
 			inside = -1;
 			return false;
@@ -143,12 +184,9 @@ struct Teleports {
 			api->player->set_yaw(to->yaw);
 		// standing in a way in where he comes out: that one waits till he leaves it
 		inside = -1;
-		for (size_t i = 0; i < ins.size(); i++) {
-			const float dx = at.x - ins[i].at.x, dz = at.z - ins[i].at.z, dy = at.y - ins[i].at.y;
-			const float below = ins[i].size > 150 ? ins[i].size * 0.5f : 100.0f, above = ins[i].size > 300 ? ins[i].size : 300.0f;
-			if (dx * dx + dz * dz < ins[i].size * ins[i].size && dy > -below && dy < above)
+		for (size_t i = 0; i < ins.size(); i++)
+			if (within(ins[i], at))
 				inside = (int)i;
-		}
 		return true;
 	}
 };
