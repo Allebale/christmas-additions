@@ -4,7 +4,8 @@
 //   "Teleport <id> exit"        where he comes out, facing as he was;
 //   "Teleport <id> exit <deg>"  the same, facing that way (0 the level's +Z, 90 its +X, as the editor's turn).
 // <id> is a number or a word; any number of ways in may lead to one way out. Found as the stage makes its coins
-// (SMS_EV_ITEM_SETUP), by their names. After a teleport, a way in does nothing again till Mario has left it.
+// (SMS_EV_ITEM_SETUP), by their names, and looked for by name too ("Teleport 1" to "Teleport 99" and their exits:
+// an invisible coin makes no model, so the setup event may never tell of it). After a teleport, a way in does nothing again till Mario has left it.
 #ifndef TELEPORTS_H
 #define TELEPORTS_H
 #include <sms_mod.h>
@@ -14,6 +15,8 @@
 #include <cstring>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
+#include <cstddef>
 
 struct Teleports {
 	struct In { std::string id; SmsVec3 at; float size; };
@@ -21,20 +24,53 @@ struct Teleports {
 	std::vector<In> ins;
 	std::vector<Out> outs;
 	bool fresh = true;  // the next coin set up is a new stage's
+	int looks = 0;      // tries at finding them by name this stage
 	int inside = -1;    // the way in Mario stands in (none again till he leaves it)
 
-	void stageLoaded() { fresh = true, inside = -1; }
+	void stageLoaded() { fresh = true, inside = -1, looks = 0; }
 
 	// one of the stage's coins: kept when its name is a teleport's
 	void coin(const SmsApi* api, SmsObject o, const SmsVec3& placed)
 	{
 		if (fresh)
-			ins.clear(), outs.clear(), fresh = false, inside = -1;
+			ins.clear(), outs.clear(), seen.clear(), fresh = false, inside = -1;
 		if (!o || !api->game || !api->game->object_name)
 			return;
-		const char* name = api->game->object_name(o);
+		named(api, o, api->game->object_name(o), placed);
+	}
+	// the stage's objects named "Teleport 1" to "Teleport 99" and "... exit", by name (a few tries as it starts)
+	void look(const SmsApi* api)
+	{
+		if (looks >= 6 || !api->game || !api->game->find_object)
+			return;
+		looks++;
+		if (fresh)
+			ins.clear(), outs.clear(), seen.clear(), fresh = false;
+		for (int i = 1; i <= 99; i++)
+			for (int e = 0; e < 2; e++) {
+				char name[32];
+				snprintf(name, sizeof name, e ? "Teleport %d exit" : "Teleport %d", i);
+				SmsObject o = api->game->find_object(name);
+				if (!o)
+					continue;
+				bool known = false;
+				for (const SmsObject k : seen)
+					known = known || k == o;
+				if (known)
+					continue;
+				SmsVec3 zero = {0, 0, 0};
+				named(api, o, name, zero);
+			}
+	}
+	std::vector<SmsObject> seen;
+	void named(const SmsApi* api, SmsObject o, const char* name, const SmsVec3& placed)
+	{
 		if (!name || strncmp(name, "Teleport ", 9) != 0)
 			return;
+		for (const SmsObject k : seen)
+			if (k == o)
+				return;
+		seen.push_back(o);
 		SmsVec3 at = placed;
 		if (at.x == 0 && at.y == 0 && at.z == 0 && api->game->object_position)
 			api->game->object_position(o, &at);
@@ -71,6 +107,8 @@ struct Teleports {
 	// each tick: Mario in a way in is put at its way out. True when he was moved this tick.
 	bool tick(const SmsApi* api, const SmsPlayer& p)
 	{
+		if (p.valid && (ins.empty() || outs.empty()))
+			look(api);
 		if (!p.valid || ins.empty() || outs.empty() || !api->player || !api->player->set_position)
 			return false;
 		int now = -1;
