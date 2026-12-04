@@ -66,6 +66,10 @@ Next, in order:
 - **Julmust** (Dec 3): invisible coins "Julmust N" (any level) drawn as a bottle (no brand); touched, Mario runs faster
   for 60 s (option julmust_speed, percent, 75; a push along his facing in julmustTick) and it is back a minute later.
 
+- **Teleports** (Dec 4): invisible coins "Teleport <id>" (optional reach: "Teleport 1 400") send Mario to "Teleport <id> exit"
+  (optional facing: "Teleport 1 exit 90"); src/teleports.h, the same file as the new Teleport Markers mod's
+  (Allebale/teleport-markers, local only so far), which does them instead when it's loaded (core->is_loaded). Option "teleports", On.
+
 - **Ice Cave hazards** (Dec 3): "Icicle N" (where it hangs from: shakes, drops and shatters on Mario under it, grows
   back in 4 s) and an object named "Freezing water" (that stage's water hurts at once and every second, whatever the
   cold_water setting). Christmas Mountain episode 4 ("The Ice Cave", Shine 6) opens the well down to it.

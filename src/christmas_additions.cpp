@@ -19,6 +19,7 @@
 // actor's model (api->parts, Super Mario Sunshine Remastered's), so they follow its animations.
 // Without api->parts the mod does nothing and says so in the log.
 #include <sms_mod.hpp>
+#include "teleports.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -5988,6 +5989,9 @@ struct ChristmasAdditions : sms::Mod {
 	bool hockeyHere = false, hkFluddOff = false, hkShoot = false, hkHeldB = false;
 	// the buttons in a game (B shoots, held for a harder shot; A held skates a little faster for a while)
 	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
+	// teleports a level places (teleports.h; the same as the Teleport Markers mod's, which does them when it's loaded)
+	Teleports teleports;
+	bool teleportMod() const { return api().core && api().core->is_loaded && api().core->is_loaded("teleport-markers"); }
 	float hkBoostCool = 0;
 	float hkCharge = 0, hkStamina = 2.0f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
 	V hkMarioLast, hkMarioMark;
@@ -7358,6 +7362,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
 		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
+		optionBool("teleports", "Teleports where a level names invisible coins Teleport 1 and its exit", true);
 		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
 
 		// snow: the stage's markers looked for again, its prints and puffs gone with it
@@ -7616,6 +7621,8 @@ struct ChristmasAdditions : sms::Mod {
 			}
 		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
+			if (!teleportMod()) // (left to the Teleport Markers mod when it's loaded)
+				teleports.coin(&api(), e.object, e.position);
 			if (coinsStageLive) // the first of a new stage's: the last one's are gone
 				coinsSeen.clear(), coinsStageLive = false;
 			coinSetups++;
@@ -7628,6 +7635,15 @@ struct ChristmasAdditions : sms::Mod {
 			for (size_t i = 0; i < coinsSeen.size(); i++)
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
+		});
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { teleports.stageLoaded(); });
+		on<SmsEvTick>(SMS_EV_TICK, [this](SmsEvTick&) {
+			if (teleportMod() || !setting("teleports", 1))
+				return;
+			SmsPlayer p = SmsPlayer();
+			p.size = sizeof p;
+			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
+				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
 		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
