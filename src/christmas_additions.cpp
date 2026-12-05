@@ -21,6 +21,7 @@
 #include <sms_mod.hpp>
 #include "teleports.h"
 #include "npc_draw_distance.h"
+#include "hazard_pictures.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -7083,6 +7084,324 @@ struct ChristmasAdditions : sms::Mod {
 			api().models->draw_triangles(&drawn[0], (int)drawn.size());
 	}
 
+	// Level hazards ("level_hazards", On), where a level puts invisible coins named for them (the Super Mario Bros
+	// level has them all; drawn with its own pictures, hazard_pictures.h):
+	//   "Lift down N"          a column of 4 lifts (398 by 318, 510 apart, its top lift's top where the coin is) going down
+	//                          and round again from the top, as Super Mario Bros' lifts do; Mario rides them (api->bodies)
+	//   "Jumping fish N"       a fish leaping out of the water the way the coin is turned, 1500 across and 650 up, every
+	//                          3.2 s (each a little after the one before); touching it hurts
+	//   "Fire jet N"           fire bursting up there for 2 s of every 4 (each a third of the time after the one before),
+	//                          a puff of smoke before; it burns Mario
+	//   "Falling bridge N" and "Falling bridge N end"   a bridge from the one to the other (480 wide, 80 thick, its top
+	//                          where the coins are): it stands for 4 s, falls block by block from its end, and builds itself
+	//                          again block by block from its start
+	struct LiftCol { V at; std::vector<SmsBody> b; };
+	struct Fish { V at, dir; float phase; bool wet; };
+	struct Jet { V at; float phase; bool was; };
+	struct Bridge { V a, b; std::vector<SmsBody> seg; float len; int n; };
+	std::vector<LiftCol> lifts;
+	std::vector<Fish> fishes;
+	std::vector<Jet> jets;
+	std::vector<Bridge> bridges;
+	int hazardLooks = 0;
+	double hazardHurt = 0;
+	SmsTexture texFish = 0, texLiftTop = 0, texLiftSide = 0, texBridge = 0, texGlow = 0;
+	static constexpr float kLiftW = 398, kLiftD = 318, kLiftT = 39, kLiftGap = 510, kLiftSpeed = 170;
+	static constexpr int kLiftN = 4;
+	static constexpr float kBridgeW = 480, kBridgeT = 80, kBridgeBlock = 80;
+	// a box's solid shape, its middle at the origin, its top at y 0
+	static std::vector<SmsVec3> boxSolid(float w, float d, float t)
+	{
+		const float x = w / 2, z = d / 2;
+		const V c[8] = {v(-x, -t, -z), v(x, -t, -z), v(x, -t, z), v(-x, -t, z), v(-x, 0, -z), v(x, 0, -z), v(x, 0, z), v(-x, 0, z)};
+		static const int f[6][4] = {{4, 7, 6, 5}, {0, 1, 2, 3}, {0, 4, 5, 1}, {1, 5, 6, 2}, {2, 6, 7, 3}, {3, 7, 4, 0}};
+		std::vector<SmsVec3> s;
+		for (int i = 0; i < 6; i++) {
+			const int q[6] = {f[i][0], f[i][1], f[i][2], f[i][0], f[i][2], f[i][3]};
+			for (int k = 0; k < 6; k++) {
+				SmsVec3 p = {c[q[k]].x, c[q[k]].y, c[q[k]].z};
+				s.push_back(p);
+			}
+		}
+		return s; // (out of the box: (b - a) x (c - a) points out)
+	}
+	static void texQuad(std::vector<SmsTexCorner>& out, V a, V b, V c, V d, float u0, float v0, float u1, float v1, uint8_t lit)
+	{
+		const V p[6] = {a, b, c, a, c, d};
+		const float uv[6][2] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v0}, {u1, v1}, {u0, v1}};
+		for (int i = 0; i < 6; i++) {
+			SmsTexCorner k;
+			k.x = p[i].x, k.y = p[i].y, k.z = p[i].z, k.u = uv[i][0], k.v = uv[i][1];
+			k.r = k.g = k.b = lit, k.a = 255;
+			out.push_back(k);
+		}
+	}
+	// a box drawn: its top in `top`, its sides in `side` (u along each side, a picture every `rep` units), its middle at
+	// `at` (top at its y), turned `yaw` (radians) about y
+	static void texBox(std::vector<SmsTexCorner>& top, std::vector<SmsTexCorner>& side, V at, float w, float d, float t, float yaw, float rep,
+	                   float topU, float topV)
+	{
+		const float c = cosf(yaw), s = sinf(yaw);
+		auto P = [&](float x, float y, float z) { return v(at.x + x * c + z * s, at.y + y, at.z - x * s + z * c); };
+		const float x = w / 2, z = d / 2;
+		{ // (its top: u along x, topU pictures; v along z, topV)
+			const V q[6] = {P(-x, 0, -z), P(-x, 0, z), P(x, 0, z), P(-x, 0, -z), P(x, 0, z), P(x, 0, -z)};
+			const float uv[6][2] = {{0, 0}, {0, topV}, {topU, topV}, {0, 0}, {topU, topV}, {topU, 0}};
+			for (int i = 0; i < 6; i++) {
+				SmsTexCorner k;
+				k.x = q[i].x, k.y = q[i].y, k.z = q[i].z, k.u = uv[i][0], k.v = uv[i][1], k.r = k.g = k.b = 255, k.a = 255;
+				top.push_back(k);
+			}
+		}
+		texQuad(side, P(-x, 0, z), P(-x, -t, z), P(x, -t, z), P(x, 0, z), 0, 0, w / rep, 1, 200);    // +z
+		texQuad(side, P(x, 0, -z), P(x, -t, -z), P(-x, -t, -z), P(-x, 0, -z), 0, 0, w / rep, 1, 170); // -z
+		texQuad(side, P(x, 0, z), P(x, -t, z), P(x, -t, -z), P(x, 0, -z), 0, 0, d / rep, 1, 215);     // +x
+		texQuad(side, P(-x, 0, -z), P(-x, -t, -z), P(-x, -t, z), P(-x, 0, z), 0, 0, d / rep, 1, 185); // -x
+		texQuad(top, P(-x, -t, z), P(-x, -t, -z), P(x, -t, -z), P(x, -t, z), 0, 0, topV, topU, 120);  // underneath
+	}
+	void hazardTextures()
+	{
+		if (texFish || !api().models->texture_create)
+			return;
+		texFish     = api().models->texture_create(handle(), kFishPic, kFishPicW, kFishPicH);
+		texLiftTop  = api().models->texture_create(handle(), kLiftTopPic, kLiftTopPicW, kLiftTopPicH);
+		texLiftSide = api().models->texture_create(handle(), kLiftSidePic, kLiftSidePicW, kLiftSidePicH);
+		texBridge   = api().models->texture_create(handle(), kBridgePic, kBridgePicW, kBridgePicH);
+		std::vector<uint8_t> px = softDot(32, 0.15f);
+		texGlow     = api().models->texture_create(handle(), &px[0], 32, 32);
+	}
+	bool marker(const char* name, V& at)
+	{
+		SmsObject o = game().find_object ? game().find_object(name) : nullptr;
+		SmsVec3 p;
+		if (!o || !game().object_position || !game().object_position(o, &p))
+			return false;
+		at = v(p.x, p.y, p.z);
+		return true;
+	}
+	void hazardsLook()
+	{
+		if (hazardLooks >= 8 || !game().find_object)
+			return;
+		hazardLooks++;
+		char name[40];
+		V at, end;
+		if (lifts.empty() && bodies)
+			for (int i = 1; i <= 32; i++) {
+				snprintf(name, sizeof name, "Lift down %d", i);
+				if (!marker(name, at))
+					continue;
+				LiftCol c;
+				c.at = at;
+				std::vector<SmsVec3> s = boxSolid(kLiftW, kLiftD, kLiftT);
+				for (int k = 0; k < kLiftN; k++) {
+					SmsBody b = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
+					if (b)
+						c.b.push_back(b);
+				}
+				lifts.push_back(c);
+			}
+		if (fishes.empty())
+			for (int i = 1; i <= 32; i++) {
+				snprintf(name, sizeof name, "Jumping fish %d", i);
+				if (!marker(name, at))
+					continue;
+				const float a = objectYaw(at) * kPi / 180;
+				Fish f = {at, v(sinf(a), 0, cosf(a)), (i - 1) * 0.8f, false};
+				fishes.push_back(f);
+			}
+		if (jets.empty())
+			for (int i = 1; i <= 32; i++) {
+				snprintf(name, sizeof name, "Fire jet %d", i);
+				if (!marker(name, at))
+					continue;
+				Jet j = {at, (i - 1) * (4.0f / 3), false};
+				jets.push_back(j);
+			}
+		if (bridges.empty() && bodies)
+			for (int i = 1; i <= 16; i++) {
+				snprintf(name, sizeof name, "Falling bridge %d", i);
+				if (!marker(name, at))
+					continue;
+				snprintf(name, sizeof name, "Falling bridge %d end", i);
+				if (!marker(name, end))
+					continue;
+				Bridge br;
+				br.a = at, br.b = end;
+				br.len = sqrtf((end.x - at.x) * (end.x - at.x) + (end.z - at.z) * (end.z - at.z));
+				br.n = (int)(br.len / kBridgeBlock + 0.5f);
+				if (br.n < 1 || br.n > 200)
+					continue;
+				std::vector<SmsVec3> s = boxSolid(br.len / br.n, kBridgeW, kBridgeT);
+				for (int k = 0; k < br.n; k++) {
+					SmsBody b = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
+					if (b)
+						br.seg.push_back(b);
+				}
+				bridges.push_back(br);
+			}
+		if (!lifts.empty() || !fishes.empty() || !jets.empty() || !bridges.empty()) {
+			hazardLooks = 99;
+			info("level hazards: %d lift columns, %d fish, %d fire jets, %d falling bridges", (int)lifts.size(), (int)fishes.size(),
+			     (int)jets.size(), (int)bridges.size());
+		}
+	}
+	void hazardHit(const SmsPlayer& p, V from)
+	{
+		const double now = api().core->time();
+		if (now < hazardHurt || p.invincible)
+			return;
+		hazardHurt = now + 1.2;
+		knockMario(p, from, 25.0f, 35.0f);
+	}
+	static void place(SmsBody b, const SmsBodiesApi* bd, V at, float yaw)
+	{
+		const float c = cosf(yaw), s = sinf(yaw);
+		const float m[3][4] = {{c, 0, s, at.x}, {0, 1, 0, at.y}, {-s, 0, c, at.z}};
+		bd->place(b, m);
+	}
+	void hazardsTick(const SmsPlayer& p)
+	{
+		SmsCamera camv;
+		memset(&camv, 0, sizeof camv);
+		camv.size = sizeof camv;
+		const SmsCamera* cam = SMS_API_HAS(&api(), camera) && api().camera->get(&camv) && camv.valid ? &camv : nullptr;
+		if (!setting("level_hazards", 1)) {
+			for (size_t i = 0; i < lifts.size(); i++)
+				for (size_t k = 0; k < lifts[i].b.size(); k++)
+					bodies->hide(lifts[i].b[k]);
+			for (size_t i = 0; i < bridges.size(); i++)
+				for (size_t k = 0; k < bridges[i].seg.size(); k++)
+					bodies->hide(bridges[i].seg[k]);
+			return;
+		}
+		hazardsLook();
+		if (lifts.empty() && fishes.empty() && jets.empty() && bridges.empty())
+			return;
+		hazardTextures();
+		const double now = api().core->time();
+		static std::vector<SmsTexCorner> tTop, tSide, tFish, tBridge, tGlow;
+		tTop.clear(), tSide.clear(), tFish.clear(), tBridge.clear(), tGlow.clear();
+		// lifts: each column's lifts going down, round again from the top
+		const float span = kLiftN * kLiftGap;
+		for (size_t i = 0; i < lifts.size(); i++) {
+			const LiftCol& c = lifts[i];
+			for (size_t k = 0; k < c.b.size(); k++) {
+				const float d = fmodf((float)(k * kLiftGap) + (float)fmod(now * kLiftSpeed, (double)span), span);
+				const V at = v(c.at.x, c.at.y - d, c.at.z);
+				place(c.b[k], bodies, at, 0);
+				if (!tooFar(at.x, at.z))
+					texBox(tTop, tSide, at, kLiftW, kLiftD, kLiftT, 0, kLiftW / 3, 1, 1);
+			}
+		}
+		// fish: out of the water along their way, up and down again
+		for (size_t i = 0; i < fishes.size(); i++) {
+			Fish& f = fishes[i];
+			const float T = 1.6f, cyc = 3.2f, ph = fmodf((float)now + f.phase, cyc);
+			const bool out = ph < T;
+			if (out != f.wet && game().splash && game().size >= offsetof(SmsGameApi, splash) + sizeof(void*)) { // a splash going in and out
+				const V w = out ? f.at : add(f.at, mul(f.dir, 1500));
+				SmsVec3 s3 = {w.x, w.y, w.z};
+				game().splash(&s3, 14);
+			}
+			f.wet = out;
+			if (!out)
+				continue;
+			const float s = ph / T;
+			const V at = add(add(f.at, mul(f.dir, 1500 * s)), v(0, 4 * 650 * s * (1 - s), 0));
+			const float dx = p.position.x - at.x, dz = p.position.z - at.z, dy = p.position.y + 80 - at.y;
+			if (dx * dx + dz * dz < 95 * 95 && fabsf(dy) < 130)
+				hazardHit(p, at);
+			if (!cam || tooFar(at.x, at.z))
+				continue;
+			const V right = norm(v(cam->view[0][0], cam->view[0][1], cam->view[0][2])), up = norm(v(cam->view[1][0], cam->view[1][1], cam->view[1][2]));
+			const bool flip = dot(f.dir, right) > 0; // (its picture faces left: turned round when it leaps to the right)
+			const V hr = mul(right, 75), hu = mul(up, 75);
+			texQuad(tFish, add(sub(at, hr), hu), add(add(at, hr), hu), sub(add(at, hr), hu), sub(sub(at, hr), hu), flip ? 1.0f : 0.0f, 0,
+			        flip ? 0.0f : 1.0f, 1, 255);
+		}
+		// fire jets: 2 s of fire in every 4, a puff of smoke just before
+		for (size_t i = 0; i < jets.size(); i++) {
+			Jet& j = jets[i];
+			const float ph = fmodf((float)now + j.phase, 4.0f);
+			const bool on = ph < 2.0f;
+			if (on && !j.was)
+				sound(0x3867, j.at);
+			j.was = on;
+			if (on) {
+				const float dx = p.position.x - j.at.x, dz = p.position.z - j.at.z;
+				if (dx * dx + dz * dz < 100 * 100 && p.position.y < j.at.y + 300 && p.position.y > j.at.y - 60)
+					hazardHit(p, j.at);
+			}
+			if (!cam || tooFar(j.at.x, j.at.z))
+				continue;
+			const V right = norm(v(cam->view[0][0], cam->view[0][1], cam->view[0][2])), up = norm(v(cam->view[1][0], cam->view[1][1], cam->view[1][2]));
+			if (on) {
+				const float grow = ph < 0.25f ? ph / 0.25f : (ph > 1.75f ? (2.0f - ph) / 0.25f : 1.0f);
+				for (int k = 0; k < 7; k++) {
+					const float h = (k + 0.5f) / 7, fl = sinf((float)now * 23 + k * 2.1f + (float)i);
+					const V c = add(j.at, v(9 * fl, 300 * h * grow, 9 * sinf((float)now * 19 + k)));
+					const float sz = (70 - 40 * h + 10 * fl) * (0.5f + 0.5f * grow);
+					const V hr = mul(right, sz), hu = mul(up, sz);
+					quad(tGlow, add(sub(c, hr), hu), add(add(c, hr), hu), sub(add(c, hr), hu), sub(sub(c, hr), hu), 255, (uint8_t)(220 - 150 * h),
+					     (uint8_t)(90 - 70 * h), (uint8_t)(230 - 120 * h));
+				}
+			} else if (ph > 3.4f) { // smoke before it bursts
+				const float k = (ph - 3.4f) / 0.6f;
+				const V c = add(j.at, v(0, 40 + 60 * k, 0));
+				const V hr = mul(right, 50 + 30 * k), hu = mul(up, 50 + 30 * k);
+				quad(tGlow, add(sub(c, hr), hu), add(add(c, hr), hu), sub(add(c, hr), hu), sub(sub(c, hr), hu), 255, 110, 40, (uint8_t)(90 * k));
+			}
+		}
+		// falling bridges: standing 4 s, falling from the end a block every 0.15 s, gone 1.5 s, built again from the start
+		for (size_t i = 0; i < bridges.size(); i++) {
+			const Bridge& br = bridges[i];
+			const int n = (int)br.seg.size();
+			const float step = 0.15f, fallFor = 1.2f, stand = 4.0f, gone = 1.5f;
+			const float cyc = stand + n * step + gone + n * step;
+			const float ph = fmodf((float)now, cyc);
+			const V dir = v((br.b.x - br.a.x) / br.len, 0, (br.b.z - br.a.z) / br.len);
+			const float yaw = atan2f(dir.z, dir.x) * -1.0f, bl = br.len / n;
+			for (int k = 0; k < n; k++) {
+				V at = add(br.a, mul(dir, (k + 0.5f) * bl));
+				float drop = 0;
+				bool solid = true, seen = true;
+				const float fallAt = stand + (n - 1 - k) * step; // (from the end)
+				const float backAt = stand + n * step + gone + k * step; // (from the start)
+				if (ph >= fallAt && ph < backAt) {
+					solid = false;
+					const float t = ph - fallAt;
+					if (t < fallFor)
+						drop = 0.5f * 2500 * t * t;
+					else
+						seen = false;
+				}
+				if (ph >= backAt && ph < backAt + 0.12f) // rising back into place
+					drop = 300 * (1 - (ph - backAt) / 0.12f), solid = false;
+				if (solid)
+					place(br.seg[k], bodies, at, yaw);
+				else
+					bodies->hide(br.seg[k]);
+				at.y -= drop;
+				if (seen && !tooFar(at.x, at.z))
+					texBox(tBridge, tBridge, at, bl, kBridgeW, kBridgeT, yaw, 160, bl / 160, kBridgeW / 160);
+			}
+		}
+		const SmsModelApi* md = api().models;
+		if (!md->draw_textured)
+			return;
+		if (!tTop.empty())
+			md->draw_textured(&tTop[0], (int)tTop.size(), texLiftTop, SMS_BLEND_SOLID);
+		if (!tSide.empty())
+			md->draw_textured(&tSide[0], (int)tSide.size(), texLiftSide, SMS_BLEND_SOLID);
+		if (!tBridge.empty())
+			md->draw_textured(&tBridge[0], (int)tBridge.size(), texBridge, SMS_BLEND_SOLID);
+		if (!tFish.empty())
+			md->draw_textured(&tFish[0], (int)tFish.size(), texFish, SMS_BLEND_ALPHA);
+		if (!tGlow.empty())
+			md->draw_textured(&tGlow[0], (int)tGlow.size(), texGlow, SMS_BLEND_ADD);
+	}
+
 	// Campfires: where a level puts invisible coins named "Campfire N", a real fire: the game's own (its burning-fire
 	// effects, PARTICLE_MS_MAP_FIRE_A/B/C, as its EffectFire objects keep them every tick), and it burns Mario if he stands in it
 	struct Campfire { V at; SmsObject o; bool kept; };
@@ -7203,6 +7522,7 @@ struct ChristmasAdditions : sms::Mod {
 		quickGetUp(p);
 		floesTick(p);
 		firesTick(p);
+		hazardsTick(p);
 		static SmsObject found[160];
 		// Piantas
 		if (hats || clothes) {
@@ -7379,6 +7699,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
 		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
+		optionBool("level_hazards", "Moving lifts, jumping fish, fire jets, falling bridges where a level puts them", true);
 		optionBool("teleports", "Teleports where a level names invisible coins Teleport 1 and its exit", true);
 		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
 
@@ -7662,7 +7983,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

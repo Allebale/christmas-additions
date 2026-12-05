@@ -14,6 +14,12 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Gnomes**: markers named Gnome N are gnomes that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
 
+**Level hazards** (Super Mario Bros in Christmas Mountain has them all; the setting turns them off)
+- **Moving lifts**: invisible coins named Lift down N are columns of lifts going down and round again from the top. Mario rides them.
+- **Jumping fish**: Jumping fish N leap out of the water the way the coin is turned, and hurt Mario if they hit him.
+- **Fire jets**: Fire jet N burst into fire for 2 seconds of every 4, with a puff of smoke before. They burn Mario.
+- **Falling bridges**: a bridge from Falling bridge N to Falling bridge N end falls block by block, then builds itself again.
+
 **Settings**
 - **Draw distance of the game's own characters and enemies**: Piantas, Nokis and small enemies further than this from the camera are not drawn (Off by default). The NPC Draw Distance mod does the same on its own; with both loaded, this setting is used.
 
