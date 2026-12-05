@@ -1,5 +1,5 @@
 // NPC draw distance (the same code in NPC Draw Distance and Christmas Additions): the stage's own characters
-// (Piantas, Nokis) left undrawn while they are further than a set distance from the camera (across the
+// (Piantas, Nokis) and small enemies (Goombas, Strollin' Stus...; not bosses) left undrawn while they are further than a set distance from the camera (across the
 // ground), and drawn again when they come back within it. Their model drawn at nothing (actor->set_model_scale)
 // and what they wear left off (parts->hide_worn); they still walk and talk as before. Looked over 4 times a
 // second. A character the mod using this draws itself (`skip`) is left alone.
@@ -81,7 +81,7 @@ struct NpcDrawDistance {
 		    !api->game->object_position)
 			return false;
 		static SmsObject found[512];
-		int n = api->actor->near(&eye, 1.0e6f, SMS_ACTOR_FLAG_CHARACTER, found, 512);
+		int n = api->actor->near(&eye, 1.0e6f, SMS_ACTOR_FLAG_CHARACTER | SMS_ACTOR_FLAG_SMALL_ENEMY, found, 512);
 		if (n > 512)
 			n = 512;
 		const float d2 = distance * distance;

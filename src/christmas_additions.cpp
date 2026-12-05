@@ -5992,7 +5992,7 @@ struct ChristmasAdditions : sms::Mod {
 	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
 	// teleports a level places (teleports.h; the same as the Teleport Markers mod's, which does them when it's loaded)
 	Teleports teleports;
-	// the game's own characters left undrawn far from the camera (npc_draw_distance.h; the same as the NPC Draw
+	// the game's own characters and small enemies left undrawn far from the camera (npc_draw_distance.h; the same as the NPC Draw
 	// Distance mod's, which leaves it to this one when both are loaded: this one draws Santa hats on them)
 	NpcDrawDistance npcView;
 	void npcViewTick(const SmsCamera* cam)
@@ -7256,7 +7256,7 @@ struct ChristmasAdditions : sms::Mod {
 			for (int i = 0; i < n; i++) {
 				Ball b;
 				b.obj = found[i];
-				if (!named(b.obj, kDango) || !parts->joint(b.obj, "body", b.m))
+				if (npcView.hidden(b.obj) || !named(b.obj, kDango) || !parts->joint(b.obj, "body", b.m))
 					continue;
 				V up     = v(b.m[0][0], b.m[1][0], b.m[2][0]); // the joint's x axis, scaled as the model is
 				float sc = sqrtf(dot(up, up));
@@ -7354,7 +7354,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
 		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 8, 0, 60, 2);
-		optionNumber("npc_draw_distance", "Draw distance of the game's own characters (thousands, 0 all)", 0, 0, 60, 1);
+		optionNumber("npc_draw_distance", "Draw distance of the game's own characters and enemies (thousands, 0 all)", 0, 0, 60, 1);
 		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", false);
 		optionBool("quick_get_up", "Mario gets up faster after being knocked down", true);
 		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);

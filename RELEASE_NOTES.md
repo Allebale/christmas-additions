@@ -15,7 +15,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
 
 **Settings**
-- **Draw distance of the game's own characters**: Piantas and Nokis further than this from the camera are not drawn (Off by default). The NPC Draw Distance mod does the same on its own; with both loaded, this setting is used.
+- **Draw distance of the game's own characters and enemies**: Piantas, Nokis and small enemies further than this from the camera are not drawn (Off by default). The NPC Draw Distance mod does the same on its own; with both loaded, this setting is used.
 
 **Fixes**
 - Gingerbread men, gnomes and bauble Bob-ombs stop at edges, and fall off instead of walking on air.
