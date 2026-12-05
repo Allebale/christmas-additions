@@ -14,6 +14,9 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Gnomes**: markers named Gnome N are gnomes that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
 
+**Settings**
+- **Draw distance of the game's own characters**: Piantas and Nokis further than this from the camera are not drawn (Off by default). The NPC Draw Distance mod does the same on its own; with both loaded, this setting is used.
+
 **Fixes**
 - Gingerbread men, gnomes and bauble Bob-ombs stop at edges, and fall off instead of walking on air.
 - A gingerbread man's push no longer counts as Mario jumping on him, so pushes no longer kill them.

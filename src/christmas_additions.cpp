@@ -20,6 +20,7 @@
 // Without api->parts the mod does nothing and says so in the log.
 #include <sms_mod.hpp>
 #include "teleports.h"
+#include "npc_draw_distance.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -5991,6 +5992,20 @@ struct ChristmasAdditions : sms::Mod {
 	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
 	// teleports a level places (teleports.h; the same as the Teleport Markers mod's, which does them when it's loaded)
 	Teleports teleports;
+	// the game's own characters left undrawn far from the camera (npc_draw_distance.h; the same as the NPC Draw
+	// Distance mod's, which leaves it to this one when both are loaded: this one draws Santa hats on them)
+	NpcDrawDistance npcView;
+	void npcViewTick(const SmsCamera* cam)
+	{
+		if (!cam)
+			return;
+		const int k = setting("npc_draw_distance", 0);
+		if (npcView.tick(&api(), k * 1000.0f, cam->position, api().core->time(), [this](SmsObject o) {
+			    return o == santaObj || isDeer(o) || isElf(o) || o == hkGoalieObj[0] || o == hkGoalieObj[1];
+		    }))
+			for (size_t i = 0; i < npcView.shown.size(); i++)
+				bare.erase(npcView.shown[i]); // its own hat back on with the rest: left off again for the Santa hat
+	}
 	bool teleportMod() const { return api().core && api().core->is_loaded && api().core->is_loaded("teleport-markers"); }
 	float hkBoostCool = 0;
 	float hkCharge = 0, hkStamina = 2.0f, hkLunge = 0, hkTackleCool = 0, hkMarioDown = 0;
@@ -7164,6 +7179,7 @@ struct ChristmasAdditions : sms::Mod {
 			cam.size = sizeof cam;
 			bool camOk = SMS_API_HAS(&api(), camera) && api().camera->get(&cam) && cam.valid;
 			viewUpdate(camOk ? &cam : nullptr);
+			npcViewTick(camOk ? &cam : nullptr);
 			rudolph(camOk ? &cam : nullptr);
 			santa();
 			drawSnowballs();
@@ -7196,7 +7212,7 @@ struct ChristmasAdditions : sms::Mod {
 			for (int i = 0; i < n; i++) {
 				SmsObject o = found[i];
 				float m[3][4];
-				if (o == santaObj || isDeer(o) || isElf(o) || !named(o, kMonte) || !parts->joint(o, "kubi", m))
+				if (o == santaObj || isDeer(o) || isElf(o) || npcView.hidden(o) || !named(o, kMonte) || !parts->joint(o, "kubi", m))
 					continue;
 				// an elf's Pianta that came as another handle (the picnic's showed a Pianta in a Santa hat over their
 				// elf, Allebale): found by where it stands, hidden as the elf's own is, and kept as the elf's from now on
@@ -7338,6 +7354,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
 		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
 		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 8, 0, 60, 2);
+		optionNumber("npc_draw_distance", "Draw distance of the game's own characters (thousands, 0 all)", 0, 0, 60, 1);
 		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", false);
 		optionBool("quick_get_up", "Mario gets up faster after being knocked down", true);
 		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
@@ -7636,7 +7653,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (coinsSeen[i].o == e.item)
 					coinsSeen[i].taken = true;
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { teleports.stageLoaded(); });
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { teleports.stageLoaded(), npcView.stageLoaded(); });
 		on<SmsEvTick>(SMS_EV_TICK, [this](SmsEvTick&) {
 			if (teleportMod() || !setting("teleports", 1))
 				return;
