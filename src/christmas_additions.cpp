@@ -7302,7 +7302,7 @@ struct ChristmasAdditions : sms::Mod {
 	struct LiftCol { V at; std::vector<SmsBody> b; std::vector<float> lastTop; };
 	struct Fish { V at, dir; float phase; bool wet; };
 	struct Jet { V at; float phase; bool was; };
-	struct Bridge { V a, b; std::vector<SmsBody> seg; float len; int n; double trig, rest; bool hasAxe, gateOpen; V axe, gateAt; SmsBody gate; };
+	struct Bridge { V a, b; std::vector<SmsBody> seg; float len; int n; double trig, rest; bool hasAxe, gateOpen; V axe, gateAt; SmsBody gate; int fallen; };
 	std::vector<LiftCol> lifts;
 	std::vector<Fish> fishes;
 	std::vector<Jet> jets;
@@ -7448,7 +7448,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (!marker(name, end))
 					continue;
 				Bridge br;
-				br.a = at, br.b = end, br.trig = -1, br.rest = 0, br.gate = 0, br.gateOpen = false;
+				br.a = at, br.b = end, br.trig = -1, br.rest = 0, br.gate = 0, br.gateOpen = false, br.fallen = 0;
 				// an axe: the bridge falls only when Mario touches it; a gate (a box from "... gate" to "... gate corner")
 				// solid till then
 				snprintf(name, sizeof name, "Falling bridge %d axe", i);
@@ -7696,6 +7696,15 @@ struct ChristmasAdditions : sms::Mod {
 					place(br.gate, bodies, br.gateAt, 0);
 			}
 			const float ph = br.trig < 0 ? -1.0f : (float)(now - br.trig);
+			{ // a crumbling block's sound as each one goes
+				const int fallen = ph < shake ? 0 : std::min(n, (int)((ph - shake) / step) + 1);
+				if (fallen > br.fallen && ph < shake + n * step + 0.1f) {
+					const float bl0 = br.len / n;
+					const V dir0 = v((br.b.x - br.a.x) / br.len, 0, (br.b.z - br.a.z) / br.len);
+					sound(0x3878, add(br.a, mul(dir0, (fallen - 0.5f) * bl0)));
+				}
+				br.fallen = ph < 0 ? 0 : fallen;
+			}
 			const V dir = v((br.b.x - br.a.x) / br.len, 0, (br.b.z - br.a.z) / br.len);
 			const float yaw = atan2f(dir.z, dir.x) * -1.0f, bl = br.len / n;
 			for (int k = 0; k < n; k++) {
@@ -7857,8 +7866,8 @@ struct ChristmasAdditions : sms::Mod {
 				if (b.state == 1 && has && was >= fl - 1 && b.at.y <= fl && fl > b.home.y - 150)
 					b.at.y = fl, b.vy = 0; // landed
 			}
-			if (b.state == 1 && b.at.y < b.home.y - 140)
-				b.state = 2, sound(0x3867, b.at); // off the bridge: down into the lava
+			if (b.state == 1 && b.at.y < b.home.y - 140) // off the bridge: down into the lava, crying out
+				b.state = 2, sound(0x89AC, b.at), sound(0x89A6, b.at);
 			if (b.state == 2 && b.at.y < b.home.y - 330) {
 				b.state = 3, b.endT = 1.2f;
 				sound(0x3867, b.at);
@@ -7887,7 +7896,7 @@ struct ChristmasAdditions : sms::Mod {
 						const float l = sqrtf(to.x * to.x + to.z * to.z);
 						Fireball f = {mouth, l > 1 ? mul(to, 720 / l) : mul(fwd, 720), 4.5f, p.position.y + 70};
 						fireballs.push_back(f);
-						sound(0x3867, mouth);
+						sound(0x89A2, mouth), sound(0x3867, mouth);
 					}
 				}
 			}
