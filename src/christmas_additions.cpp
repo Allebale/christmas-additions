@@ -7843,6 +7843,9 @@ struct ChristmasAdditions : sms::Mod {
 	struct BrickSeen { SmsObject o; V at; float half; };
 	std::vector<BrickSeen> bricks;
 	double brickLook = -10;
+	float climbT = -1;
+	double climbStart = 0;
+	V climbFrom = {0, 0, 0}, climbTo = {0, 0, 0};
 	static constexpr uint32_t kBrickBlockType = 0x400002C2;
 	float brickHalf(V at)
 	{
@@ -7888,6 +7891,47 @@ struct ChristmasAdditions : sms::Mod {
 				bricks.push_back(b);
 			}
 		}
+		// pulling himself up onto one he jumped at (Allebale: he would not grab the small bricks' edges)
+		if (climbT >= 0 && player().set_position) {
+			climbT = (float)(api().core->time() - climbStart);
+			const float k1 = fminf(1, climbT / 0.12f), k2 = fmaxf(0, fminf(1, (climbT - 0.12f) / 0.1f));
+			SmsVec3 at = {climbFrom.x + (climbTo.x - climbFrom.x) * k2, climbFrom.y + (climbTo.y + 4 - climbFrom.y) * k1,
+			              climbFrom.z + (climbTo.z - climbFrom.z) * k2};
+			player().set_position(&at);
+			if (player().set_velocity) {
+				SmsVec3 still = {0, 0, 0};
+				player().set_velocity(&still);
+			}
+			if (player().set_fall_start)
+				player().set_fall_start(climbTo.y);
+			if (k2 >= 1)
+				climbT = -1;
+			return;
+		}
+		if ((p.status & 0x800) != 0 && p.velocity.y < 30 && p.on_yoshi == 0)
+			for (size_t i = 0; i < bricks.size(); i++) {
+				const BrickSeen& b = bricks[i];
+				const float h = b.half, top = b.at.y + h, ox = p.position.x - b.at.x, oz = p.position.z - b.at.z;
+				const bool sideX = fabsf(ox) > h - 5 && fabsf(ox) < h + 70 && fabsf(oz) < h + 10;
+				const bool sideZ = fabsf(oz) > h - 5 && fabsf(oz) < h + 70 && fabsf(ox) < h + 10;
+				if (!(sideX || sideZ) || p.position.y < top - 175 || p.position.y > top - 15)
+					continue;
+				const float fy = p.yaw * kPi / 180, fx = sinf(fy), fz = cosf(fy);
+				const float tx = sideX ? -ox : 0, tz = sideZ ? -oz : 0, tl = sqrtf(tx * tx + tz * tz);
+				if (tl < 1 || (fx * tx + fz * tz) / tl < 0.5f)
+					continue; // (only one he faces)
+				bool covered = false; // (another brick on top of it: no edge there)
+				for (size_t k = 0; k < bricks.size() && !covered; k++)
+					covered = k != i && fabsf(bricks[k].at.x - b.at.x) < h && fabsf(bricks[k].at.z - b.at.z) < h &&
+					          fabsf(bricks[k].at.y - (b.at.y + 2 * h)) < h;
+				if (covered || (api().actor->flags(b.o) & SMS_ACTOR_FLAG_DEAD))
+					continue;
+				const float in = fmaxf(0, h - 25);
+				climbFrom = v(p.position.x, p.position.y, p.position.z);
+				climbTo   = v(b.at.x + fmaxf(-in, fminf(in, ox)), top, b.at.z + fmaxf(-in, fminf(in, oz)));
+				climbT    = 0, climbStart = api().core->time();
+				return;
+			}
 		const bool rising = (p.status & 0x800) != 0 && p.velocity.y > 0;
 		for (size_t i = 0; i < bricks.size();) {
 			BrickSeen& b = bricks[i];
@@ -8238,7 +8282,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
 		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
 		optionBool("level_hazards", "Lifts, fish, fire jets, falling bridges and Bowser where a level puts them", true);
-		optionBool("brick_blocks", "Brick blocks break more easily from below and give the coins on top of them", true);
+		optionBool("brick_blocks", "Brick blocks break easily from below, give their coins, Mario climbs onto them", true);
 		optionBool("teleports", "Teleports where a level names invisible coins Teleport 1 and its exit", true);
 		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
 
@@ -8525,7 +8569,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

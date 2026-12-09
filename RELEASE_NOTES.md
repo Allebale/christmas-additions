@@ -22,7 +22,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Bowser**: an invisible coin named Bowser N is a Bowser of the mod's own (not the game's boss). He paces, hops, breathes fireballs at Mario and hurts to touch, and only falling into the lava beats him: stand him on a falling bridge.
 
 **Brick blocks** (a setting, On)
-- The game's brick blocks break when Mario's head only just reaches them from below, and a broken brick gives Mario the coins on top of it.
+- The game's brick blocks break when Mario's head only just reaches them from below, a broken brick gives Mario the coins on top of it, and Mario pulls himself up onto a brick he jumps at.
 
 **Music by section**
 - A level can play music of its own in each part of it: invisible coins named Music name and Music name corner mark a box, and the track music/name.ogg plays while Mario is in it. Super Mario Bros in Christmas Mountain has its own 8-bit track for its sections.

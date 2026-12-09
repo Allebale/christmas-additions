@@ -90,7 +90,7 @@ Next, in order:
   pictures from the level (hazard_pictures.h). The level's own lifts and bridge were cut out of its models.
   "Bowser N" (Dec 9, under level_hazards): a Bowser of the mod's own (2 models, fireballs as glow), on the falling bridge;
   only falling into lava beats him. Brick blocks (option "brick_blocks", On): actor->send breaks one when Mario's head
-  nears it from below, and the coins on a broken one go to Mario. Bodies destroyed at each STAGE_LOADED (old ones stayed
+  nears it from below, and the coins on a broken one go to Mario; jumping at one's side (facing it, feet 15-175 under its top) pulls him up onto it (Allebale: he would not grab their edges). Bodies destroyed at each STAGE_LOADED (old ones stayed
   solid after a life lost: same collision address).
 
 - **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
