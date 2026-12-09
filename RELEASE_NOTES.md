@@ -19,14 +19,19 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Jumping fish**: Jumping fish N leap out of the water the way the coin is turned, and hurt Mario if they hit him.
 - **Fire jets**: Fire jet N burst into fire for 1.5 seconds one after another, then all go out together long enough to walk past. They burn Mario.
 - **Falling bridges**: a bridge from Falling bridge N to Falling bridge N end falls block by block, then builds itself again.
+- **Bowser**: an invisible coin named Bowser N is a Bowser of the mod's own (not the game's boss). He paces, hops, breathes fireballs at Mario and hurts to touch, and only falling into the lava beats him: stand him on a falling bridge.
+
+**Brick blocks** (a setting, On)
+- The game's brick blocks break when Mario's head only just reaches them from below, and a broken brick gives Mario the coins on top of it.
 
 **Music by section**
-- A level can play music of its own in each part of it: invisible coins named Music name and Music name corner mark a box, and the track music/name.ogg plays while Mario is in it. Super Mario Bros in Christmas Mountain has its own 8-bit track for each of its 8 sections.
+- A level can play music of its own in each part of it: invisible coins named Music name and Music name corner mark a box, and the track music/name.ogg plays while Mario is in it. Super Mario Bros in Christmas Mountain has its own 8-bit track for its sections.
 
 **Settings**
 - **Draw distance of the game's own characters and enemies**: Piantas, Nokis and small enemies further than this from the camera are not drawn (Off by default). The NPC Draw Distance mod does the same on its own; with both loaded, this setting is used.
 
 **Fixes**
+- Lifts and falling bridges no longer leave solid blocks in the air after Mario loses a life (Mario stood on nothing there).
 - Gingerbread men, gnomes and bauble Bob-ombs stop at edges, and fall off instead of walking on air.
 - A gingerbread man's push no longer counts as Mario jumping on him, so pushes no longer kill them.
 - Santa is found even when his level loads slowly; before, his Pianta could stand there with no Santa.

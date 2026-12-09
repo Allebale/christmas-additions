@@ -1303,6 +1303,96 @@ void deerTail(Mesh& m)
 	ellipsoid(m, v(0, -18, -10), 18, 30, 12, kDeerPale, 10, 7);
 	ellipsoid(m, v(0, -4, -6), 14, 14, 9, kDeerFur, 8, 5);
 }
+// Bowser (the mod's own enemy, "Bowser N"): his own frame x right, y up, z the way he looks, the ground at y 0; the
+// head a mesh of its own about its neck joint (kBowserNeck in the body's frame)
+const Rgb kBwSkin = {232, 168, 48}, kBwBelly = {250, 224, 146}, kBwShell = {38, 142, 58}, kBwRim = {246, 240, 222},
+          kBwSpike = {250, 248, 240}, kBwHair = {222, 70, 30}, kBwBand = {44, 40, 44}, kBwSnout = {244, 196, 96};
+const V kBowserNeck = {0, 238, 42};
+static V bwShellPoint(float up, float side, float out) // a point out from the shell's middle, `up` and `side` degrees
+{
+	const float e = up * kPi / 180, a = side * kPi / 180;
+	const V d = v(sinf(a) * cosf(e), sinf(e), -cosf(a) * cosf(e));
+	return v(d.x * (92 + out), 165 + d.y * (98 + out), -40 + d.z * (72 + out));
+}
+void bowserBody(Mesh& m)
+{
+	std::vector<V> c;
+	std::vector<float> r;
+	for (int s = -1; s <= 1; s += 2) {
+		m.cylinder(v(s * 52.0f, 105, 0), v(s * 60.0f, 22, 8), 36, 30, kBwSkin, 12);   // legs
+		ellipsoid(m, v(s * 62.0f, 15, 24), 34, 17, 44, kBwSkin, 12, 7);              // feet
+		for (int o = -1; o <= 1; o++)
+			m.cylinder(v(s * 62.0f + o * 16, 12, 58), v(s * 62.0f + o * 16, 6, 78), 7, 1, kBwSpike, 6); // toe claws
+		c.clear(), r.clear();                                                         // arms
+		c.push_back(v(s * 76.0f, 198, 18)), r.push_back(26);
+		c.push_back(v(s * 102.0f, 162, 44)), r.push_back(21);
+		c.push_back(v(s * 94.0f, 136, 78)), r.push_back(18);
+		m.tube(c, r, kBwSkin, 12);
+		m.sphere(v(s * 94.0f, 134, 86), 22, kBwSkin, 10, 7);                         // hands
+		for (int o = -1; o <= 1; o++)
+			m.cylinder(v(s * 94.0f + o * 11, 128, 100), v(s * 94.0f + o * 12, 120, 116), 6, 1, kBwSpike, 6);
+		m.cylinder(v(s * 98.0f, 150, 58), v(s * 96.0f, 142, 70), 27, 27, kBwBand, 12); // spiked cuffs
+		for (int k = 0; k < 3; k++) {
+			const float a = (k * 120.0f + 30) * kPi / 180;
+			const V b = v(s * 97.0f + 26 * cosf(a), 146 + 26 * sinf(a), 64);
+			m.cylinder(b, v(s * 97.0f + 42 * cosf(a), 146 + 42 * sinf(a), 64), 6, 1, kBwSpike, 6);
+		}
+	}
+	ellipsoid(m, v(0, 150, 2), 82, 92, 68, kBwSkin, 16, 10);                          // the body
+	ellipsoid(m, v(0, 142, 40), 64, 82, 38, kBwBelly, 14, 9);                         // the belly
+	for (int k = 0; k < 4; k++)                                                        // its ridges
+		ellipsoid(m, v(0, 92 + k * 32.0f, 70 - fabsf(k - 1.5f) * 5), 54 - fabsf(k - 1.5f) * 8, 5, 10, Rgb{226, 196, 118}, 10, 4);
+	ellipsoid(m, v(0, 165, -40), 92, 98, 72, kBwShell, 18, 11);                       // the shell
+	c.clear(), r.clear();                                                              // its white rim
+	for (int i = 0; i <= 28; i++) {
+		const float a = 2 * kPi * i / 28;
+		c.push_back(v(96 * cosf(a), 165 + 102 * sinf(a), -8 + 10 * sinf(a))), r.push_back(13);
+	}
+	c.back() = c[0];
+	m.tube(c, r, kBwRim, 8, false);
+	static const float spikes[][2] = {{48, 0}, {15, 0}, {-20, 0}, {30, -52}, {30, 52}, {-4, -48}, {-4, 48}, {62, -40}, {62, 40}};
+	for (size_t k = 0; k < sizeof spikes / sizeof spikes[0]; k++) {
+		const V b = bwShellPoint(spikes[k][0], spikes[k][1], -6), t = bwShellPoint(spikes[k][0], spikes[k][1], 58);
+		m.cylinder(b, t, 19, 1.5f, kBwSpike, 10);
+		const V rim = bwShellPoint(spikes[k][0], spikes[k][1], 2);
+		m.sphere(rim, 21, kBwRim, 10, 4);
+	}
+	c.clear(), r.clear();                                                              // the tail
+	c.push_back(v(0, 100, -70)), r.push_back(30);
+	c.push_back(v(0, 72, -140)), r.push_back(20);
+	c.push_back(v(0, 48, -196)), r.push_back(6);
+	m.tube(c, r, kBwSkin, 10);
+	m.cylinder(v(0, 96, -120), v(0, 120, -132), 9, 1, kBwSpike, 6);
+	m.cylinder(v(0, 72, -165), v(0, 92, -176), 7, 1, kBwSpike, 6);
+	m.cylinder(v(0, 214, 10), add(kBowserNeck, v(0, 8, 6)), 42, 38, kBwSkin, 12);       // the neck
+}
+void bowserHead(Mesh& m)
+{
+	ellipsoid(m, v(0, 30, 8), 58, 52, 58, kBwSkin, 16, 10);                           // the skull
+	ellipsoid(m, v(0, 18, 60), 48, 32, 46, kBwSnout, 14, 9);                          // the snout
+	ellipsoid(m, v(0, 30, 100), 27, 17, 15, Rgb{232, 160, 56}, 10, 6);                 // the nose
+	ellipsoid(m, v(0, -12, 56), 44, 15, 40, kBwBelly, 12, 7);                         // the jaw
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(s * 12.0f, 36, 112), 5, Rgb{60, 30, 20}, 6, 4);                   // nostrils
+		m.cylinder(v(s * 30.0f, 4, 82), v(s * 30.0f, -12, 86), 7, 1, kBwSpike, 6);    // fangs
+		m.cylinder(v(s * 15.0f, 6, 92), v(s * 15.0f, -6, 95), 5, 1, kBwSpike, 6);
+		ellipsoid(m, v(s * 25.0f, 56, 50), 13, 16, 9, kWhite, 10, 6);                // eyes
+		m.sphere(v(s * 24.0f, 54, 57), 7, Rgb{150, 28, 20}, 8, 5);
+		m.sphere(v(s * 24.0f, 54, 61), 3.5f, kCoal, 6, 4);
+		ellipsoid(m, v(s * 27.0f, 73, 50), 19, 6, 9, kBwHair, 10, 5);                // brows
+		std::vector<V> c;
+		std::vector<float> r;
+		c.push_back(v(s * 34.0f, 66, 2)), r.push_back(15);                          // horns
+		c.push_back(v(s * 62.0f, 96, -10)), r.push_back(10);
+		c.push_back(v(s * 72.0f, 132, -32)), r.push_back(2);
+		m.tube(c, r, kBwSpike, 10);
+		ellipsoid(m, v(s * 30.0f, 66, -32), 22, 24, 28, kBwHair, 10, 6);             // hair
+	}
+	ellipsoid(m, v(0, 80, -12), 36, 22, 42, kBwHair, 12, 7);
+	ellipsoid(m, v(0, 62, -46), 32, 32, 26, kBwHair, 12, 7);
+	for (int k = 0; k < 5; k++) // spiky locks up and back
+		m.cylinder(v((k - 2) * 14.0f, 86, -18 - k % 2 * 12.0f), v((k - 2) * 20.0f, 128 - abs(k - 2) * 10.0f, -60 - k % 2 * 10.0f), 13, 1, kBwHair, 7);
+}
 // Santa's elves (the mod's own friendly NPCs, where a level puts NPCs named "Elf N", or "Sitting elf N" on a
 // seat): Mario's size, a tunic with a zigzag hem, a black belt with a gold buckle, red and white striped
 // stockings, curly-toed shoes with bells, a zigzag collar; a head of its own (it turns and nods) with pointed
@@ -7356,7 +7446,8 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				bridges.push_back(br);
 			}
-		if (!lifts.empty() || !fishes.empty() || !jets.empty() || !bridges.empty()) {
+		bowsersLook();
+		if (!lifts.empty() || !fishes.empty() || !jets.empty() || !bridges.empty() || !bowsers.empty()) {
 			hazardLooks = 99;
 			info("level hazards: %d lift columns, %d fish, %d fire jets, %d falling bridges", (int)lifts.size(), (int)fishes.size(),
 			     (int)jets.size(), (int)bridges.size());
@@ -7403,7 +7494,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		}
 		hazardsLook();
-		if (lifts.empty() && fishes.empty() && jets.empty() && bridges.empty())
+		if (lifts.empty() && fishes.empty() && jets.empty() && bridges.empty() && bowsers.empty())
 			return;
 		hazardTextures();
 		const double now = api().core->time();
@@ -7425,7 +7516,7 @@ struct ChristmasAdditions : sms::Mod {
 				c.lastTop[k]    = at.y;
 				// (by where he is, over it and at its top of last tick: the game's ground of his may be another's)
 				const bool over = fabsf(p.position.x - at.x) < kLiftW / 2 + 10 && fabsf(p.position.z - at.z) < kLiftD / 2 + 10;
-				const bool onIt = over && (p.status & 0x800) == 0 && p.velocity.y <= 0.5f && p.position.y <= was + 6 && p.position.y >= was - 30 && was - at.y < 50;
+				const bool onIt = over && (p.status & 0x800) == 0 && p.velocity.y <= 0.5f && p.position.y <= was + 6 && p.position.y >= was - 30 && fabsf(was - at.y) < 50;
 				if (onIt && player().set_position) {
 					SmsVec3 to = {p.position.x, at.y, p.position.z};
 					player().set_position(&to);
@@ -7530,6 +7621,7 @@ struct ChristmasAdditions : sms::Mod {
 					texBox(tBridge, tBridge, at, bl, kBridgeW, kBridgeT, yaw, 160, bl / 160, kBridgeW / 160);
 			}
 		}
+		bowsersTick(p, cam, tGlow);
 		const SmsModelApi* md = api().models;
 		if (!md->draw_textured)
 			return;
@@ -7543,6 +7635,307 @@ struct ChristmasAdditions : sms::Mod {
 			md->draw_textured(&tFish[0], (int)tFish.size(), texFish, SMS_BLEND_ALPHA);
 		if (!tGlow.empty())
 			md->draw_textured(&tGlow[0], (int)tGlow.size(), texGlow, SMS_BLEND_ADD);
+	}
+
+	// Bowser ("level_hazards"): where a level puts an invisible coin named "Bowser N", a Bowser of the mod's own (not
+	// the game's boss): he wakes when Mario comes within 2200, turns to him, paces and hops, breathes a fireball at
+	// him every 3 s, and hurts him to touch. Nothing else beats him: he falls when the ground goes from under him (a
+	// falling bridge) and is gone in the lava below (gone till the stage loads again).
+	struct BowserE {
+		V home, at;
+		float yaw, vy, phase, fireT, mouth, hopT;
+		int state; // 0 asleep, 1 awake, 2 falling to his end, 3 gone
+		float endT;
+	};
+	struct Fireball { V at, vel; float life, ty; };
+	std::vector<BowserE> bowsers;
+	std::vector<Fireball> fireballs;
+	SmsMesh bowserMesh[2] = {0, 0};
+	double bowserClock = -1;
+	void bowsersLook()
+	{
+		if (!bowsers.empty())
+			return;
+		char name[40];
+		V at;
+		for (int i = 1; i <= 8; i++) {
+			snprintf(name, sizeof name, "Bowser %d", i);
+			if (!marker(name, at))
+				continue;
+			BowserE b;
+			memset(&b, 0, sizeof b);
+			b.home = b.at = at, b.yaw = objectYaw(at) * kPi / 180, b.phase = i * 1.7f, b.fireT = 1.5f, b.hopT = 3 + i;
+			bowsers.push_back(b);
+		}
+		if (!bowsers.empty())
+			info("%d Bowser here", (int)bowsers.size());
+	}
+	bool groundAt(V at, float& floor)
+	{
+		SmsGround g;
+		memset(&g, 0, sizeof g);
+		g.size = sizeof g;
+		SmsVec3 q = {at.x, at.y + 80, at.z};
+		if (!game().ground || !game().ground(&q, &g))
+			return false;
+		floor = g.floor;
+		return true;
+	}
+	void bowsersTick(const SmsPlayer& p, const SmsCamera* cam, std::vector<SmsTexCorner>& glow)
+	{
+		if (bowsers.empty())
+			return;
+		const double now = api().core->time();
+		float dt = bowserClock < 0 ? 0.0f : (float)(now - bowserClock);
+		bowserClock = now;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		if (!bowserMesh[0] && api().models->create) {
+			Mesh m[2];
+			bowserBody(m[0]), bowserHead(m[1]);
+			for (int k = 0; k < 2; k++)
+				bowserMesh[k] = api().models->create(handle(), &m[k].corners[0], (int)m[k].corners.size());
+			if (!bowserMesh[1])
+				warn("too few models left for Bowser (the game keeps 64 for all mods)");
+		}
+		const float scale = 0.9f;
+		for (size_t i = 0; i < bowsers.size(); i++) {
+			BowserE& b = bowsers[i];
+			if (b.state == 3)
+				continue;
+			const float dx = p.position.x - b.at.x, dz = p.position.z - b.at.z, dist = sqrtf(dx * dx + dz * dz);
+			if (b.state == 0) {
+				float fl;
+				if (dist < 2200 && fabsf(p.position.y - b.home.y) < 1200 && groundAt(b.home, fl) && fabsf(fl - b.home.y) < 40)
+					b.state = 1, b.at = b.home, b.vy = 0, b.at.y = fl;
+				else
+					continue;
+			}
+			if (b.state == 1) {
+				// turns to Mario
+				float a = atan2f(dx, dz) - b.yaw;
+				while (a > kPi) a -= 2 * kPi;
+				while (a < -kPi) a += 2 * kPi;
+				b.yaw += fmaxf(-2.5f * dt, fminf(2.5f * dt, a));
+				// paces back and forth by his place, and hops now and then
+				b.phase += dt;
+				const float tx = b.home.x + 160 * sinf(b.phase * 0.7f), tz = b.home.z + 60 * sinf(b.phase * 0.45f);
+				b.at.x += fmaxf(-130 * dt, fminf(130 * dt, tx - b.at.x));
+				b.at.z += fmaxf(-130 * dt, fminf(130 * dt, tz - b.at.z));
+			}
+			// falls where nothing holds him up
+			float fl = -1e9f;
+			const bool has = groundAt(b.at, fl);
+			const bool onGround = has && b.vy <= 0 && b.at.y <= fl + 3 && b.at.y >= fl - 40;
+			if (b.state == 1 && onGround) {
+				b.at.y = fl, b.vy = 0;
+				b.hopT -= dt;
+				if (b.hopT <= 0)
+					{ unsigned seed = (unsigned)(i * 31 + (int)(now * 7)); b.vy = 650, b.hopT = 4 + frand(seed) * 3; }
+			}
+			if (!(b.state == 1 && onGround && b.vy == 0)) {
+				b.vy -= 2600 * dt;
+				const float was = b.at.y;
+				b.at.y += b.vy * dt;
+				if (b.state == 1 && has && was >= fl - 1 && b.at.y <= fl && fl > b.home.y - 150)
+					b.at.y = fl, b.vy = 0; // landed
+			}
+			if (b.state == 1 && b.at.y < b.home.y - 140)
+				b.state = 2, sound(0x3867, b.at); // off the bridge: down into the lava
+			if (b.state == 2 && b.at.y < b.home.y - 330) {
+				b.state = 3, b.endT = 1.2f;
+				sound(0x3867, b.at);
+				info("Bowser fell into the lava");
+			}
+			// hurts to touch
+			if (b.state == 1) {
+				const float dy = p.position.y - b.at.y;
+				if (dist < 115 && dy > -60 && dy < 280)
+					hazardHit(p, b.at);
+			}
+			// his fire: a fireball every 3 s at Mario, out of his mouth, its glow there a moment first
+			V fwd = v(sinf(b.yaw), 0, cosf(b.yaw)), right = v(cosf(b.yaw), 0, -sinf(b.yaw)), up = v(0, 1, 0);
+			const V neck = add(b.at, mul(add(add(mul(right, kBowserNeck.x), mul(up, kBowserNeck.y)), mul(fwd, kBowserNeck.z)), scale));
+			const V mouth = add(neck, mul(add(mul(fwd, 100), mul(up, 10)), scale));
+			if (b.state == 1) {
+				b.fireT -= dt;
+				if (b.fireT < 0.5f)
+					b.mouth = fminf(1, b.mouth + dt * 3);
+				else
+					b.mouth = fmaxf(0, b.mouth - dt * 3);
+				if (b.fireT <= 0) {
+					b.fireT = 3.0f;
+					if (dist < 2600 && fireballs.size() < 24) {
+						const V to = v(p.position.x - mouth.x, 0, p.position.z - mouth.z);
+						const float l = sqrtf(to.x * to.x + to.z * to.z);
+						Fireball f = {mouth, l > 1 ? mul(to, 720 / l) : mul(fwd, 720), 4.5f, p.position.y + 70};
+						fireballs.push_back(f);
+						sound(0x3867, mouth);
+					}
+				}
+			}
+			// drawn: the body waddling as he walks, the head up a little as he breathes fire
+			const float bob = b.state == 1 ? fabsf(sinf(b.phase * 4.4f)) * 6 : 0, roll = b.state == 1 ? 0.05f * sinf(b.phase * 4.4f) : 0.3f;
+			const float cr = cosf(roll), sr = sinf(roll);
+			const V r2 = add(mul(right, cr), mul(up, -sr)), u2 = add(mul(up, cr), mul(right, sr));
+			const V base = add(b.at, v(0, bob, 0));
+			const float bm[3][4] = {{r2.x * scale, u2.x * scale, fwd.x * scale, base.x}, {r2.y * scale, u2.y * scale, fwd.y * scale, base.y},
+			                        {r2.z * scale, u2.z * scale, fwd.z * scale, base.z}};
+			draw(bowserMesh[0], bm);
+			const float pitch = 0.35f * b.mouth + 0.04f * sinf(b.phase * 2.2f), cp = cosf(pitch), sp = sinf(pitch);
+			const V hf = add(mul(fwd, cp), mul(u2, sp)), hu = add(mul(u2, cp), mul(fwd, -sp));
+			const V nk = add(base, mul(add(add(mul(r2, kBowserNeck.x), mul(u2, kBowserNeck.y)), mul(fwd, kBowserNeck.z)), scale));
+			const float hm[3][4] = {{r2.x * scale, hu.x * scale, hf.x * scale, nk.x}, {r2.y * scale, hu.y * scale, hf.y * scale, nk.y},
+			                        {r2.z * scale, hu.z * scale, hf.z * scale, nk.z}};
+			draw(bowserMesh[1], hm);
+			if (cam && b.mouth > 0.05f) { // a glow in his mouth
+				const V cr2 = norm(v(cam->view[0][0], cam->view[0][1], cam->view[0][2])), cu = norm(v(cam->view[1][0], cam->view[1][1], cam->view[1][2]));
+				const float sz = 40 * b.mouth;
+				quad(glow, add(sub(mouth, mul(cr2, sz)), mul(cu, sz)), add(add(mouth, mul(cr2, sz)), mul(cu, sz)), sub(add(mouth, mul(cr2, sz)), mul(cu, sz)),
+				     sub(sub(mouth, mul(cr2, sz)), mul(cu, sz)), 255, 170, 60, (uint8_t)(200 * b.mouth));
+			}
+		}
+		// the fireballs: straight at where Mario was, down to his height, burning him
+		for (size_t i = 0; i < fireballs.size();) {
+			Fireball& f = fireballs[i];
+			f.life -= dt;
+			f.at = add(f.at, mul(f.vel, dt));
+			f.at.y += (f.ty - f.at.y) * fminf(1, dt * 2.5f);
+			const float dx = p.position.x - f.at.x, dz = p.position.z - f.at.z, dy = p.position.y + 80 - f.at.y;
+			if (dx * dx + dz * dz < 75 * 75 && fabsf(dy) < 100)
+				hazardHit(p, f.at), f.life = 0;
+			if (f.life <= 0) {
+				fireballs.erase(fireballs.begin() + i);
+				continue;
+			}
+			if (cam && !tooFar(f.at.x, f.at.z)) {
+				const V cr2 = norm(v(cam->view[0][0], cam->view[0][1], cam->view[0][2])), cu = norm(v(cam->view[1][0], cam->view[1][1], cam->view[1][2]));
+				const V back = mul(norm(f.vel), -1);
+				for (int k = 0; k < 4; k++) { // the flame and its tail
+					const V c = add(f.at, mul(back, k * 34.0f));
+					const float sz = (k == 0 ? 52 : 44 - k * 9) * (1 + 0.15f * sinf((float)now * 30 + k));
+					quad(glow, add(sub(c, mul(cr2, sz)), mul(cu, sz)), add(add(c, mul(cr2, sz)), mul(cu, sz)), sub(add(c, mul(cr2, sz)), mul(cu, sz)),
+					     sub(sub(c, mul(cr2, sz)), mul(cu, sz)), 255, (uint8_t)(210 - k * 40), (uint8_t)(80 - k * 20), (uint8_t)(235 - k * 45));
+				}
+			}
+			i++;
+		}
+		// his end: flames out of the lava where he went in
+		for (size_t i = 0; i < bowsers.size(); i++) {
+			BowserE& b = bowsers[i];
+			if (b.state != 3 || b.endT <= 0 || !cam)
+				continue;
+			b.endT -= dt;
+			const V cr2 = norm(v(cam->view[0][0], cam->view[0][1], cam->view[0][2])), cu = norm(v(cam->view[1][0], cam->view[1][1], cam->view[1][2]));
+			const float k = 1 - b.endT / 1.2f;
+			for (int j = 0; j < 6; j++) {
+				const V c = add(b.at, v(60 * sinf(j * 2.1f), 60 + 260 * k * (0.5f + 0.1f * j), 60 * cosf(j * 1.7f)));
+				const float sz = 90 * (1 - k) + 20;
+				quad(glow, add(sub(c, mul(cr2, sz)), mul(cu, sz)), add(add(c, mul(cr2, sz)), mul(cu, sz)), sub(add(c, mul(cr2, sz)), mul(cu, sz)),
+				     sub(sub(c, mul(cr2, sz)), mul(cu, sz)), 255, 150, 50, (uint8_t)(220 * (1 - k)));
+			}
+		}
+	}
+
+	// Brick blocks (the game's BrickBlock; "brick_blocks", On): Mario jumping up under one breaks it even when only
+	// the edge of his head reaches it (the small Super Mario Bros bricks were hard to hit), and a broken brick gives
+	// Mario the coins sitting on top of it, as in Super Mario Bros.
+	struct BrickSeen { SmsObject o; V at; float half; };
+	std::vector<BrickSeen> bricks;
+	double brickLook = -10;
+	static constexpr uint32_t kBrickBlockType = 0x400002C2;
+	float brickHalf(V at)
+	{
+		// its size: half its model's (200 across) times its scale, from the stage's list of brick blocks
+		float best = 1e18f, half = 100;
+		if (!game().object_count || !game().object_info)
+			return half;
+		const int n = game().object_count(kBrickBlockType, kBrickBlockType, "");
+		for (int i = 0; i < n && i < 512; i++) {
+			SmsObjectInfo oi;
+			memset(&oi, 0, sizeof oi);
+			oi.size = sizeof oi;
+			if (!game().object_info(kBrickBlockType, kBrickBlockType, "", i, &oi))
+				continue;
+			const float d = (oi.position.x - at.x) * (oi.position.x - at.x) + (oi.position.y - at.y) * (oi.position.y - at.y) + (oi.position.z - at.z) * (oi.position.z - at.z);
+			if (d < best)
+				best = d, half = 100 * fabsf(oi.scale.y > 0 ? oi.scale.y : 1);
+		}
+		return half;
+	}
+	void bricksTick(const SmsPlayer& p)
+	{
+		if (!setting("brick_blocks", 1) || !SMS_API_HAS(&api(), actor) || !api().actor->near || !game().object_type)
+			return;
+		const double now = api().core->time();
+		if (now - brickLook > 0.3) {
+			brickLook = now;
+			static SmsObject found[96];
+			int n = api().actor->near(&p.position, 1400, 0, found, 96);
+			if (n > 96)
+				n = 96;
+			for (int i = 0; i < n; i++) {
+				if (game().object_type(found[i]) != kBrickBlockType)
+					continue;
+				bool have = false;
+				for (size_t k = 0; k < bricks.size() && !have; k++)
+					have = bricks[k].o == found[i];
+				SmsVec3 q;
+				if (have || bricks.size() >= 256 || !game().object_position(found[i], &q))
+					continue;
+				BrickSeen b = {found[i], v(q.x, q.y, q.z), 0};
+				b.half = brickHalf(b.at);
+				bricks.push_back(b);
+			}
+		}
+		const bool rising = (p.status & 0x800) != 0 && p.velocity.y > 0;
+		for (size_t i = 0; i < bricks.size();) {
+			BrickSeen& b = bricks[i];
+			bool gone = (api().actor->flags(b.o) & SMS_ACTOR_FLAG_DEAD) != 0;
+			if (!gone && rising && api().actor->send) {
+				const float bottom = b.at.y - b.half, reach = b.half + 45;
+				if (fabsf(p.position.x - b.at.x) < reach && fabsf(p.position.z - b.at.z) < reach && p.position.y < bottom &&
+				    p.position.y + 160 + p.velocity.y * 2 >= bottom && api().actor->send(b.o, 0, 0)) {
+					gone = true;
+					if (player().set_velocity) { // his head bumps it
+						SmsVec3 vel = {p.velocity.x, 0, p.velocity.z};
+						player().set_velocity(&vel);
+					}
+				}
+			}
+			if (!gone) {
+				i++;
+				continue;
+			}
+			// the coins on top of it to Mario
+			SmsVec3 to = {p.position.x, p.position.y + 60, p.position.z};
+			for (size_t k = 0; k < coinsSeen.size(); k++) {
+				SmsVec3 c;
+				if (coinsSeen[k].taken || !game().object_position(coinsSeen[k].o, &c))
+					continue;
+				const float dy = c.y - b.at.y;
+				if (fabsf(c.x - b.at.x) < b.half + 40 && fabsf(c.z - b.at.z) < b.half + 40 && dy > b.half - 20 && dy < b.half + 260 &&
+				    game().object_set_position)
+					game().object_set_position(coinsSeen[k].o, &to);
+			}
+			bricks.erase(bricks.begin() + i);
+		}
+	}
+	// a stage's solid shapes of this mod's own gone with it (a stage made again where the last one was, after a life
+	// lost, kept the old ones: lifts and bridge blocks solid in the air where they had stopped, Allebale)
+	void dropBodies()
+	{
+		if (!bodies)
+			return;
+		for (size_t i = 0; i < floes.size(); i++)
+			if (floes[i].body)
+				bodies->destroy(handle(), floes[i].body);
+		for (size_t i = 0; i < lifts.size(); i++)
+			for (size_t k = 0; k < lifts[i].b.size(); k++)
+				bodies->destroy(handle(), lifts[i].b[k]);
+		for (size_t i = 0; i < bridges.size(); i++)
+			for (size_t k = 0; k < bridges[i].seg.size(); k++)
+				bodies->destroy(handle(), bridges[i].seg[k]);
 	}
 
 	// Campfires: where a level puts invisible coins named "Campfire N", a real fire: the game's own (its burning-fire
@@ -7666,6 +8059,7 @@ struct ChristmasAdditions : sms::Mod {
 		floesTick(p);
 		firesTick(p);
 		hazardsTick(p);
+		bricksTick(p);
 		static SmsObject found[160];
 		// Piantas
 		if (hats || clothes) {
@@ -7843,7 +8237,8 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
 		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
-		optionBool("level_hazards", "Moving lifts, jumping fish, fire jets, falling bridges where a level puts them", true);
+		optionBool("level_hazards", "Lifts, fish, fire jets, falling bridges and Bowser where a level puts them", true);
+		optionBool("brick_blocks", "Brick blocks break more easily from below and give the coins on top of them", true);
 		optionBool("teleports", "Teleports where a level names invisible coins Teleport 1 and its exit", true);
 		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
 
@@ -8130,7 +8525,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

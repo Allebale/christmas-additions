@@ -88,6 +88,10 @@ Next, in order:
   "Jumping fish N" (leaps 1500 the way the coin turns, 650 up), "Fire jet N" (1.5 s of every 4.5, each 0.7 s after the one before), Mario carried down on a lift (set_position: standing still the game leaves him in the air), "Falling bridge N" and
   "... end" (480 wide, falls block by block from its end, rebuilds from its start). Lifts and bridge blocks are api->bodies;
   pictures from the level (hazard_pictures.h). The level's own lifts and bridge were cut out of its models.
+  "Bowser N" (Dec 9, under level_hazards): a Bowser of the mod's own (2 models, fireballs as glow), on the falling bridge;
+  only falling into lava beats him. Brick blocks (option "brick_blocks", On): actor->send breaks one when Mario's head
+  nears it from below, and the coins on a broken one go to Mario. Bodies destroyed at each STAGE_LOADED (old ones stayed
+  solid after a life lost: same collision address).
 
 - **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
   in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
