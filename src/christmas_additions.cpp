@@ -7471,6 +7471,8 @@ struct ChristmasAdditions : sms::Mod {
 	// burnt and thrown up out of it as by the game's fire goop, instead of standing in it hurt (he got stuck, Allebale)
 	int lavaLooks = 0;
 	bool lavaBurns = false;
+	double lavaHurtAt = 0;
+	double lavaNow() { return api().core->time(); }
 	void lavaTick(const SmsPlayer& p)
 	{
 		if (lavaLooks < 60 && game().find_object) {
@@ -7488,7 +7490,11 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		if (player().size >= offsetof(SmsPlayerApi, burn) + sizeof(void*) && player().burn && player().burn())
 			return;
-		if (player().set_velocity) { // (already burning or blinking: up and out all the same)
+		// not burnt (already burning, or in the air a moment): a point of health all the same unless he blinks, and up
+		// and out (he bounced on it unhurt, Allebale)
+		if (!p.invincible && lavaNow() >= lavaHurtAt && player().hurt)
+			player().hurt(1), lavaHurtAt = lavaNow() + 1.0;
+		if (player().set_velocity) {
 			SmsVec3 vel = {p.velocity.x, 45, p.velocity.z};
 			player().set_velocity(&vel);
 			SmsVec3 to = {p.position.x, g.floor + 20, p.position.z};
