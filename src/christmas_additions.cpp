@@ -7307,7 +7307,9 @@ struct ChristmasAdditions : sms::Mod {
 					continue;
 				LiftCol c;
 				c.at = at;
+				// (only its top: Mario jumps up through it from below and lands on it, no walls round it)
 				std::vector<SmsVec3> s = boxSolid(kLiftW, kLiftD, kLiftT);
+				s.resize(6);
 				for (int k = 0; k < kLiftN; k++) {
 					SmsBody b = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
 					if (b)
@@ -7421,8 +7423,10 @@ struct ChristmasAdditions : sms::Mod {
 					c.lastTop.assign(c.b.size(), at.y);
 				const float was = c.lastTop[k];
 				c.lastTop[k]    = at.y;
-				const bool onIt = (p.status & 0x800) == 0 && p.velocity.y <= 0.5f && p.position.y <= was + 4 && p.position.y >= was - 40 && was - at.y < 50;
-				if (onIt && bodies->standing(c.b[k], 0) && player().set_position) {
+				// (by where he is, over it and at its top of last tick: the game's ground of his may be another's)
+				const bool over = fabsf(p.position.x - at.x) < kLiftW / 2 + 10 && fabsf(p.position.z - at.z) < kLiftD / 2 + 10;
+				const bool onIt = over && (p.status & 0x800) == 0 && p.velocity.y <= 0.5f && p.position.y <= was + 6 && p.position.y >= was - 30 && was - at.y < 50;
+				if (onIt && player().set_position) {
 					SmsVec3 to = {p.position.x, at.y, p.position.z};
 					player().set_position(&to);
 					if (player().set_fall_start)

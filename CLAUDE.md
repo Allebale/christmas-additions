@@ -90,7 +90,7 @@ Next, in order:
   pictures from the level (hazard_pictures.h). The level's own lifts and bridge were cut out of its models.
 
 - **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
-  in that box instead of the stage's music. smb-overworld, -underground, -castle, -winners, -water, -arena, -bobomb, -kart (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
+  in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
   original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.
 
 ## Later (Allebale, Nov 20: "add later")
