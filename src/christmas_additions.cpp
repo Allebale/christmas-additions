@@ -7624,6 +7624,9 @@ struct ChristmasAdditions : sms::Mod {
 				d.lo = v(fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z)), d.hi = v(fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z));
 				snprintf(n1, sizeof n1, "Switch %d", i);
 				d.hasSw = marker(n1, d.sw), d.open = false, d.openAt = 0;
+				float fl;
+				if (d.hasSw && groundAt(d.sw, fl) && fl <= d.sw.y + 80 && fl > d.sw.y - 600)
+					d.sw.y = fl; // (on the ground under its coin)
 				if (!doorSpare.empty())
 					d.body = doorSpare.back(), doorSpare.pop_back();
 				else {
@@ -7648,8 +7651,9 @@ struct ChristmasAdditions : sms::Mod {
 			SwDoor& d = doors[i];
 			const V size = sub(d.hi, d.lo), mid = v((d.lo.x + d.hi.x) / 2, d.lo.y, (d.lo.z + d.hi.z) / 2);
 			if (!d.open && d.hasSw) { // Mario on the switch
-				const float dx = p.position.x - d.sw.x, dz = p.position.z - d.sw.z, dy = p.position.y - (d.sw.y + 60);
-				if (fabsf(dx) < 75 && fabsf(dz) < 75 && dy > -15 && dy < 40 && p.velocity.y <= 0.5f) {
+				// (touched, walked into or jumped on: it has no solid shape of its own)
+				const float dx = p.position.x - d.sw.x, dz = p.position.z - d.sw.z, dy = p.position.y - d.sw.y;
+				if (fabsf(dx) < 90 && fabsf(dz) < 90 && dy > -30 && dy < 170) {
 					d.open = true, d.openAt = now;
 					sound(0x3878, d.sw), sound(0x3867, mid);
 					info("switch %d pressed: its door opens", (int)i + 1);
