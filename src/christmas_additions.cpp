@@ -7390,6 +7390,15 @@ struct ChristmasAdditions : sms::Mod {
 		hazardLooks++;
 		char name[40];
 		V at, end;
+		// the last load's bodies of this stage, to use again: only while every one of them is still there (another
+		// stage's are freed by the game as it makes new ones)
+		bool spareOk = true;
+		for (size_t i = 0; i < liftSpare.size() && spareOk; i++)
+			spareOk = bodies && bodies->hide(liftSpare[i]);
+		for (size_t i = 0; i < bridgeSpare.size() && spareOk; i++)
+			spareOk = bodies && bodies->hide(bridgeSpare[i].second);
+		if (!spareOk)
+			liftSpare.clear(), bridgeSpare.clear();
 		if (lifts.empty() && bodies)
 			for (int i = 1; i <= 32; i++) {
 				snprintf(name, sizeof name, "Lift down %d", i);
@@ -7401,7 +7410,11 @@ struct ChristmasAdditions : sms::Mod {
 				std::vector<SmsVec3> s = boxSolid(kLiftW, kLiftD, kLiftT);
 				s.resize(6);
 				for (int k = 0; k < kLiftN; k++) {
-					SmsBody b = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
+					SmsBody b = 0;
+					if (!liftSpare.empty())
+						b = liftSpare.back(), liftSpare.pop_back();
+					else
+						b = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
 					if (b)
 						c.b.push_back(b);
 				}
@@ -7440,7 +7453,9 @@ struct ChristmasAdditions : sms::Mod {
 					continue;
 				std::vector<SmsVec3> s = boxSolid(br.len / br.n, kBridgeW, kBridgeT);
 				for (int k = 0; k < br.n; k++) {
-					SmsBody b = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
+					SmsBody b = spareBridge(br.len / br.n);
+					if (!b)
+						b = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
 					if (b)
 						br.seg.push_back(b);
 				}
@@ -7656,8 +7671,8 @@ struct ChristmasAdditions : sms::Mod {
 				float drop = 0;
 				bool solid = true, seen = true;
 				if (ph >= 0) {
-					const float fallAt = shake + (n - 1 - k) * step;         // (from the end)
-					const float backAt = shake + n * step + gone + k * build; // (from the start)
+					const float fallAt = shake + k * step;                   // (from the start, where Mario steps on)
+					const float backAt = shake + n * step + gone + k * build; // (built again from the start too)
 					if (ph < shake)
 						at.y += 4 * sinf(ph * 60 + k);                      // shaking first
 					else if (ph >= fallAt && ph < backAt) {
@@ -8025,21 +8040,34 @@ struct ChristmasAdditions : sms::Mod {
 			bricks.erase(bricks.begin() + i);
 		}
 	}
-	// a stage's solid shapes of this mod's own gone with it (a stage made again where the last one was, after a life
-	// lost, kept the old ones: lifts and bridge blocks solid in the air where they had stopped, Allebale)
+	// a stage's solid shapes of this mod's own out of it when it loads again (after a life lost the old ones stayed solid
+	// in the air where they had stopped, Allebale), kept to be used again rather than destroyed: a save state loaded
+	// afterwards had Mario standing on a destroyed one, and the game crashed
+	std::vector<SmsBody> liftSpare;
+	std::vector<std::pair<float, SmsBody> > bridgeSpare; // (by its block's length)
 	void dropBodies()
 	{
 		if (!bodies)
 			return;
 		for (size_t i = 0; i < floes.size(); i++)
 			if (floes[i].body)
-				bodies->destroy(handle(), floes[i].body);
+				bodies->hide(floes[i].body);
 		for (size_t i = 0; i < lifts.size(); i++)
 			for (size_t k = 0; k < lifts[i].b.size(); k++)
-				bodies->destroy(handle(), lifts[i].b[k]);
+				bodies->hide(lifts[i].b[k]), liftSpare.push_back(lifts[i].b[k]);
 		for (size_t i = 0; i < bridges.size(); i++)
 			for (size_t k = 0; k < bridges[i].seg.size(); k++)
-				bodies->destroy(handle(), bridges[i].seg[k]);
+				bodies->hide(bridges[i].seg[k]), bridgeSpare.push_back(std::make_pair(bridges[i].len / bridges[i].n, bridges[i].seg[k]));
+	}
+	SmsBody spareBridge(float bl)
+	{
+		for (size_t i = 0; i < bridgeSpare.size(); i++)
+			if (fabsf(bridgeSpare[i].first - bl) < 0.01f) {
+				SmsBody b = bridgeSpare[i].second;
+				bridgeSpare.erase(bridgeSpare.begin() + i);
+				return b;
+			}
+		return 0;
 	}
 
 	// Campfires: where a level puts invisible coins named "Campfire N", a real fire: the game's own (its burning-fire
