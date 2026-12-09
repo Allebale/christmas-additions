@@ -83,6 +83,16 @@ Next, in order:
   ice option's glide on), skate marks on the ice, FLUDD off in such a stage (set_fludd, back on leaving). Christmas Mountain
   episode 5 ("The Big Hockey Game", Shine 8).
 
+- **Level hazards** (Dec 5, for Super Mario Bros in Christmas Mountain, option "level_hazards", On): invisible coins
+  "Lift down N" (a column of 4 lifts 398x318, 510 apart, going down and round; the coin at the top lift's top),
+  "Jumping fish N" (leaps 1500 the way the coin turns, 650 up), "Fire jet N" (1.5 s of every 4.5, each 0.7 s after the one before), Mario carried down on a lift (set_position: standing still the game leaves him in the air), "Falling bridge N" and
+  "... end" (480 wide, falls block by block from its end, rebuilds from its start). Lifts and bridge blocks are api->bodies;
+  pictures from the level (hazard_pictures.h). The level's own lifts and bridge were cut out of its models.
+
+- **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
+  in that box instead of the stage's music. smb_overworld, _underground, _castle, _winners, _water, _arena, _bobomb, _kart:
+  original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

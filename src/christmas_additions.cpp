@@ -20,6 +20,8 @@
 // Without api->parts the mod does nothing and says so in the log.
 #include <sms_mod.hpp>
 #include "teleports.h"
+#include <dirent.h>
+#include <map>
 #include "npc_draw_distance.h"
 #include "hazard_pictures.h"
 
@@ -4257,6 +4259,8 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (musicOn || !canPlayMusic() || !setting("music", 1))
 			return;
+		if (zoneMusic) // (a level's own music was in musicPcm)
+			zoneMusic = false, musicTried = false, musicPcm.clear();
 		if (!musicTried) {
 			musicTried = true;
 			const std::string path = std::string(api().core->mod_dir(handle())) + "/music/christmas.ogg";
@@ -4283,6 +4287,105 @@ struct ChristmasAdditions : sms::Mod {
 		musicVolume = setting("music_volume", 50);
 		musicOn     = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop,
 		                                      musicVolume / 100.0f) != 0;
+	}
+
+	// Music of a level's own by where Mario is: invisible coins "Music <name>" and "Music <name> corner" (two corners
+	// of a box; more boxes "Music <name> 2" and "Music <name> 2 corner", to 4) play music/<name>.ogg while he is in it
+	// (the mod's own tracks: any .ogg in music/; music/<name>.loop where it loops back to), in place of the stage's music.
+	// Super Mario Bros has a track for each of its sections (smb_..., 8-bit, made for it).
+	struct MusicZone { std::string track; V lo, hi; };
+	struct Track { std::vector<short> pcm; int rate = 0, loop = 0; };
+	std::vector<MusicZone> zones;
+	std::map<std::string, Track> tracks;
+	std::string zoneTrack;
+	int zoneLooks = 0;
+	bool zoneMusic = false; // musicPcm holds a zone's track (the Christmas music is loaded again when wanted)
+	std::vector<std::string> musicFiles()
+	{
+		std::vector<std::string> out;
+		const std::string dir = std::string(api().core->mod_dir(handle())) + "/music";
+		if (DIR* d = opendir(dir.c_str())) {
+			while (dirent* e = readdir(d)) {
+				const std::string n = e->d_name;
+				if (n.size() > 4 && n.compare(n.size() - 4, 4, ".ogg") == 0 && n != "christmas.ogg")
+					out.push_back(n.substr(0, n.size() - 4));
+			}
+			closedir(d);
+		}
+		return out;
+	}
+	void zonesLook()
+	{
+		if (zoneLooks >= 8 || !game().find_object)
+			return;
+		zoneLooks++;
+		const std::vector<std::string> names = musicFiles();
+		for (size_t i = 0; i < names.size(); i++)
+			for (int k = 1; k <= 4; k++) {
+				char a[96], b[110];
+				if (k == 1)
+					snprintf(a, sizeof a, "Music %s", names[i].c_str());
+				else
+					snprintf(a, sizeof a, "Music %s %d", names[i].c_str(), k);
+				snprintf(b, sizeof b, "%s corner", a);
+				V p0, p1;
+				if (!marker(a, p0) || !marker(b, p1))
+					continue;
+				MusicZone z = {names[i], v(fminf(p0.x, p1.x), fminf(p0.y, p1.y), fminf(p0.z, p1.z)), v(fmaxf(p0.x, p1.x), fmaxf(p0.y, p1.y), fmaxf(p0.z, p1.z))};
+				zones.push_back(z);
+			}
+		if (!zones.empty())
+			zoneLooks = 99, info("music: %d boxes", (int)zones.size());
+	}
+	const Track* loadTrack(const std::string& name)
+	{
+		std::map<std::string, Track>::iterator it = tracks.find(name);
+		if (it != tracks.end())
+			return it->second.pcm.empty() ? nullptr : &it->second;
+		Track& t = tracks[name];
+		const std::string base = std::string(api().core->mod_dir(handle())) + "/music/" + name;
+		int channels = 0;
+		short* out = nullptr;
+		const int frames = stb_vorbis_decode_filename((base + ".ogg").c_str(), &channels, &t.rate, &out);
+		if (frames > 0 && out && channels > 0) {
+			t.pcm.resize((size_t)frames * 2);
+			for (int i = 0; i < frames; i++)
+				t.pcm[i * 2] = out[i * channels], t.pcm[i * 2 + 1] = out[i * channels + channels - 1];
+			if (FILE* f = fopen((base + ".loop").c_str(), "r")) {
+				if (fscanf(f, "%d", &t.loop) != 1 || t.loop < 0 || t.loop >= frames)
+					t.loop = 0;
+				fclose(f);
+			}
+		} else
+			warn("music: could not read music/%s.ogg", name.c_str());
+		free(out);
+		return t.pcm.empty() ? nullptr : &t;
+	}
+	void zonesTick(const SmsPlayer& p)
+	{
+		zonesLook();
+		if (zones.empty() || !canPlayMusic())
+			return;
+		if (!setting("music", 1)) {
+			zoneTrack.clear();
+			return;
+		}
+		for (size_t i = 0; i < zones.size(); i++) {
+			const MusicZone& z = zones[i];
+			if (p.position.x < z.lo.x || p.position.x > z.hi.x || p.position.y < z.lo.y || p.position.y > z.hi.y || p.position.z < z.lo.z ||
+			    p.position.z > z.hi.z)
+				continue;
+			if (z.track == zoneTrack && musicOn)
+				return;
+			const Track* t = loadTrack(z.track);
+			if (!t)
+				return;
+			zoneTrack = z.track, zoneMusic = true;
+			musicPcm = t->pcm, musicRate = t->rate, musicLoop = t->loop, musicTried = true; // (christmas.ogg read again when wanted)
+			musicVolume = setting("music_volume", 50);
+			musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f) != 0;
+			return;
+		}
 	}
 	void musicStop()
 	{
@@ -7090,8 +7193,8 @@ struct ChristmasAdditions : sms::Mod {
 	//                          and round again from the top, as Super Mario Bros' lifts do; Mario rides them (api->bodies)
 	//   "Jumping fish N"       a fish leaping out of the water the way the coin is turned, 1500 across and 650 up, every
 	//                          3.2 s (each a little after the one before); touching it hurts
-	//   "Fire jet N"           fire bursting up there for 2 s of every 4 (each a third of the time after the one before),
-	//                          a puff of smoke before; it burns Mario
+	//   "Fire jet N"           fire bursting up there for 1.5 s of every 4.5 (each 0.7 s after the one before, so all
+	//                          are out together for 1.6 s), a puff of smoke before; it burns Mario
 	//   "Falling bridge N" and "Falling bridge N end"   a bridge from the one to the other (480 wide, 80 thick, its top
 	//                          where the coins are): it stands for 4 s, falls block by block from its end, and builds itself
 	//                          again block by block from its start
@@ -7215,7 +7318,7 @@ struct ChristmasAdditions : sms::Mod {
 				snprintf(name, sizeof name, "Fire jet %d", i);
 				if (!marker(name, at))
 					continue;
-				Jet j = {at, (i - 1) * (4.0f / 3), false};
+				Jet j = {at, (i - 1) * 0.7f, false}; // (each 0.7 s after the one before: then all out for 1.6 s)
 				jets.push_back(j);
 			}
 		if (bridges.empty() && bodies)
@@ -7289,6 +7392,14 @@ struct ChristmasAdditions : sms::Mod {
 			for (size_t k = 0; k < c.b.size(); k++) {
 				const float d = fmodf((float)(k * kLiftGap) + (float)fmod(now * kLiftSpeed, (double)span), span);
 				const V at = v(c.at.x, c.at.y - d, c.at.z);
+				// Mario on it goes down with it (standing still the game leaves him where he is, in the air,
+				// until the ground is 100 below him); not when it went round to the top
+				if (bodies->standing(c.b[k], 0) && player().set_position && fabsf(p.position.y - at.y) < 60) {
+					SmsVec3 to = {p.position.x, at.y, p.position.z};
+					player().set_position(&to);
+					if (player().set_fall_start)
+						player().set_fall_start(at.y);
+				}
 				place(c.b[k], bodies, at, 0);
 				if (!tooFar(at.x, at.z))
 					texBox(tTop, tSide, at, kLiftW, kLiftD, kLiftT, 0, kLiftW / 3, 1, 1);
@@ -7323,8 +7434,8 @@ struct ChristmasAdditions : sms::Mod {
 		// fire jets: 2 s of fire in every 4, a puff of smoke just before
 		for (size_t i = 0; i < jets.size(); i++) {
 			Jet& j = jets[i];
-			const float ph = fmodf((float)now + j.phase, 4.0f);
-			const bool on = ph < 2.0f;
+			const float ph = fmodf((float)now + 1000.0f - j.phase, 4.5f);
+			const bool on = ph < 1.5f;
 			if (on && !j.was)
 				sound(0x3867, j.at);
 			j.was = on;
@@ -7337,7 +7448,7 @@ struct ChristmasAdditions : sms::Mod {
 				continue;
 			const V right = norm(v(cam->view[0][0], cam->view[0][1], cam->view[0][2])), up = norm(v(cam->view[1][0], cam->view[1][1], cam->view[1][2]));
 			if (on) {
-				const float grow = ph < 0.25f ? ph / 0.25f : (ph > 1.75f ? (2.0f - ph) / 0.25f : 1.0f);
+				const float grow = ph < 0.25f ? ph / 0.25f : (ph > 1.25f ? (1.5f - ph) / 0.25f : 1.0f);
 				for (int k = 0; k < 7; k++) {
 					const float h = (k + 0.5f) / 7, fl = sinf((float)now * 23 + k * 2.1f + (float)i);
 					const V c = add(j.at, v(9 * fl, 300 * h * grow, 9 * sinf((float)now * 19 + k)));
@@ -7346,8 +7457,8 @@ struct ChristmasAdditions : sms::Mod {
 					quad(tGlow, add(sub(c, hr), hu), add(add(c, hr), hu), sub(add(c, hr), hu), sub(sub(c, hr), hu), 255, (uint8_t)(220 - 150 * h),
 					     (uint8_t)(90 - 70 * h), (uint8_t)(230 - 120 * h));
 				}
-			} else if (ph > 3.4f) { // smoke before it bursts
-				const float k = (ph - 3.4f) / 0.6f;
+			} else if (ph > 3.9f) { // smoke before it bursts
+				const float k = (ph - 3.9f) / 0.6f;
 				const V c = add(j.at, v(0, 40 + 60 * k, 0));
 				const V hr = mul(right, 50 + 30 * k), hu = mul(up, 50 + 30 * k);
 				quad(tGlow, add(sub(c, hr), hu), add(add(c, hr), hu), sub(add(c, hr), hu), sub(sub(c, hr), hu), 255, 110, 40, (uint8_t)(90 * k));
@@ -7658,8 +7769,9 @@ struct ChristmasAdditions : sms::Mod {
 			musicVolume = setting("music_volume", 50);
 			api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f);
 		}
-		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty())
+		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty() && zones.empty())
 			musicStart();
+		zonesTick(p);
 		if (setting("santa", 1))
 			santaTick(p), deerTick(p), elfTick(p), sleighTick(p);
 		if (setting("nozzle_presents", 0))
@@ -7940,15 +8052,18 @@ struct ChristmasAdditions : sms::Mod {
 				return SMS_CONTINUE;
 			if (!christmasLevel)
 				christmasLevel = christmasMarkers();
-			if (christmasLevel && !musicOn)
+			zonesLook();
+			if (christmasLevel && !musicOn && zones.empty())
 				musicStart();
-			if (!musicOn)
+			if (!musicOn && !zones.empty() && !stageMusic) // (a level with music boxes: its own never plays)
+				stageMusic = e.id;
+			if (!musicOn && !(zones.size() && e.id == stageMusic))
 				return SMS_CONTINUE;
 			if (!stageMusic)
 				stageMusic = e.id;
 			return e.id == stageMusic ? SMS_CANCEL : SMS_CONTINUE;
 		});
-		on(SMS_EV_STAGE_LEAVING, [this](SmsEvent&) { musicStop(), christmasLevel = false, stageMusic = 0; });
+		on(SMS_EV_STAGE_LEAVING, [this](SmsEvent&) { musicStop(), christmasLevel = false, stageMusic = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(); });
 		on<SmsEvShineSetup>(SMS_EV_SHINE_SETUP, [this](SmsEvShineSetup& e) {
 			if (shinesStageLive) // the first of a new stage's
 				shinesSeen.clear(), shinesStageLive = false;
