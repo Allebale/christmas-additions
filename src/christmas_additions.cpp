@@ -1393,6 +1393,55 @@ void bowserHead(Mesh& m)
 	for (int k = 0; k < 5; k++) // spiky locks up and back
 		m.cylinder(v((k - 2) * 14.0f, 86, -18 - k % 2 * 12.0f), v((k - 2) * 20.0f, 128 - abs(k - 2) * 10.0f, -60 - k % 2 * 10.0f), 13, 1, kBwHair, 7);
 }
+// A door (switch doors, "Door N"): a unit box (x and z -0.5 to 0.5, y 0 to 1), stretched to the door's box when drawn:
+// wooden planks, iron bands, a keyhole plate. And its switch ("Switch N"): a blue P switch on a dark base, 1 across
+// and 1 high, its top squashed when pressed.
+static void unitBox(Mesh& m, V lo, V hi, Rgb col)
+{
+	const V c[8] = {v(lo.x, lo.y, lo.z), v(hi.x, lo.y, lo.z), v(hi.x, lo.y, hi.z), v(lo.x, lo.y, hi.z),
+	                v(lo.x, hi.y, lo.z), v(hi.x, hi.y, lo.z), v(hi.x, hi.y, hi.z), v(lo.x, hi.y, hi.z)};
+	m.quad(c[4], c[7], c[6], c[5], col), m.quad(c[0], c[1], c[2], c[3], col);
+	m.quad(c[0], c[4], c[5], c[1], col), m.quad(c[1], c[5], c[6], c[2], col);
+	m.quad(c[2], c[6], c[7], c[3], col), m.quad(c[3], c[7], c[4], c[0], col);
+}
+void switchDoor(Mesh& m)
+{
+	const Rgb wood = {150, 92, 44}, dark = {96, 56, 26}, iron = {58, 58, 64}, gold = {236, 190, 60};
+	for (int i = 0; i < 6; i++) { // planks across x, gaps between
+		const float a = -0.5f + i / 6.0f, b = a + 1 / 6.0f - 0.01f;
+		unitBox(m, v(a, 0, -0.5f), v(b, 1, 0.5f), i % 2 ? wood : Rgb{138, 84, 40});
+		unitBox(m, v(b, 0.01f, -0.48f), v(b + 0.01f, 0.99f, 0.48f), dark);
+	}
+	for (int k = 0; k < 3; k++) { // iron bands, each side
+		const float y = 0.15f + k * 0.35f;
+		unitBox(m, v(-0.5f, y, -0.53f), v(0.5f, y + 0.06f, 0.53f), iron);
+	}
+	for (int sd = -1; sd <= 1; sd += 2) { // a lock plate with a keyhole, each side
+		const float z = sd * 0.54f;
+		unitBox(m, v(-0.07f, 0.42f, fminf(z, z * 0.98f) - 0.01f), v(0.07f, 0.58f, fmaxf(z, z * 0.98f) + 0.01f), gold);
+		unitBox(m, v(-0.02f, 0.45f, z - 0.02f), v(0.02f, 0.53f, z + 0.02f), Rgb{20, 20, 20});
+	}
+}
+void pSwitch(Mesh& m)
+{
+	const Rgb blue = {40, 90, 220}, light = {120, 170, 255}, white = {250, 250, 250}, base = {50, 50, 56};
+	unitBox(m, v(-0.55f, 0, -0.55f), v(0.55f, 0.12f, 0.55f), base);
+	unitBox(m, v(-0.45f, 0.12f, -0.45f), v(0.45f, 0.9f, 0.45f), blue);
+	unitBox(m, v(-0.5f, 0.9f, -0.5f), v(0.5f, 1.0f, 0.5f), light);
+	// a P on each side
+	for (int f = 0; f < 4; f++) {
+		const float a = f * kPi / 2, cs = cosf(a), sn = sinf(a);
+		auto R = [&](float x, float y, float z) { return v(x * cs + z * sn, y, -x * sn + z * cs); };
+		auto bar = [&](float x0, float y0, float x1, float y1) {
+			const V p0 = R(x0, y0, 0.455f), p1 = R(x1, y0, 0.455f), p2 = R(x1, y1, 0.455f), p3 = R(x0, y1, 0.455f);
+			m.quad(p0, p1, p2, p3, white);
+		};
+		bar(-0.2f, 0.25f, -0.1f, 0.75f);  // the stem
+		bar(-0.1f, 0.65f, 0.15f, 0.75f);  // the bowl: top
+		bar(0.1f, 0.48f, 0.2f, 0.7f);     // its side
+		bar(-0.1f, 0.45f, 0.15f, 0.55f);  // its bottom
+	}
+}
 // Santa's elves (the mod's own friendly NPCs, where a level puts NPCs named "Elf N", or "Sitting elf N" on a
 // seat): Mario's size, a tunic with a zigzag hem, a black belt with a gold buckle, red and white striped
 // stockings, curly-toed shoes with bells, a zigzag collar; a head of its own (it turns and nods) with pointed
@@ -7548,6 +7597,84 @@ struct ChristmasAdditions : sms::Mod {
 			player().set_velocity(&vel);
 		}
 	}
+	// Switch doors ("level_hazards"): invisible coins "Door N" and "Door N corner" are a locked door filling the box
+	// between them, solid; one named "Switch N" a blue P switch that opens it when Mario stands or lands on it (the
+	// door rises into the roof). Open till the stage loads again.
+	struct SwDoor { V lo, hi, sw; SmsBody body; bool hasSw, open; double openAt; };
+	std::vector<SwDoor> doors;
+	std::vector<SmsBody> doorSpare;
+	int doorLooks = 0;
+	SmsMesh doorMesh = 0, switchMesh = 0;
+	void doorsTick(const SmsPlayer& p)
+	{
+		if (doorLooks < 8 && game().find_object && bodies) {
+			doorLooks++;
+			bool spareOk = true;
+			for (size_t i = 0; i < doorSpare.size() && spareOk; i++)
+				spareOk = bodies->hide(doorSpare[i]) != 0;
+			if (!spareOk)
+				doorSpare.clear();
+			char n1[40], n2[48];
+			for (int i = 1; i <= 16 && doors.empty(); i++) {
+				V a, b;
+				snprintf(n1, sizeof n1, "Door %d", i), snprintf(n2, sizeof n2, "Door %d corner", i);
+				if (!marker(n1, a) || !marker(n2, b))
+					continue;
+				SwDoor d;
+				d.lo = v(fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z)), d.hi = v(fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z));
+				snprintf(n1, sizeof n1, "Switch %d", i);
+				d.hasSw = marker(n1, d.sw), d.open = false, d.openAt = 0;
+				if (!doorSpare.empty())
+					d.body = doorSpare.back(), doorSpare.pop_back();
+				else {
+					std::vector<SmsVec3> s = boxSolid(1, 1, 1);
+					d.body = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
+				}
+				doors.push_back(d);
+			}
+			if (!doors.empty())
+				doorLooks = 99, info("%d switch doors here", (int)doors.size());
+		}
+		if (doors.empty())
+			return;
+		if (!doorMesh && api().models->create) {
+			Mesh a, b;
+			switchDoor(a), pSwitch(b);
+			doorMesh   = api().models->create(handle(), &a.corners[0], (int)a.corners.size());
+			switchMesh = api().models->create(handle(), &b.corners[0], (int)b.corners.size());
+		}
+		const double now = api().core->time();
+		for (size_t i = 0; i < doors.size(); i++) {
+			SwDoor& d = doors[i];
+			const V size = sub(d.hi, d.lo), mid = v((d.lo.x + d.hi.x) / 2, d.lo.y, (d.lo.z + d.hi.z) / 2);
+			if (!d.open && d.hasSw) { // Mario on the switch
+				const float dx = p.position.x - d.sw.x, dz = p.position.z - d.sw.z, dy = p.position.y - (d.sw.y + 60);
+				if (fabsf(dx) < 75 && fabsf(dz) < 75 && dy > -15 && dy < 40 && p.velocity.y <= 0.5f) {
+					d.open = true, d.openAt = now;
+					sound(0x3878, d.sw), sound(0x3867, mid);
+					info("switch %d pressed: its door opens", (int)i + 1);
+				}
+			}
+			// the door: rising into the roof once open (not solid from halfway)
+			const float rise = d.open ? fminf(1.0f, (float)(now - d.openAt) / 1.2f) : 0.0f;
+			if (rise < 0.5f) {
+				// (the unit box stretched to the door, its top at y 0 of boxSolid: placed at the door's top)
+				const float m[3][4] = {{size.x, 0, 0, mid.x}, {0, size.y, 0, d.hi.y}, {0, 0, size.z, mid.z}};
+				bodies->place(d.body, m);
+			} else
+				bodies->hide(d.body);
+			if (rise < 1) {
+				const float dm[3][4] = {{size.x, 0, 0, mid.x}, {0, size.y, 0, d.lo.y + rise * size.y}, {0, 0, size.z, mid.z}};
+				draw(doorMesh, dm);
+			}
+			if (d.hasSw) { // the switch, 120 across, squashed once pressed
+				const float h = d.open ? 30.0f : 120.0f;
+				const float sm[3][4] = {{120, 0, 0, d.sw.x}, {0, h, 0, d.sw.y}, {0, 0, 120, d.sw.z}};
+				draw(switchMesh, sm);
+			}
+		}
+	}
+
 	// a level without FLUDD: an object named "No FLUDD" there (Super Mario Bros); he has it back leaving
 	int noFluddLooks = 0;
 	void noFluddTick()
@@ -7737,6 +7864,7 @@ struct ChristmasAdditions : sms::Mod {
 			}
 		}
 		lavaTick(p);
+		doorsTick(p);
 		bowsersTick(p, cam, tGlow);
 		const SmsModelApi* md = api().models;
 		if (!md->draw_textured)
@@ -8113,6 +8241,9 @@ struct ChristmasAdditions : sms::Mod {
 		for (size_t i = 0; i < bridges.size(); i++)
 			if (bridges[i].gate)
 				bodies->hide(bridges[i].gate), gateSpare.push_back(bridges[i].gate);
+		for (size_t i = 0; i < doors.size(); i++)
+			if (doors[i].body)
+				bodies->hide(doors[i].body), doorSpare.push_back(doors[i].body);
 	}
 	SmsBody spareBridge(float bl)
 	{
@@ -8712,7 +8843,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

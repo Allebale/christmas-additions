@@ -89,6 +89,8 @@ Next, in order:
   "... end" (480 wide; once Mario stands on it (bodies->standing): shakes 1 s, falls block by block from its start every 0.25 s, gone 2 s, rebuilds from its start, still 4 s at least before again; with "Falling bridge N axe" it falls only when Mario touches the axe, and "... gate" / "... gate corner" make a solid box (a doorway shut) till then). An object "Lava burns": Hurts ground (0x000b) burns Mario (player->burn, thrown up; he got stuck in it). Lifts and bridge blocks are api->bodies;
   pictures from the level (hazard_pictures.h). The level's own lifts and bridge were cut out of its models.
   "Bowser N" (Dec 9, under level_hazards): a Bowser of the mod's own (2 models, fireballs as glow), on the falling bridge;
+  Switch doors: "Door N" + "Door N corner" (a locked door filling the box, an api->bodies box, drawn planks) opened by
+  "Switch N" (a blue P switch Mario stands on; the door rises into the roof).
   only falling into lava beats him; back 2 s after, once no bridge is falling and Mario is 800 from his place (save states too). Brick blocks (option "brick_blocks", On): actor->send breaks one when Mario's head
   nears it from below, and the coins on a broken one go to Mario; jumping at one's side (facing it, feet 15-175 under its top) pulls him up onto it (Allebale: he would not grab their edges). Bodies hidden at each STAGE_LOADED and used again (liftSpare, bridgeSpare): old ones stayed solid after a life
   lost (same collision address), and destroying them crashed the game after a save state was loaded.
