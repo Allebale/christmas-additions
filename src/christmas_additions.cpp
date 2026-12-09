@@ -7808,8 +7808,18 @@ struct ChristmasAdditions : sms::Mod {
 		const float scale = 0.9f;
 		for (size_t i = 0; i < bowsers.size(); i++) {
 			BowserE& b = bowsers[i];
-			if (b.state == 3)
+			if (b.state == 3) {
+				// back again (after a save state too, Allebale) once the bridges stand again and Mario is away from his place
+				bool falling = false;
+				for (size_t k = 0; k < bridges.size(); k++)
+					falling = falling || bridges[k].trig >= 0;
+				const float hx = p.position.x - b.home.x, hz = p.position.z - b.home.z;
+				if (b.endT <= -2 && !falling && hx * hx + hz * hz > 800 * 800)
+					b.state = 0, b.at = b.home, b.vy = 0, b.fireT = 1.5f, b.mouth = 0;
+				else if (b.endT <= 0 || !cam)
+					b.endT -= dt;
 				continue;
+			}
 			const float dx = p.position.x - b.at.x, dz = p.position.z - b.at.z, dist = sqrtf(dx * dx + dz * dz);
 			if (b.state == 0) {
 				float fl;
