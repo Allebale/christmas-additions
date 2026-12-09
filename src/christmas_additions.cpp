@@ -7490,16 +7490,27 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		if (player().size >= offsetof(SmsPlayerApi, burn) + sizeof(void*) && player().burn && player().burn())
 			return;
-		// not burnt (already burning, or in the air a moment): a point of health all the same unless he blinks, and up
-		// and out (he bounced on it unhurt, Allebale)
-		if (!p.invincible && lavaNow() >= lavaHurtAt && player().hurt)
-			player().hurt(1), lavaHurtAt = lavaNow() + 1.0;
-		if (player().set_velocity) {
+		// not burnt: the game's own Hurts ground had hurt him first (he blinks, and burning skips a blinking Mario), so
+		// he only bounced, silent (Allebale): sent burning all the same, screaming, holding his bottom
+		const uint32_t kFireDown = 0x208B7, kFireJumpEnd = 0x8000239;
+		if (p.status == kFireDown || p.status == kFireJumpEnd || lavaNow() < lavaHurtAt)
+			return;
+		lavaHurtAt = lavaNow() + 0.5;
+		if (player().set_status && player().set_status(kFireDown, 1)) {
+			if (player().set_velocity) { // (up out of it, as the fire goop throws him)
+				SmsVec3 vel = {p.velocity.x, 45, p.velocity.z};
+				player().set_velocity(&vel);
+			}
+			sound(0x1813, v(p.position.x, p.position.y, p.position.z));
+			if (game().particle) {
+				SmsVec3 at = {p.position.x, p.position.y, p.position.z};
+				game().particle(6, &at);
+			}
+			return;
+		}
+		if (player().set_velocity) { // (the game would not have it: up and out all the same)
 			SmsVec3 vel = {p.velocity.x, 45, p.velocity.z};
 			player().set_velocity(&vel);
-			SmsVec3 to = {p.position.x, g.floor + 20, p.position.z};
-			if (player().set_position)
-				player().set_position(&to);
 		}
 	}
 	// a level without FLUDD: an object named "No FLUDD" there (Super Mario Bros); he has it back leaving
