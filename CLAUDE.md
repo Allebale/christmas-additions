@@ -86,7 +86,7 @@ Next, in order:
 - **Level hazards** (Dec 5, for Super Mario Bros in Christmas Mountain, option "level_hazards", On): invisible coins
   "Lift down N" (a column of 4 lifts 398x318, 510 apart, going down and round; the coin at the top lift's top),
   "Jumping fish N" (leaps 1500 the way the coin turns, 650 up), "Fire jet N" (1.5 s of every 4.5, each 0.7 s after the one before), Mario carried down on a lift (set_position: standing still the game leaves him in the air), "Falling bridge N" and
-  "... end" (480 wide; once Mario stands on it (bodies->standing): shakes 1 s, falls block by block from its start every 0.25 s, gone 2 s, rebuilds from its start, still 4 s at least before again). An object "Lava burns": Hurts ground (0x000b) burns Mario (player->burn, thrown up; he got stuck in it). Lifts and bridge blocks are api->bodies;
+  "... end" (480 wide; once Mario stands on it (bodies->standing): shakes 1 s, falls block by block from its start every 0.25 s, gone 2 s, rebuilds from its start, still 4 s at least before again; with "Falling bridge N axe" it falls only when Mario touches the axe, and "... gate" / "... gate corner" make a solid box (a doorway shut) till then). An object "Lava burns": Hurts ground (0x000b) burns Mario (player->burn, thrown up; he got stuck in it). Lifts and bridge blocks are api->bodies;
   pictures from the level (hazard_pictures.h). The level's own lifts and bridge were cut out of its models.
   "Bowser N" (Dec 9, under level_hazards): a Bowser of the mod's own (2 models, fireballs as glow), on the falling bridge;
   only falling into lava beats him. Brick blocks (option "brick_blocks", On): actor->send breaks one when Mario's head

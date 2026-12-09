@@ -7302,7 +7302,7 @@ struct ChristmasAdditions : sms::Mod {
 	struct LiftCol { V at; std::vector<SmsBody> b; std::vector<float> lastTop; };
 	struct Fish { V at, dir; float phase; bool wet; };
 	struct Jet { V at; float phase; bool was; };
-	struct Bridge { V a, b; std::vector<SmsBody> seg; float len; int n; double trig, rest; };
+	struct Bridge { V a, b; std::vector<SmsBody> seg; float len; int n; double trig, rest; bool hasAxe, gateOpen; V axe, gateAt; SmsBody gate; };
 	std::vector<LiftCol> lifts;
 	std::vector<Fish> fishes;
 	std::vector<Jet> jets;
@@ -7397,8 +7397,10 @@ struct ChristmasAdditions : sms::Mod {
 			spareOk = bodies && bodies->hide(liftSpare[i]);
 		for (size_t i = 0; i < bridgeSpare.size() && spareOk; i++)
 			spareOk = bodies && bodies->hide(bridgeSpare[i].second);
+		for (size_t i = 0; i < gateSpare.size() && spareOk; i++)
+			spareOk = bodies && bodies->hide(gateSpare[i]);
 		if (!spareOk)
-			liftSpare.clear(), bridgeSpare.clear();
+			liftSpare.clear(), bridgeSpare.clear(), gateSpare.clear();
 		if (lifts.empty() && bodies)
 			for (int i = 1; i <= 32; i++) {
 				snprintf(name, sizeof name, "Lift down %d", i);
@@ -7446,7 +7448,25 @@ struct ChristmasAdditions : sms::Mod {
 				if (!marker(name, end))
 					continue;
 				Bridge br;
-				br.a = at, br.b = end, br.trig = -1, br.rest = 0;
+				br.a = at, br.b = end, br.trig = -1, br.rest = 0, br.gate = 0, br.gateOpen = false;
+				// an axe: the bridge falls only when Mario touches it; a gate (a box from "... gate" to "... gate corner")
+				// solid till then
+				snprintf(name, sizeof name, "Falling bridge %d axe", i);
+				br.hasAxe = marker(name, br.axe);
+				V g0, g1;
+				char n2[48];
+				snprintf(name, sizeof name, "Falling bridge %d gate", i);
+				snprintf(n2, sizeof n2, "Falling bridge %d gate corner", i);
+				if (marker(name, g0) && marker(n2, g1)) {
+					const float w = fabsf(g1.x - g0.x), d = fabsf(g1.z - g0.z), t = fabsf(g1.y - g0.y);
+					br.gateAt = v((g0.x + g1.x) / 2, fmaxf(g0.y, g1.y), (g0.z + g1.z) / 2);
+					if (!gateSpare.empty())
+						br.gate = gateSpare.back(), gateSpare.pop_back();
+					else {
+						std::vector<SmsVec3> gs = boxSolid(w, d, t);
+						br.gate = bodies->create(handle(), &gs[0], (int)gs.size() / 3, 0x0000);
+					}
+				}
 				br.len = sqrtf((end.x - at.x) * (end.x - at.x) + (end.z - at.z) * (end.z - at.z));
 				br.n = (int)(br.len / kBridgeBlock + 0.5f);
 				if (br.n < 1 || br.n > 200)
@@ -7657,12 +7677,24 @@ struct ChristmasAdditions : sms::Mod {
 			const float cyc = shake + n * step + gone + n * build;
 			if (br.trig >= 0 && now - br.trig > cyc)
 				br.trig = -1, br.rest = now + rest;
-			if (br.trig < 0 && now >= br.rest)
-				for (int k = 0; k < n; k++)
-					if (bodies->standing && bodies->standing(br.seg[k], 0)) {
-						br.trig = now;
-						break;
-					}
+			if (br.trig < 0 && now >= br.rest) {
+				if (br.hasAxe) { // (Mario touching the axe, or jumping on it)
+					const float dx = p.position.x - br.axe.x, dz = p.position.z - br.axe.z, dy = p.position.y - br.axe.y;
+					if (dx * dx + dz * dz < 130 * 130 && dy > -60 && dy < 260)
+						br.trig = now, br.gateOpen = true, sound(0x3867, br.axe);
+				} else
+					for (int k = 0; k < n; k++)
+						if (bodies->standing && bodies->standing(br.seg[k], 0)) {
+							br.trig = now;
+							break;
+						}
+			}
+			if (br.gate) {
+				if (br.gateOpen)
+					bodies->hide(br.gate);
+				else
+					place(br.gate, bodies, br.gateAt, 0);
+			}
 			const float ph = br.trig < 0 ? -1.0f : (float)(now - br.trig);
 			const V dir = v((br.b.x - br.a.x) / br.len, 0, (br.b.z - br.a.z) / br.len);
 			const float yaw = atan2f(dir.z, dir.x) * -1.0f, bl = br.len / n;
@@ -8045,6 +8077,7 @@ struct ChristmasAdditions : sms::Mod {
 	// afterwards had Mario standing on a destroyed one, and the game crashed
 	std::vector<SmsBody> liftSpare;
 	std::vector<std::pair<float, SmsBody> > bridgeSpare; // (by its block's length)
+	std::vector<SmsBody> gateSpare;
 	void dropBodies()
 	{
 		if (!bodies)
@@ -8058,6 +8091,9 @@ struct ChristmasAdditions : sms::Mod {
 		for (size_t i = 0; i < bridges.size(); i++)
 			for (size_t k = 0; k < bridges[i].seg.size(); k++)
 				bodies->hide(bridges[i].seg[k]), bridgeSpare.push_back(std::make_pair(bridges[i].len / bridges[i].n, bridges[i].seg[k]));
+		for (size_t i = 0; i < bridges.size(); i++)
+			if (bridges[i].gate)
+				bodies->hide(bridges[i].gate), gateSpare.push_back(bridges[i].gate);
 	}
 	SmsBody spareBridge(float bl)
 	{
