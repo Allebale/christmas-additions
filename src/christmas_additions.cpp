@@ -4301,7 +4301,7 @@ struct ChristmasAdditions : sms::Mod {
 	// Music of a level's own by where Mario is: invisible coins "Music <name>" and "Music <name> corner" (two corners
 	// of a box; more boxes "Music <name> 2" and "Music <name> 2 corner", to 4) play music/<name>.ogg while he is in it
 	// (the mod's own tracks: any .ogg in music/; music/<name>.loop where it loops back to), in place of the stage's music.
-	// Super Mario Bros has a track for each of its sections (smb_..., 8-bit, made for it).
+	// Super Mario Bros has a track for each of its sections (smb-..., 8-bit, made for it; names: letters, digits, spaces and . , - ( ) ')
 	struct MusicZone { std::string track; V lo, hi; };
 	struct Track { std::vector<short> pcm; int rate = 0, loop = 0; };
 	std::vector<MusicZone> zones;
@@ -7209,7 +7209,7 @@ struct ChristmasAdditions : sms::Mod {
 	//   "Falling bridge N" and "Falling bridge N end"   a bridge from the one to the other (480 wide, 80 thick, its top
 	//                          where the coins are): it stands for 4 s, falls block by block from its end, and builds itself
 	//                          again block by block from its start
-	struct LiftCol { V at; std::vector<SmsBody> b; };
+	struct LiftCol { V at; std::vector<SmsBody> b; std::vector<float> lastTop; };
 	struct Fish { V at, dir; float phase; bool wet; };
 	struct Jet { V at; float phase; bool was; };
 	struct Bridge { V a, b; std::vector<SmsBody> seg; float len; int n; };
@@ -7374,8 +7374,19 @@ struct ChristmasAdditions : sms::Mod {
 		const float m[3][4] = {{c, 0, s, at.x}, {0, 1, 0, at.y}, {-s, 0, c, at.z}};
 		bd->place(b, m);
 	}
+	// a level without FLUDD: an object named "No FLUDD" there (Super Mario Bros); he has it back leaving
+	int noFluddLooks = 0;
+	void noFluddTick()
+	{
+		if (noFluddLooks >= 60 || !game().find_object)
+			return;
+		noFluddLooks++;
+		if (game().find_object("No FLUDD"))
+			noFluddLooks = 99, hkFludd(0), info("no FLUDD in this stage");
+	}
 	void hazardsTick(const SmsPlayer& p)
 	{
+		noFluddTick();
 		SmsCamera camv;
 		memset(&camv, 0, sizeof camv);
 		camv.size = sizeof camv;
@@ -7399,13 +7410,19 @@ struct ChristmasAdditions : sms::Mod {
 		// lifts: each column's lifts going down, round again from the top
 		const float span = kLiftN * kLiftGap;
 		for (size_t i = 0; i < lifts.size(); i++) {
-			const LiftCol& c = lifts[i];
+			LiftCol& c = lifts[i];
 			for (size_t k = 0; k < c.b.size(); k++) {
 				const float d = fmodf((float)(k * kLiftGap) + (float)fmod(now * kLiftSpeed, (double)span), span);
 				const V at = v(c.at.x, c.at.y - d, c.at.z);
 				// Mario on it goes down with it (standing still the game leaves him where he is, in the air,
 				// until the ground is 100 below him); not when it went round to the top
-				if (bodies->standing(c.b[k], 0) && player().set_position && fabsf(p.position.y - at.y) < 60) {
+				// (only while he stands: not jumping or falling, and not above the lift: a jump leaves it at once)
+				if (c.lastTop.size() != c.b.size())
+					c.lastTop.assign(c.b.size(), at.y);
+				const float was = c.lastTop[k];
+				c.lastTop[k]    = at.y;
+				const bool onIt = (p.status & 0x800) == 0 && p.velocity.y <= 0.5f && p.position.y <= was + 4 && p.position.y >= was - 40 && was - at.y < 50;
+				if (onIt && bodies->standing(c.b[k], 0) && player().set_position) {
 					SmsVec3 to = {p.position.x, at.y, p.position.z};
 					player().set_position(&to);
 					if (player().set_fall_start)
@@ -8109,7 +8126,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
