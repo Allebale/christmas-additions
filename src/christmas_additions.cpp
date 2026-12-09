@@ -3446,9 +3446,18 @@ struct ChristmasAdditions : sms::Mod {
 				coinModelHidden[c.kind] = !shown;
 		}
 	}
+	// a level that wants its coins as coins: an object named "No presents" there (Super Mario Bros)
+	int plainCoinLooks = 0;
+	bool plainCoins = false;
+	bool plainCoinsHere()
+	{
+		if (plainCoinLooks < 60 && game().find_object && !plainCoins)
+			plainCoinLooks++, plainCoins = game().find_object("No presents") != nullptr;
+		return plainCoins;
+	}
 	void presentsTick(const SmsPlayer& p)
 	{
-		const bool on = setting("presents", 1) != 0;
+		const bool on = setting("presents", 1) != 0 && !plainCoinsHere();
 		presentsHud(on);
 		if (on && !presentMesh[0] && !presentsTried) {
 			presentsTried = true;
@@ -4316,10 +4325,12 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	void zonesLook()
 	{
-		if (zoneLooks >= 8 || !game().find_object)
+		if (zoneLooks >= 60 || !game().find_object)
 			return;
 		zoneLooks++;
 		const std::vector<std::string> names = musicFiles();
+		if (zoneLooks == 1)
+			info("music: %d tracks of the mod's own in music/", (int)names.size());
 		for (size_t i = 0; i < names.size(); i++)
 			for (int k = 1; k <= 4; k++) {
 				char a[96], b[110];
@@ -8098,7 +8109,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
