@@ -3599,6 +3599,8 @@ struct ChristmasAdditions : sms::Mod {
 	// a level whose coins are Super Mario Bros' own: an object named "Retro coins" there (Super Mario Bros). Its coins
 	// (not red or blue ones) drawn as the level's coin pictures, turning: the underground's where a music box plays
 	// smb-underground, the castle's in smb-castle or smb-arena, the overworld's elsewhere; the game's coin model hidden
+	static constexpr int kRetroLayers = 9;
+	static constexpr float kRetroThick = 18;
 	int retroLooks = 0;
 	bool retroHere = false;
 	SmsTexture retroTex[3] = {0, 0, 0};
@@ -3672,13 +3674,19 @@ struct ChristmasAdditions : sms::Mod {
 			if (unseen(mid.x, mid.y, mid.z))
 				continue;
 			const float a = spin + (float)(i % 7) * 0.9f;
-			const V side = v(cosf(a) * hw, 0, -sinf(a) * hw);
-			const V A = v(mid.x - side.x, mid.y + hh, mid.z - side.z), B = v(mid.x + side.x, mid.y + hh, mid.z + side.z);
-			const V C = v(mid.x + side.x, mid.y - hh, mid.z + side.z), D = v(mid.x - side.x, mid.y - hh, mid.z - side.z);
+			const V side = v(cosf(a) * hw, 0, -sinf(a) * hw), thick = v(sinf(a), 0, cosf(a));
 			std::vector<SmsTexCorner>& o = c[retroLook(mid)];
-			// (the coin in the middle of its 128 by 128 picture: 80 by 112 of it)
-			texQuad(o, A, B, C, D, 0.1875f, 0.0625f, 0.8125f, 0.9375f, 255); // (both faces: it turns)
-			texQuad(o, B, A, D, C, 0.8125f, 0.0625f, 0.1875f, 0.9375f, 255);
+			// 3D: the picture in layers through the coin's thickness (its pixels' edges make its rim), the inner
+			// ones darker; the coin in the middle of its 128 by 128 picture, 80 by 112 of it
+			for (int l = 0; l < kRetroLayers; l++) {
+				const float d = ((float)l / (kRetroLayers - 1) - 0.5f) * kRetroThick;
+				const V m = add(mid, mul(thick, d));
+				const V A = v(m.x - side.x, m.y + hh, m.z - side.z), B = v(m.x + side.x, m.y + hh, m.z + side.z);
+				const V C = v(m.x + side.x, m.y - hh, m.z + side.z), D = v(m.x - side.x, m.y - hh, m.z - side.z);
+				const uint8_t lit = (l == 0 || l == kRetroLayers - 1) ? 255 : 150;
+				texQuad(o, A, B, C, D, 0.1875f, 0.0625f, 0.8125f, 0.9375f, lit); // (both faces: it turns)
+				texQuad(o, B, A, D, C, 0.8125f, 0.0625f, 0.1875f, 0.9375f, lit);
+			}
 		}
 		for (int k = 0; k < 3; k++)
 			if (!c[k].empty())
