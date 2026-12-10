@@ -98,7 +98,7 @@ Next, in order:
 
 - **Lakitu Racer** (Dec 10, under level_hazards; Super Mario Bros' race area): "Lakitu Racer" (start: Mario within 2000),
   "Lakitu path N" (the track, a loop), "Lakitu Shine" (the level's Shine, kept under the arena). Lakitu (mod's own, cloud and
-  body models) flies 1500 ahead of Mario round the path (2400 a second, swooping 1800), drops Spinies (max 6, walk at Mario 520, hurt
+  body models) flies 1500 ahead of Mario round the path (2400 a second, swooping 1800), drops Spinies (one every 1.1 s, max 12, walk at Mario 520, hurt
   once then all rest 5 s, that one backing off 2 s, the rest 1 s; gone in lava or after
   9 s), swoops low (4 s) every 9-12 s: stomped then (falling onto him) 3 times, beaten, the Shine brought to Mario for 3 s.
   Julmust bottles appear 900 ahead every 22 s (20 s each). HUD line "Lakitu Racer  n / 3".

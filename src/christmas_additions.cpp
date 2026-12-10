@@ -7982,9 +7982,9 @@ struct ChristmasAdditions : sms::Mod {
 			lkAt = add(lkAt, mul(sub(target, lkAt), fminf(1, dt * 4)));
 			lkYaw = atan2f(nx.x - pt.x, nx.z - pt.z) + kPi; // (looking back at Mario)
 			// Spinies: dropped while he is high
-			if (lkSwoop <= 0 && (lkDrop -= dt) <= 0 && spinies.size() < 6) {
+			if (lkSwoop <= 0 && (lkDrop -= dt) <= 0 && spinies.size() < 12) { // (more of them, Allebale)
 				Spiny sp = {lkAt, 0, 9, false, 0};
-				spinies.push_back(sp), lkDrop = 2.2f;
+				spinies.push_back(sp), lkDrop = 1.1f;
 			}
 			// a julmust bottle on the track ahead now and then
 			if ((lkBottleIn -= dt) <= 0 && lkBottles.size() < 2) {
