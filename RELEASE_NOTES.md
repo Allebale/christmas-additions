@@ -19,7 +19,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Jumping fish**: Jumping fish N leap out of the water the way the coin is turned, and hurt Mario if they hit him.
 - **Fire jets**: Fire jet N burst into fire for 1.5 seconds one after another, then all go out together long enough to walk past. They burn Mario.
 - **Falling bridges**: a bridge from Falling bridge N to Falling bridge N end shakes once Mario stands on it, falls block by block from where he stepped on, then builds itself again. With an axe (Falling bridge N axe) it falls only when Mario touches the axe, and a doorway marked Falling bridge N gate and gate corner stays shut till then.
-- **Switch doors**: invisible coins named Door N and Door N corner are a locked door filling the box between them; Switch N is a blue P switch that opens it when Mario steps on it.
+- **Switch doors**: invisible coins named Door N and Door N corner are a locked door filling the box between them; Switch N is a blue P switch that opens it when Mario steps on it. Pressing it is also a checkpoint: lose a life in that level and Mario starts again beside the switch, the door still open.
 - **Burning lava**: in a level with an object named Lava burns, Hurts ground is lava: Mario touching it is burnt and thrown up out of it.
 - **Bowser**: an invisible coin named Bowser N is a Bowser of the mod's own (not the game's boss). He paces, hops, breathes fireballs at Mario and hurts to touch, and only falling into the lava beats him: stand him on a falling bridge.
 

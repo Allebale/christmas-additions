@@ -7599,9 +7599,38 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	// Switch doors ("level_hazards"): invisible coins "Door N" and "Door N corner" are a locked door filling the box
 	// between them, solid; one named "Switch N" a blue P switch that opens it when Mario stands or lands on it (the
-	// door rises into the roof). Open till the stage loads again.
-	struct SwDoor { V lo, hi, sw; SmsBody body; bool hasSw, open; double openAt; };
+	// door rises into the roof). Open till the stage loads again. A switch pressed is a checkpoint too: a life lost
+	// there, Mario starts again beside it with its door open (gone leaving the stage any other way).
+	struct SwDoor { V lo, hi, sw; SmsBody body; bool hasSw, open; double openAt; int num; };
 	std::vector<SwDoor> doors;
+	bool cpSet = false;      // a checkpoint in this stage (cpArea, cpEpisode): Mario starts at cpAt
+	bool cpBack = false;     // a life lost with one: the stage comes back with it
+	int cpArea = -1, cpEpisode = -1;
+	unsigned cpOpen = 0;     // the doors opened by then (bit N-1: Door N)
+	V cpAt;
+	float cpYaw = 0;
+	void checkpointAt(const SwDoor& d, int i)
+	{
+		SmsGameState g;
+		memset(&g, 0, sizeof g);
+		g.size = sizeof g;
+		game().state(&g);
+		// beside the switch, on the side toward its door, facing the door
+		const V mid = v((d.lo.x + d.hi.x) / 2, d.sw.y, (d.lo.z + d.hi.z) / 2);
+		float dx = mid.x - d.sw.x, dz = mid.z - d.sw.z, len = sqrtf(dx * dx + dz * dz);
+		if (len < 1)
+			dx = 1, dz = 0, len = 1;
+		dx /= len, dz /= len;
+		V at = v(d.sw.x + dx * 170, d.sw.y + 20, d.sw.z + dz * 170);
+		float fl;
+		if (groundAt(v(at.x, at.y + 200, at.z), fl) && fl > d.sw.y - 300)
+			at.y = fl;
+		else
+			at = v(d.sw.x, d.sw.y + 140, d.sw.z); // (no ground there: on the switch, already pressed)
+		cpAt = at, cpYaw = atan2f(dx, dz) * 180.0f / kPi;
+		cpArea = g.area, cpEpisode = g.episode, cpOpen |= 1u << i, cpSet = true;
+		info("checkpoint at switch %d (%.0f %.0f %.0f)", i + 1, at.x, at.y, at.z);
+	}
 	std::vector<SmsBody> doorSpare;
 	int doorLooks = 0;
 	SmsMesh doorMesh = 0, switchMesh = 0;
@@ -7623,7 +7652,9 @@ struct ChristmasAdditions : sms::Mod {
 				SwDoor d;
 				d.lo = v(fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z)), d.hi = v(fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z));
 				snprintf(n1, sizeof n1, "Switch %d", i);
-				d.hasSw = marker(n1, d.sw), d.open = false, d.openAt = 0;
+				d.hasSw = marker(n1, d.sw), d.open = false, d.openAt = 0, d.num = i;
+				if (cpSet && (cpOpen & (1u << (i - 1)))) // (back at the checkpoint: open, as it was left)
+					d.open = true, d.openAt = -100;
 				float fl;
 				if (d.hasSw && groundAt(d.sw, fl) && fl <= d.sw.y + 80 && fl > d.sw.y - 600)
 					d.sw.y = fl; // (on the ground under its coin)
@@ -7657,6 +7688,7 @@ struct ChristmasAdditions : sms::Mod {
 					d.open = true, d.openAt = now;
 					sound(0x3878, d.sw), sound(0x3867, mid);
 					info("switch %d pressed: its door opens", (int)i + 1);
+					checkpointAt(d, d.num - 1);
 				}
 			}
 			// the door: rising into the roof once open (not solid from halfway)
@@ -8606,6 +8638,28 @@ struct ChristmasAdditions : sms::Mod {
 				spawnBesideExit(sp);
 			else
 				leftArea = leftEpisode = -1;
+		});
+		// a switch door's checkpoint: kept through a life lost in its stage, gone any other way out
+		on<SmsEvStage>(SMS_EV_STAGE_LEAVING, [this](SmsEvStage& st) {
+			cpBack = cpSet && st.reason == SMS_LEAVE_LIFE_LOST;
+			if (!cpBack)
+				cpSet = false, cpOpen = 0;
+		});
+		on<SmsEvPlayerSpawn>(SMS_EV_PLAYER_SPAWN, [this](SmsEvPlayerSpawn& sp) {
+			if (!cpSet || !cpBack)
+				return;
+			cpBack = false;
+			SmsGameState g;
+			memset(&g, 0, sizeof g);
+			g.size = sizeof g;
+			game().state(&g);
+			if (g.area != cpArea || g.episode != cpEpisode) {
+				cpSet = false, cpOpen = 0;
+				return;
+			}
+			sp.position.x = cpAt.x, sp.position.y = cpAt.y, sp.position.z = cpAt.z;
+			sp.yaw = cpYaw, sp.has_position = 1;
+			info("back at the checkpoint");
 		});
 		// api->parts: right after `models` in Chase's port with it (the snowman-enemy branch), after
 		// reflections and grass in Remastered: found by its magic in the pointers after `models`
