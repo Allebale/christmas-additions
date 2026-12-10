@@ -3532,6 +3532,7 @@ struct ChristmasAdditions : sms::Mod {
 		int kind;   // 0 coin, 1 red, 2 blue
 		bool taken;
 		int marker; // -1 not looked at yet, 0 a coin, 1 a marker
+		bool hid;   // its model hidden for retro coins (each: coins from different scenes have models of their own)
 	};
 	std::vector<CoinSeen> coinsSeen;
 	SmsMesh presentMesh[3] = {0, 0, 0};
@@ -3639,7 +3640,12 @@ struct ChristmasAdditions : sms::Mod {
 			retroTex[2] = md->texture_create(handle(), kCoinCastlePic, kCoinCastlePicW, kCoinCastlePicH);
 		}
 		const bool drawn = retroTex[2] && md->draw_textured;
-		showCoinKind(0, !drawn), showCoinKind(1, true), showCoinKind(2, true);
+		showCoinKind(1, true), showCoinKind(2, true);
+		for (size_t i = 0; i < coinsSeen.size(); i++) { // (every coin: one call hid only the coins sharing its model)
+			CoinSeen& cs = coinsSeen[i];
+			if (cs.kind == 0 && !cs.taken && cs.marker != 1 && cs.hid != drawn && parts->hide(cs.o, "", drawn ? 1 : 0) > 0)
+				cs.hid = drawn;
+		}
 		if (!drawn)
 			return;
 		const V eye = viewPoint(p);
@@ -3670,8 +3676,9 @@ struct ChristmasAdditions : sms::Mod {
 			const V A = v(mid.x - side.x, mid.y + hh, mid.z - side.z), B = v(mid.x + side.x, mid.y + hh, mid.z + side.z);
 			const V C = v(mid.x + side.x, mid.y - hh, mid.z + side.z), D = v(mid.x - side.x, mid.y - hh, mid.z - side.z);
 			std::vector<SmsTexCorner>& o = c[retroLook(mid)];
-			texQuad(o, A, B, C, D, 0, 0, 1, 1, 255); // (both faces: it turns)
-			texQuad(o, B, A, D, C, 1, 0, 0, 1, 255);
+			// (the coin in the middle of its 128 by 128 picture: 80 by 112 of it)
+			texQuad(o, A, B, C, D, 0.1875f, 0.0625f, 0.8125f, 0.9375f, 255); // (both faces: it turns)
+			texQuad(o, B, A, D, C, 0.8125f, 0.0625f, 0.1875f, 0.9375f, 255);
 		}
 		for (int k = 0; k < 3; k++)
 			if (!c[k].empty())
@@ -8971,7 +8978,7 @@ struct ChristmasAdditions : sms::Mod {
 				coinsSeen.clear(), coinsStageLive = false;
 			coinSetups++;
 			if (e.kind >= SMS_ITEM_COIN && e.kind <= SMS_ITEM_BLUE_COIN && coinsSeen.size() < 4096) {
-				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1};
+				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1, false};
 				coinsSeen.push_back(c);
 			}
 		});
