@@ -7916,11 +7916,13 @@ struct ChristmasAdditions : sms::Mod {
 		float f;
 		return groundAt(v(at.x, at.y + 2000, at.z), f) && f > at.y - 800 ? f : fallback;
 	}
-	// a photo on a marker "Miyamoto photo" (the Super Mario Bros level's easter egg): standing on it, always turning to face Mario
+	// a photo on a marker "Miyamoto photo" (the Super Mario Bros level's easter egg): standing on it, always turning to face Mario;
+	// with "Miyamoto photo box" and "... corner", only while Mario is in that box (the room it is in)
 	SmsTexture texPhoto = 0;
 	int photoLooks = 0;
 	bool photoHere = false;
-	V photoAt = {0, 0, 0};
+	V photoAt = {0, 0, 0}, photoLo = {0, 0, 0}, photoHi = {0, 0, 0};
+	bool photoBox = false;
 	float photoYaw = 0;
 	double photoClock = -1;
 	void photoTick(const SmsPlayer& p)
@@ -7929,6 +7931,10 @@ struct ChristmasAdditions : sms::Mod {
 			photoLooks++;
 			if (marker("Miyamoto photo", photoAt)) {
 				photoHere = true, photoLooks = 99, photoClock = -1;
+				V a, b;
+				photoBox = marker("Miyamoto photo box", a) && marker("Miyamoto photo box corner", b);
+				if (photoBox)
+					photoLo = v(fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z)), photoHi = v(fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z));
 				photoYaw = atan2f(p.position.x - photoAt.x, p.position.z - photoAt.z);
 			}
 		}
@@ -7949,13 +7955,16 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (tooFar(photoAt.x, photoAt.z))
 			return;
+		if (photoBox && (p.position.x < photoLo.x || p.position.x > photoHi.x || p.position.y < photoLo.y || p.position.y > photoHi.y ||
+		                 p.position.z < photoLo.z || p.position.z > photoHi.z))
+			return; // (Mario not in its room)
 		const float hw = 397, h = 797;
 		const V r = v(cosf(photoYaw) * hw, 0, -sinf(photoYaw) * hw), up = v(0, h, 0); // (facing along its yaw)
 		static std::vector<SmsTexCorner> t;
 		t.clear();
 		const V bl = sub(photoAt, r), br = add(photoAt, r);
 		texQuad(t, add(bl, up), add(br, up), br, bl, 0, 0, 1, 1, 255); // (wound as the fish are, facing Mario)
-		md->draw_textured(&t[0], (int)t.size(), texPhoto, SMS_BLEND_SOLID);
+		md->draw_textured(&t[0], (int)t.size(), texPhoto, SMS_BLEND_ALPHA); // (its background cut out)
 	}
 	void lakituTick(const SmsPlayer& p)
 	{
