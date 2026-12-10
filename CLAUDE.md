@@ -105,6 +105,9 @@ Next, in order:
 - **Retro coins** (Dec 10): an object named "Retro coins" (Super Mario Bros) draws the stage's plain coins as the level's own coin
   pictures, 3D (9 layers through 18 units; src/retro_coin_pictures.h: overworld, underground in smb-underground music boxes, castle in smb-castle/-arena), turning;
   the coin model hidden, red and blue coins left as they are.
+- **Miyamoto photo** (Dec 10): an invisible coin "Miyamoto photo" (Super Mario Bros, on the circle in the room by the water)
+  draws the level's photo (src/photo_picture.h, 256x256, taken out of the level's model) standing there, turning to face Mario.
+  Not under an option: it is part of the level.
 - **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
   in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
   original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.

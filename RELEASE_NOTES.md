@@ -22,6 +22,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Switch doors**: invisible coins named Door N and Door N corner are a locked door filling the box between them; Switch N is a blue P switch that opens it when Mario steps on it. Pressing it is also a checkpoint: lose a life in that level and Mario starts again beside the switch, the door still open.
 - **Lakitu Racer**: a boss for a level's race track (objects named Lakitu Racer, Lakitu path 1, 2, ... and Lakitu Shine): Lakitu flies ahead on his cloud dropping Spinies; stomp him three times when he swoops low to win the Shine. Julmust bottles appear on the track now and then.
 - **Retro coins**: a level with an object named Retro coins shows its coins as Super Mario Bros' own coins (overworld, underground and castle ones), turning.
+- **Miyamoto photo**: a marker named Miyamoto photo shows the Super Mario Bros level's photo of Shigeru Miyamoto there, turning to face Mario.
 - **Burning lava**: in a level with an object named Lava burns, Hurts ground is lava: Mario touching it is burnt and thrown up out of it.
 - **Bowser**: an invisible coin named Bowser N is a Bowser of the mod's own (not the game's boss). He paces, hops, breathes fireballs at Mario and hurts to touch, and only falling into the lava beats him: stand him on a falling bridge.
 
