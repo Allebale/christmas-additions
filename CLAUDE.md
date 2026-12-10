@@ -96,6 +96,11 @@ Next, in order:
   nears it from below, and the coins on a broken one go to Mario; jumping at one's side (facing it, feet 15-175 under its top) pulls him up onto it (Allebale: he would not grab their edges). Bodies hidden at each STAGE_LOADED and used again (liftSpare, bridgeSpare): old ones stayed solid after a life
   lost (same collision address), and destroying them crashed the game after a save state was loaded.
 
+- **Lakitu Racer** (Dec 10, under level_hazards; Super Mario Bros' race area): "Lakitu Racer" (start: Mario within 2000),
+  "Lakitu path N" (the track, a loop), "Lakitu Shine" (the level's Shine, kept under the arena). Lakitu (mod's own, cloud and
+  body models) flies 1500 ahead of Mario round the path, drops Spinies (max 6, walk at Mario, hurt; gone in lava or after
+  9 s), swoops low (4 s) every 9-12 s: stomped then (falling onto him) 3 times, beaten, the Shine brought to Mario for 3 s.
+  Julmust bottles appear 900 ahead every 22 s (20 s each). HUD line "Lakitu Racer  n / 3".
 - **Retro coins** (Dec 10): an object named "Retro coins" (Super Mario Bros) draws the stage's plain coins as the level's own coin
   pictures, 3D (9 layers through 18 units; src/retro_coin_pictures.h: overworld, underground in smb-underground music boxes, castle in smb-castle/-arena), turning;
   the coin model hidden, red and blue coins left as they are.

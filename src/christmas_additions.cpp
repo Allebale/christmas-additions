@@ -1405,6 +1405,53 @@ static void unitBox(Mesh& m, V lo, V hi, Rgb col)
 	m.quad(c[0], c[4], c[5], c[1], col), m.quad(c[1], c[5], c[6], c[2], col);
 	m.quad(c[2], c[6], c[7], c[3], col), m.quad(c[3], c[7], c[4], c[0], col);
 }
+
+// Lakitu (the mod's own boss, "Lakitu Racer"): on his cloud, his own frame x right, y up, z the way he looks, the cloud's
+// middle at the origin; a Spiny (what he drops): the ground at y 0
+const Rgb kLkCloud = {250, 252, 255}, kLkCloudShade = {214, 226, 240}, kLkSkin = {250, 206, 70}, kLkShell = {52, 170, 70},
+          kLkRim = {246, 244, 230}, kLkGlass = {40, 44, 52}, kLkEye = {30, 30, 36}, kSpShell = {214, 44, 36}, kSpSpike = {250, 248, 236},
+          kSpSkin = {250, 196, 80};
+void lakituCloud(Mesh& m)
+{
+	ellipsoid(m, v(0, 0, 0), 120, 46, 100, kLkCloud, 16, 9);
+	for (int i = 0; i < 7; i++) {
+		const float a = i * 2 * kPi / 7;
+		m.sphere(v(cosf(a) * 92, -4 + (i & 1) * 8, sinf(a) * 76), 44, i & 1 ? kLkCloudShade : kLkCloud, 10, 7);
+	}
+	for (int s = -1; s <= 1; s += 2) { // the cloud's own face
+		ellipsoid(m, v(s * 26.0f, 8, 104), 9, 15, 5, kLkEye, 8, 5);
+	}
+	m.cylinder(v(-18, -14, 108), v(18, -14, 108), 3, 3, kLkEye, 6); // its smile
+}
+void lakituBody(Mesh& m)
+{
+	ellipsoid(m, v(0, 62, -6), 40, 44, 34, kLkSkin, 12, 8);              // body (in the cloud to its middle)
+	ellipsoid(m, v(0, 62, -26), 46, 46, 30, kLkShell, 12, 8);            // the shell on its back
+	ellipsoid(m, v(0, 30, -18), 50, 10, 40, kLkRim, 12, 4);              // its rim
+	m.sphere(v(0, 128, 6), 40, kLkSkin, 12, 8);                           // head
+	ellipsoid(m, v(0, 150, -4), 44, 26, 40, kLkShell, 12, 6);            // its helmet
+	for (int s = -1; s <= 1; s += 2) {
+		ellipsoid(m, v(s * 16.0f, 132, 40), 15, 13, 6, kLkGlass, 10, 6);   // goggles
+		ellipsoid(m, v(s * 16.0f, 132, 44), 5, 7, 3, kLkRim, 6, 4);        // a glint
+		m.cylinder(v(s * 38.0f, 80, 10), v(s * 58.0f, 58, 30), 11, 9, kLkSkin, 8); // arms
+		m.sphere(v(s * 60.0f, 56, 32), 13, kLkRim, 8, 6);                  // gloves
+	}
+	m.cylinder(v(0, 122, 40), v(0, 116, 54), 10, 6, kLkSkin, 8);          // beak
+}
+void spinyMesh(Mesh& m)
+{
+	ellipsoid(m, v(0, 40, 0), 44, 34, 48, kSpShell, 12, 8);
+	for (int i = 0; i < 9; i++) {
+		const float a = i * 2 * kPi / 9, e = (i % 3) * 0.4f + 0.3f;
+		const V d = v(cosf(a) * cosf(e), sinf(e), sinf(a) * cosf(e));
+		m.cylinder(add(v(0, 40, 0), mul(v(d.x * 42, d.y * 32, d.z * 46), 1)), add(v(0, 40, 0), mul(v(d.x * 70, d.y * 62, d.z * 74), 1)), 9, 1, kSpSpike, 6);
+	}
+	m.sphere(v(0, 34, 46), 20, kSpSkin, 10, 7);                            // face
+	for (int s = -1; s <= 1; s += 2) {
+		ellipsoid(m, v(s * 8.0f, 40, 62), 4, 7, 3, kLkEye, 6, 4);
+		ellipsoid(m, v(s * 26.0f, 8, 8), 14, 8, 18, kSpSkin, 8, 5);        // feet
+	}
+}
 void switchDoor(Mesh& m)
 {
 	const Rgb wood = {150, 92, 44}, dark = {96, 56, 26}, iron = {58, 58, 64}, gold = {236, 190, 60};
@@ -7814,6 +7861,226 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+
+	// Lakitu Racer ("level_hazards"; the Super Mario Bros level's race track): "Lakitu Racer" where the fight starts (Mario
+	// within 2000 of it), "Lakitu path N" the track's way round (a loop), "Lakitu Shine" the Shine it gives (kept out
+	// of reach till then). Lakitu flies ahead of Mario round the track on his cloud, dropping Spinies onto it (they walk
+	// at Mario; touching one hurts); every so often he swoops low and slow in front of him: stomped then, he is hit, three
+	// times and he is beaten and the Shine comes to Mario. Julmust bottles appear on the track ahead now and then.
+	struct Spiny { V at; float vy, life; bool down; };
+	struct RaceBottle { V at; float life; };
+	std::vector<V> lkPath;
+	std::vector<float> lkLen;   // the length round to each point
+	std::vector<Spiny> spinies;
+	std::vector<RaceBottle> lkBottles;
+	int lkLooks = 0, lkState = 0, lkHits = 0; // state: 0 waiting, 1 racing, 2 beaten (falling), 3 done
+	V lkStart = v(0, 0, 0), lkAt = v(0, 0, 0);
+	float lkS = 0, lkYaw = 0, lkSwoop = 0, lkSwoopIn = 8, lkDrop = 2, lkHurtT = 0, lkBottleIn = 12, lkFall = 0, lkMsgT = 0, lkShineBring = 0;
+	float lkGround = 0;
+	const char* lkMsg = "";
+	double lkClock = -1;
+	SmsObject lkShine = 0;
+	SmsMesh mLkCloud = 0, mLkBody = 0, mSpiny = 0;
+	float lkTotal() const { return lkLen.empty() ? 0 : lkLen.back(); }
+	V lkPoint(float sp) const // the point a way `sp` round the loop (its ground's height not in it)
+	{
+		const float L = lkTotal();
+		sp = fmodf(sp, L);
+		if (sp < 0) sp += L;
+		for (size_t i = 0; i + 1 < lkLen.size(); i++)
+			if (sp <= lkLen[i + 1]) {
+				const float t = (sp - lkLen[i]) / fmaxf(1, lkLen[i + 1] - lkLen[i]);
+				const V a = lkPath[i], b = lkPath[(i + 1) % lkPath.size()];
+				return add(a, mul(sub(b, a), t));
+			}
+		return lkPath[0];
+	}
+	float lkProgress(V at) const // how far round the loop the nearest point to `at` is
+	{
+		float best = 1e30f, bs = 0;
+		for (size_t i = 0; i < lkPath.size(); i++) {
+			const V a = lkPath[i], b = lkPath[(i + 1) % lkPath.size()];
+			const V ab = sub(b, a);
+			const float l2 = fmaxf(1, ab.x * ab.x + ab.z * ab.z);
+			float t = ((at.x - a.x) * ab.x + (at.z - a.z) * ab.z) / l2;
+			t = fmaxf(0, fminf(1, t));
+			const float dx = at.x - (a.x + ab.x * t), dz = at.z - (a.z + ab.z * t), d = dx * dx + dz * dz;
+			if (d < best) best = d, bs = lkLen[i] + t * (lkLen[i + 1] - lkLen[i]);
+		}
+		return bs;
+	}
+	float lkFloor(V at, float fallback)
+	{
+		float f;
+		return groundAt(v(at.x, at.y + 2000, at.z), f) && f > at.y - 800 ? f : fallback;
+	}
+	void lakituTick(const SmsPlayer& p)
+	{
+		if (lkLooks < 8 && lkPath.empty() && game().find_object) {
+			lkLooks++;
+			V a;
+			if (marker("Lakitu Racer", a)) {
+				lkStart = a;
+				char n[32];
+				for (int i = 1; i <= 64; i++) {
+					snprintf(n, sizeof n, "Lakitu path %d", i);
+					if (marker(n, a)) lkPath.push_back(a);
+				}
+				if (lkPath.size() < 3) lkPath.clear();
+				else {
+					lkLen.assign(1, 0);
+					for (size_t i = 0; i < lkPath.size(); i++) {
+						const V d = sub(lkPath[(i + 1) % lkPath.size()], lkPath[i]);
+						lkLen.push_back(lkLen.back() + sqrtf(d.x * d.x + d.z * d.z));
+					}
+					lkShine = game().find_object("Lakitu Shine");
+					lkLooks = 99, info("Lakitu Racer: a track of %d points, %.0f round", (int)lkPath.size(), lkTotal());
+				}
+			}
+		}
+		if (lkPath.empty())
+			return;
+		if (!mLkCloud && api().models->create)
+			mLkCloud = make(lakituCloud), mLkBody = make(lakituBody), mSpiny = make(spinyMesh);
+		if (!mJulmust && api().models->create)
+			mJulmust = make(julmustBottle);
+		const double tnow = api().core->time();
+		const float dt = lkClock < 0 ? 0.0f : fminf(0.1f, (float)(tnow - lkClock));
+		lkClock = tnow;
+		const V mario = v(p.position.x, p.position.y, p.position.z);
+		if (lkMsgT > 0) lkMsgT -= dt;
+		float m[3][4];
+		if (lkState == 0) { // waiting at the start, bobbing
+			lkAt = add(lkStart, v(0, 420 + 20 * sinf((float)tnow * 2), 0));
+			const V d = sub(mario, lkStart);
+			if (d.x * d.x + d.z * d.z < 2000.0f * 2000.0f && fabsf(d.y) < 800) {
+				lkState = 1, lkHits = 0, lkS = lkProgress(lkStart), lkSwoopIn = 7, lkDrop = 2, lkBottleIn = 10;
+				lkMsg = "Lakitu Racer! Stomp him when he swoops low", lkMsgT = 4;
+				sound(0x89AC, lkAt);
+			}
+		} else if (lkState == 1) {
+			const float sm = lkProgress(mario);
+			// where he wants to be: well ahead of Mario, high; swooping: just ahead of him, low
+			float lead = 1500, high = 420;
+			if (lkSwoop > 0) {
+				lkSwoop -= dt;
+				const float k = fminf(1, fminf(lkSwoop, 4.0f - lkSwoop) / 0.8f); // (down 0.8 s, low, up 0.8 s)
+				lead = 1500 - 1100 * k, high = 420 - 300 * k;
+			} else if ((lkSwoopIn -= dt) <= 0)
+				lkSwoop = 4, lkSwoopIn = 9 + 3 * (lkHits % 2);
+			float want = sm + lead, ahead = want - lkS;
+			const float L = lkTotal();
+			while (ahead > L / 2) ahead -= L;
+			while (ahead < -L / 2) ahead += L;
+			const float speed = lkSwoop > 0 ? 1300.0f : 1700.0f; // (Mario runs about 1000 a second; on julmust more)
+			lkS += fmaxf(-speed * dt, fminf(speed * dt, ahead * 3 * dt));
+			const V pt = lkPoint(lkS), nx = lkPoint(lkS + 100);
+			lkGround = lkFloor(pt, lkGround == 0 ? lkStart.y : lkGround);
+			const V target = v(pt.x, lkGround + high + 15 * sinf((float)tnow * 3), pt.z);
+			lkAt = add(lkAt, mul(sub(target, lkAt), fminf(1, dt * 4)));
+			lkYaw = atan2f(nx.x - pt.x, nx.z - pt.z) + kPi; // (looking back at Mario)
+			// Spinies: dropped while he is high
+			if (lkSwoop <= 0 && (lkDrop -= dt) <= 0 && spinies.size() < 6) {
+				Spiny sp = {lkAt, 0, 9, false};
+				spinies.push_back(sp), lkDrop = 2.2f;
+			}
+			// a julmust bottle on the track ahead now and then
+			if ((lkBottleIn -= dt) <= 0 && lkBottles.size() < 2) {
+				const V b = lkPoint(sm + 900);
+				RaceBottle rb = {v(b.x, lkFloor(b, lkGround), b.z), 20};
+				lkBottles.push_back(rb), lkBottleIn = 22;
+			}
+			// stomped from above as he swoops; touched otherwise, it hurts
+			if (lkHurtT > 0) lkHurtT -= dt;
+			const float dx = mario.x - lkAt.x, dz = mario.z - lkAt.z, dy = mario.y - lkAt.y;
+			if (dx * dx + dz * dz < 150 * 150 && dy > -80 && dy < 230 && lkHurtT <= 0) {
+				if (p.velocity.y < 0 && dy > 30) {
+					lkHits++, lkHurtT = 1.5f, lkSwoop = fminf(lkSwoop, 0.8f);
+					if (player().set_velocity) { SmsVec3 up = {p.velocity.x, 55, p.velocity.z}; player().set_velocity(&up); }
+					sound(0x89A6, lkAt), addPuff(lkAt, 70);
+					if (lkHits >= 3) {
+						lkState = 2, lkFall = 0, lkMsg = "Lakitu beaten!", lkMsgT = 4, sound(0x89AC, lkAt), lkShineBring = 3;
+						spinies.clear();
+					} else {
+						static char buf[48];
+						snprintf(buf, sizeof buf, "%d more!", 3 - lkHits), lkMsg = buf, lkMsgT = 1.5f;
+					}
+				} else if (lkHurtT <= 0)
+					hazardHit(p, lkAt);
+			}
+		} else if (lkState == 2) { // beaten: down he goes, spinning; the Shine to Mario
+			lkFall += dt, lkAt.y -= 600 * dt * lkFall, lkYaw += dt * 9;
+			if (lkFall > 3) lkState = 3;
+		}
+		if (lkShineBring > 0 && lkShine && game().object_set_position) {
+			lkShineBring -= dt;
+			SmsVec3 s3 = {p.position.x, p.position.y + 80, p.position.z};
+			game().object_set_position(lkShine, &s3);
+		}
+		// the Spinies: falling to the track, then walking at Mario; into the lava or old, gone
+		for (size_t i = 0; i < spinies.size();) {
+			Spiny& sp = spinies[i];
+			sp.life -= dt;
+			bool gone = sp.life <= 0;
+			if (!sp.down) {
+				sp.vy -= 2400 * dt, sp.at.y += sp.vy * dt;
+				const float fl = lkFloor(sp.at, -1e9f);
+				if (sp.at.y < lkGround - 600) gone = true;
+				else if (fl > -1e8f && sp.at.y <= fl) {
+					sp.at.y = fl, sp.down = true;
+					if (fl < lkGround - 8) gone = true; // (into the lava, under the track)
+				}
+			} else {
+				const float dx = mario.x - sp.at.x, dz = mario.z - sp.at.z, d = sqrtf(dx * dx + dz * dz);
+				if (d > 1) {
+					const V next = v(sp.at.x + dx / d * 260 * dt, sp.at.y, sp.at.z + dz / d * 260 * dt);
+					const float fl = lkFloor(next, -1e9f);
+					if (fl > sp.at.y - 60 && fl < sp.at.y + 60) sp.at = v(next.x, fl, next.z); // (not off the track's edge)
+				}
+				if (d < 110 && fabsf(mario.y - sp.at.y) < 120) hazardHit(p, sp.at);
+			}
+			if (gone) { addPuff(add(sp.at, v(0, 40, 0)), 40), spinies[i] = spinies.back(), spinies.pop_back(); continue; }
+			if (!tooFar(sp.at.x, sp.at.z)) {
+				const float yaw = atan2f(mario.x - sp.at.x, mario.z - sp.at.z);
+				toyFrame(m, sp.at, sp.down ? yaw : (float)tnow * 6), draw(mSpiny, m);
+			}
+			i++;
+		}
+		// the bottles
+		for (size_t i = 0; i < lkBottles.size();) {
+			RaceBottle& b = lkBottles[i];
+			b.life -= dt;
+			const float dx = mario.x - b.at.x, dz = mario.z - b.at.z, dy = mario.y - b.at.y;
+			if (dx * dx + dz * dz < 120 * 120 && dy > -150 && dy < 340) {
+				julmust = 60, sound(0x3867, b.at), addPuff(add(b.at, v(0, 150, 0)), 50), b.life = 0;
+			}
+			if (b.life <= 0) { lkBottles[i] = lkBottles.back(), lkBottles.pop_back(); continue; }
+			toyFrame(m, add(b.at, v(0, 15 + 12 * sinf((float)tnow * 2.5f + i), 0)), (float)tnow * 1.5f + i), draw(mJulmust, m);
+			i++;
+		}
+		if (lkState < 3 && !tooFar(lkAt.x, lkAt.z)) {
+			const float flash = lkHurtT > 0 && fmodf(lkHurtT, 0.2f) < 0.1f;
+			if (!flash) {
+				toyFrame(m, lkAt, lkYaw), draw(mLkCloud, m);
+				toyFrame(m, add(lkAt, v(0, 10, 0)), lkYaw, lkState == 2 ? 0.6f : 0), draw(mLkBody, m);
+			}
+		}
+	}
+	void lakituHud()
+	{
+		if (lkPath.empty() || !SMS_API_HAS(&api(), draw) || (lkState != 1 && lkMsgT <= 0))
+			return;
+		const SmsDrawApi* dr = api().draw;
+		float cw = 640, ch = 480;
+		if (dr->canvas) dr->canvas(&cw, &ch);
+		if (lkState == 1) {
+			char buf[48];
+			snprintf(buf, sizeof buf, "Lakitu Racer   %d / 3", lkHits);
+			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
+		}
+		if (lkMsgT > 0)
+			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, lkMsg);
+	}
 	// a level without FLUDD: an object named "No FLUDD" there (Super Mario Bros); he has it back leaving
 	int noFluddLooks = 0;
 	void noFluddTick()
@@ -8004,6 +8271,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		lavaTick(p);
 		doorsTick(p);
+		lakituTick(p);
 		bowsersTick(p, cam, tGlow);
 		const SmsModelApi* md = api().models;
 		if (!md->draw_textured)
@@ -9004,9 +9272,9 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
-		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
+		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
 		info("loaded: Santa hats, winter clothes, snowmen, Rudolph, Santa Mario and Christmas FLUDD");
