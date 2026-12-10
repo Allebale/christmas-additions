@@ -96,6 +96,9 @@ Next, in order:
   nears it from below, and the coins on a broken one go to Mario; jumping at one's side (facing it, feet 15-175 under its top) pulls him up onto it (Allebale: he would not grab their edges). Bodies hidden at each STAGE_LOADED and used again (liftSpare, bridgeSpare): old ones stayed solid after a life
   lost (same collision address), and destroying them crashed the game after a save state was loaded.
 
+- **Retro coins** (Dec 10): an object named "Retro coins" (Super Mario Bros) draws the stage's plain coins as the level's own coin
+  pictures (src/retro_coin_pictures.h: overworld, underground in smb-underground music boxes, castle in smb-castle/-arena), turning;
+  the coin model hidden, red and blue coins left as they are.
 - **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
   in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
   original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.

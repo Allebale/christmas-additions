@@ -24,6 +24,7 @@
 #include <map>
 #include "npc_draw_distance.h"
 #include "hazard_pictures.h"
+#include "retro_coin_pictures.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -3594,8 +3595,95 @@ struct ChristmasAdditions : sms::Mod {
 			plainCoinLooks++, plainCoins = game().find_object("No presents") != nullptr;
 		return plainCoins;
 	}
+	// a level whose coins are Super Mario Bros' own: an object named "Retro coins" there (Super Mario Bros). Its coins
+	// (not red or blue ones) drawn as the level's coin pictures, turning: the underground's where a music box plays
+	// smb-underground, the castle's in smb-castle or smb-arena, the overworld's elsewhere; the game's coin model hidden
+	int retroLooks = 0;
+	bool retroHere = false;
+	SmsTexture retroTex[3] = {0, 0, 0};
+	bool retroCoinsHere()
+	{
+		if (retroLooks < 60 && game().find_object && !retroHere)
+			retroLooks++, retroHere = game().find_object("Retro coins") != nullptr;
+		return retroHere;
+	}
+	void showCoinKind(int kind, bool shown)
+	{
+		for (size_t i = 0; i < coinsSeen.size() && coinModelHidden[kind] == shown; i++) {
+			CoinSeen& c = coinsSeen[i];
+			if (c.kind != kind || c.taken || c.marker == 1)
+				continue;
+			if (parts->hide(c.o, "", shown ? 0 : 1) > 0)
+				coinModelHidden[kind] = !shown;
+		}
+	}
+	int retroLook(V at)
+	{
+		for (size_t i = 0; i < zones.size(); i++) {
+			const MusicZone& z = zones[i];
+			if (at.x < z.lo.x || at.x > z.hi.x || at.y < z.lo.y || at.y > z.hi.y || at.z < z.lo.z || at.z > z.hi.z)
+				continue;
+			if (z.track.find("underground") != std::string::npos)
+				return 1;
+			if (z.track.find("castle") != std::string::npos || z.track.find("arena") != std::string::npos)
+				return 2;
+		}
+		return 0;
+	}
+	void retroCoins(const SmsPlayer& p)
+	{
+		const SmsModelApi* md = api().models;
+		if (!retroTex[0] && md->texture_create) {
+			retroTex[0] = md->texture_create(handle(), kCoinOverPic, kCoinOverPicW, kCoinOverPicH);
+			retroTex[1] = md->texture_create(handle(), kCoinUnderPic, kCoinUnderPicW, kCoinUnderPicH);
+			retroTex[2] = md->texture_create(handle(), kCoinCastlePic, kCoinCastlePicW, kCoinCastlePicH);
+		}
+		const bool drawn = retroTex[2] && md->draw_textured;
+		showCoinKind(0, !drawn), showCoinKind(1, true), showCoinKind(2, true);
+		if (!drawn)
+			return;
+		const V eye = viewPoint(p);
+		const float spin = (float)fmod(api().core->time() * 2.2, 2 * kPi);
+		static std::vector<SmsTexCorner> c[3];
+		for (int k = 0; k < 3; k++)
+			c[k].clear();
+		const float hw = 40, hh = 56; // the picture's own pixels, one a unit
+		for (size_t i = 0; i < coinsSeen.size(); i++) {
+			CoinSeen& cs = coinsSeen[i];
+			if (cs.taken || cs.kind != 0)
+				continue;
+			if (cs.marker < 0)
+				cs.marker = game().object_name && markerName(game().object_name(cs.o)) ? 1 : 0;
+			if (cs.marker || (api().actor->flags(cs.o) & (SMS_ACTOR_FLAG_DEAD | SMS_ACTOR_FLAG_HIDDEN)))
+				continue;
+			SmsVec3 at;
+			if (!game().object_position(cs.o, &at))
+				continue;
+			const float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+			if (dx * dx + dy * dy + dz * dz > 12000.0f * 12000.0f || tooFar(at.x, at.z))
+				continue;
+			const V mid = v(at.x, at.y + kCoinMiddle, at.z);
+			if (unseen(mid.x, mid.y, mid.z))
+				continue;
+			const float a = spin + (float)(i % 7) * 0.9f;
+			const V side = v(cosf(a) * hw, 0, -sinf(a) * hw);
+			const V A = v(mid.x - side.x, mid.y + hh, mid.z - side.z), B = v(mid.x + side.x, mid.y + hh, mid.z + side.z);
+			const V C = v(mid.x + side.x, mid.y - hh, mid.z + side.z), D = v(mid.x - side.x, mid.y - hh, mid.z - side.z);
+			std::vector<SmsTexCorner>& o = c[retroLook(mid)];
+			texQuad(o, A, B, C, D, 0, 0, 1, 1, 255); // (both faces: it turns)
+			texQuad(o, B, A, D, C, 1, 0, 0, 1, 255);
+		}
+		for (int k = 0; k < 3; k++)
+			if (!c[k].empty())
+				md->draw_textured(&c[k][0], (int)c[k].size(), retroTex[k], SMS_BLEND_ALPHA);
+	}
 	void presentsTick(const SmsPlayer& p)
 	{
+		if (retroCoinsHere()) {
+			presentsHud(false);
+			retroCoins(p);
+			return;
+		}
 		const bool on = setting("presents", 1) != 0 && !plainCoinsHere();
 		presentsHud(on);
 		if (on && !presentMesh[0] && !presentsTried) {
@@ -8901,7 +8989,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
