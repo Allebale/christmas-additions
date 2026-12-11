@@ -6278,7 +6278,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		return true;
 	}
-	static const int kItemsMax = 96; // (more than at first: unfinished parts fed onto the line too, Allebale, Dec 11)
+	static const int kItemsMax = 112; // (more than at first: unfinished parts fed onto the line too, more of them, Allebale, Dec 11)
 	// the line already running when Mario comes: what is on its belts all the way down, spaced out
 	void prefillItems()
 	{
@@ -6295,7 +6295,7 @@ struct ChristmasAdditions : sms::Mod {
 		float total = 0;
 		for (int b = start, n = 0; b >= 0 && n < 64; b = beltNext[b], n++)
 			total += beltLen(b);
-		const int n = (int)fminf(kItemsMax - 24, total / 1000);
+		const int n = (int)fminf(kItemsMax - 24, total / 800);
 		for (int k = 0; k < n; k++) // (every sixth a row right across, to jump over)
 			for (int l = k % 6 == 3 ? -1 : 0; l <= (k % 6 == 3 ? 1 : 0) && items.size() < (size_t)kItemsMax - 8; l++) {
 				Item it;
@@ -6805,7 +6805,7 @@ struct ChristmasAdditions : sms::Mod {
 		// so there is always something to dodge (the trees, pools and candy machine have room kept for them)
 		if (feedClock < 0 || feedClock > now)
 			feedClock = now;
-		if (now - feedClock > 2.0) {
+		if (now - feedClock > 1.4) {
 			feedClock = now;
 			int start = -1;
 			for (size_t i = 0; i < belts.size() && start < 0; i++)

@@ -121,7 +121,7 @@ Next, in order:
   "Gnome assembly N": an assembly with gnomes (gnomeWorker) at it, building wicked toys (Item.evil: dark wood, then
   evilOf colours, red eyes, horns, teeth; episode 2; inexperienced: by Item.luck a fifth go past unbuilt,
   a fifth are left half built; finished toys topple onto their sides (Item.tip): a tenth, of the wicked ones near a fifth). "Gnome tree N": a magic tree felled by a gnome (episode 2). Unfinished parts fed
-  onto the first belt every 2 s, every fourth a row across all three lanes to jump over, hurting across the whole width (Item.row; prefill: every sixth) (kItemsMax 96,
+  onto the first belt every 1.4 s (the line starts with one every 800), every fourth a row across all three lanes to jump over, hurting across the whole width (Item.row; prefill: every sixth) (kItemsMax 112,
   10 kept for the trees, pools, candy). The candy machine is drawn when
   seen over its own box (unseen() rays from its foot hit the box), its sweets up a pipe to a spout over the belt's rail.
   Carried down a sloping belt Mario is moved only along (pushed down he fell through). "Door elf N": an elf behind a barricaded door with lines of its own.
@@ -153,3 +153,10 @@ out when he makes the pull request). Put all of it back to chasem-dev's before o
 Their source was lost: Allebale/extended-hud-control and Allebale/yoshi-unlocked hold the built mods (mod/, built against
 mod API 1.8 beta 3, Windows and Linux), released as they are by a workflow when mod/mod.ini's version is raised. Remake
 the source if they need changes (Allebale: "the mods are not advanced").
+
+## Level geometry: sloping floors (Dec 11)
+
+The game's ground check (checkGroundList) takes, in each 1024 cell, the first floor by lowest corner (highest first) holding
+the point with its height at most y + 78, not the highest one. A long sloping triangle (belt 4's) lost to the floor under it
+and Mario fell through. Solid sloping floors are cut into slabs 40 high (/tmp/sw/tess.py); /tmp/sw/gsim.py checks a level
+the way the game does.
