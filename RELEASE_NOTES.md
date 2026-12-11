@@ -14,6 +14,11 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Gnomes**: markers named Gnome N are gnomes that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
 
+**Santa's Workshop** (Christmas Mountain's workshop has them)
+- **Magic trees** grow from their stumps tier by tier, then an elf with an axe chops them down: chips fly, the tree creaks and falls, and magic floats its log onto the belt.
+- **Candy machine**: markers named Candy machine N are candy machines that send candy canes, lollipops, wrapped sweets and gumdrops up a chute onto the belt they face.
+- **Elf behind a door**: an NPC named Door elf N is an elf talking to Mario through a gap in a barricaded door.
+
 **Level hazards** (Super Mario Bros in Christmas Mountain has them all; the setting turns them off)
 - **Moving lifts**: invisible coins named Lift down N are columns of lifts going down and round again from the top. Mario rides them down.
 - **Jumping fish**: Jumping fish N leap out of the water the way the coin is turned, and hurt Mario if they hit him.

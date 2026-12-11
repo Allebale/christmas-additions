@@ -109,6 +109,16 @@ Next, in order:
   draws the level's photo (src/photo_picture.h, 256x256, its background cut out; taken out of the level's model) standing there,
   turning to face Mario, only while Mario is in the box "Miyamoto photo box" / "... corner" (its room) when there is one.
   Not under an option: it is part of the level.
+- **Santa's Workshop, Dec 11** (Allebale): the magic trees' round is 15 s now: sparkles into a stump, a sprout, the crown
+  in three tiers popping out (crownTier<0..2>, crownStar), an elf lumberjack (mWorker, the axe at 0.42 size) chops four
+  times with chips flying and the tree shaking, it creaks, falls toward the belt, bounces, and is magicked into a log
+  floating up onto the (raised) belt; treeLook() draws it for the game and for the export's debug look (argc > 3).
+  "Candy machine N" (kind 7, toys option): a pink cabinet (the level's solid box under it, 720 x 1000 x 620) with a dome
+  of tumbling sweets, a crank wheel, a chute to the belt it faces; a sweet (item kind 6: cane, lollipop, wrapped, gumdrops)
+  every 5 s, harmless, untouched by the machines. "Door elf N": an elf behind a barricaded door with lines of its own.
+  The level's magic floor belts were raised 950 (to 1200 over the floor); episode 2 has the workshop wrecked (pieces
+  with episodes). Music: "Music workshop" boxes over the whole sublevel play music/workshop.ogg (Allebale's AI track) once
+  it is in the mod.
 - **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
   in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
   original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.
