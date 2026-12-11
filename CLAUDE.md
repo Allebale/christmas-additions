@@ -117,8 +117,8 @@ Next, in order:
   of tumbling sweets, a crank wheel, a chute to the belt it faces; a sweet (item kind 6: cane, lollipop, wrapped, gumdrops)
   every 5 s, harmless, untouched by the machines. "Door elf N": an elf behind a barricaded door with lines of its own.
   The level's magic floor belts were raised 950 (to 1200 over the floor); episode 2 has the workshop wrecked (pieces
-  with episodes). Music: "Music workshop" boxes over the whole sublevel play music/workshop.ogg (Allebale's AI track) once
-  it is in the mod.
+  with episodes). Music: "Music workshop" boxes over the whole sublevel play music/workshop.ogg (Allebale's AI track, a 1930s
+  cartoon orchestra like Disney's 1932 Santa's Workshop), looped from its start.
 - **Music boxes** (Dec 9): invisible coins "Music <name>" and "... corner" (and "Music <name> 2".. 4) play music/<name>.ogg
   in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
   original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.
