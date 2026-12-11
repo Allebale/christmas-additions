@@ -7322,12 +7322,12 @@ struct ChristmasAdditions : sms::Mod {
 		hkSound(speed > 2400 ? kHkSlap : kHkPass, fminf(1.0f, 0.45f + speed / 5000.0f)); // the stick on the puck: a crack (Allebale)
 	}
 	// Mario knocked down on the ice by a check or a tackle (no harm done: just hockey); the puck off his stick
-	void hkKnockMario(const SmsPlayer& p, V from)
+	void hkKnockMario(const SmsPlayer& p, V from, float shove = 140)
 	{
 		const float dx = p.position.x - from.x, dz = p.position.z - from.z, l = sqrtf(dx * dx + dz * dz) + 0.01f;
 		// shoved aside, still on his feet (Allebale: checked, never down): pushed along the way he was hit
 		if (player().set_position && game().out_of_walls) {
-			SmsVec3 want = {p.position.x + dx / l * 140, p.position.y, p.position.z + dz / l * 140}, out = want;
+			SmsVec3 want = {p.position.x + dx / l * shove, p.position.y, p.position.z + dz / l * shove}, out = want;
 			game().out_of_walls(&want, 60.0f, &out, nullptr);
 			player().set_position(&out);
 		}
@@ -7358,13 +7358,31 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	// tackled (Allebale, Dec 11: tackles back, the soldiers spinning round): knocked off his line, the puck loose, a soldier
 	// spun round twice as he staggers
-	void hkTackle(int i, V from)
+	// where a tackle comes from, as the one tackled faces (Allebale, Dec 11): 0 from behind (it never works), 1 head on,
+	// 2 angled in from the front, 3 alongside, shoulder to shoulder (it pins him or steers him toward the boards)
+	static int hkTackleFrom(V tackler, V at, float yaw)
+	{
+		const float dx = tackler.x - at.x, dz = tackler.z - at.z, l = sqrtf(dx * dx + dz * dz) + 0.01f;
+		const float c = (dx * sinf(yaw) + dz * cosf(yaw)) / l; // 1: in front of him
+		return c > 0.9f ? 1 : c > 0.26f ? 2 : c > -0.26f ? 3 : 0;
+	}
+	static float hkTackleChance(int from) { return from == 2 ? 0.85f : from == 3 ? 0.8f : from == 1 ? 0.4f : 0.0f; }
+	// a tackle that misses (from behind it never works): bounced off him
+	void hkTackleMiss(V at) { sound(kSndCheck, at), hkSound(kHkPad, 0.35f); }
+	void hkTackle(int i, V from, int way = 2)
 	{
 		HPlayer& h = hp[i];
 		if (h.down > 0)
 			return;
 		hkKnockDown(i, from, 1.0f);
 		h.down = 1.0f, h.tackleCool = 1.5f;
+		if (way == 3) { // alongside: shoved sideways hard, toward the boards, pinned there a while if they're near
+			const V away = sub(h.at, from);
+			const float l = sqrtf(away.x * away.x + away.z * away.z) + 0.01f;
+			h.vel = v(away.x / l * 1000, 0, away.z / l * 1000);
+			if (!hkInside(add(h.at, mul(away, 450 / l)), 90))
+				h.down = 1.6f;
+		}
 		if (h.team == 1)
 			h.spin = 0.9f;
 		hkSound(kHkPad, 0.7f), sound(kSndTackle, h.at);
@@ -7524,8 +7542,13 @@ struct ChristmasAdditions : sms::Mod {
 				for (size_t i = 0; i < hp.size(); i++) {
 					const V d = sub(hp[i].at, mario);
 					const float dd = sqrtf(d.x * d.x + d.z * d.z);
-					if (hp[i].team == 1 && !hp[i].goalie && dd < 230 && (d.x * mfwd.x + d.z * mfwd.z) > dd * 0.5f && frand(itemSeed) < 0.65f)
-						hkTackle((int)i, mario);
+					if (hp[i].team == 1 && !hp[i].goalie && hp[i].down <= 0 && dd < 230 && (d.x * mfwd.x + d.z * mfwd.z) > dd * 0.5f) {
+						const int way = hkTackleFrom(mario, hp[i].at, hp[i].yaw);
+						if (frand(itemSeed) < hkTackleChance(way))
+							hkTackle((int)i, mario, way);
+						else
+							hkTackleMiss(hp[i].at);
+					}
 				}
 			}
 			hkPressTackle = false;
@@ -7844,19 +7867,20 @@ struct ChristmasAdditions : sms::Mod {
 						const bool marioHas = hkOwner == -2;
 						const V carrier = marioHas ? mario : hkOwner >= 0 && hp[hkOwner].team == 0 ? hp[hkOwner].at : v(1e9f, 0, 1e9f);
 						const float cx = carrier.x - h.at.x, cz = carrier.z - h.at.z, cd = sqrtf(cx * cx + cz * cz);
-						if (cd < 300 && frand(itemSeed) < 2.2f * dt)
+						const float cyaw = marioHas ? p.yaw / 57.29578f : hkOwner >= 0 ? hp[hkOwner].yaw : 0;
+						if (cd < 300 && frand(itemSeed) < 2.2f * dt && hkTackleFrom(h.at, carrier, cyaw) != 0) // (not from behind: it never works)
 							h.lunge = 0.3f, h.tackleCool = 3.0f + 1.5f * frand(itemSeed), h.lungeAt = marioHas ? -2 : hkOwner;
 						else if (frand(itemSeed) < 0.35f * dt) {
 							for (size_t j = 0; j < hp.size(); j++)
 								if (hp[j].team == 0 && !hp[j].goalie && hp[j].down <= 0) {
 									const float ex = hp[j].at.x - h.at.x, ez = hp[j].at.z - h.at.z;
-									if (ex * ex + ez * ez < 260 * 260) {
+									if (ex * ex + ez * ez < 260 * 260 && hkTackleFrom(h.at, hp[j].at, hp[j].yaw) != 0) {
 										h.lunge = 0.3f, h.tackleCool = 4.0f, h.lungeAt = (int)j;
 										break;
 									}
 								}
 							const float mx2 = mario.x - h.at.x, mz2 = mario.z - h.at.z;
-							if (h.lunge <= 0 && marioOnIce && hkMarioDown <= 0 && mx2 * mx2 + mz2 * mz2 < 260 * 260)
+							if (h.lunge <= 0 && marioOnIce && hkMarioDown <= 0 && mx2 * mx2 + mz2 * mz2 < 260 * 260 && hkTackleFrom(h.at, mario, p.yaw / 57.29578f) != 0)
 								h.lunge = 0.3f, h.tackleCool = 4.0f, h.lungeAt = -2;
 						}
 					}
@@ -7892,10 +7916,14 @@ struct ChristmasAdditions : sms::Mod {
 					const float lx = at2.x - h.at.x, lz = at2.z - h.at.z;
 					if (lx * lx + lz * lz < 120 * 120) {
 						h.lunge = 0;
-						if (h.lungeAt == -2 && marioOnIce && hkMarioDown <= 0)
-							hkKnockMario(p, h.at), hkSound(kHkPad, 0.7f);
+						const bool onMario = h.lungeAt == -2 && marioOnIce && hkMarioDown <= 0;
+						const int way = onMario ? hkTackleFrom(h.at, mario, p.yaw / 57.29578f) : h.lungeAt >= 0 ? hkTackleFrom(h.at, hp[h.lungeAt].at, hp[h.lungeAt].yaw) : 0;
+						if (frand(itemSeed) >= hkTackleChance(way))
+							hkTackleMiss(onMario ? mario : h.lungeAt >= 0 ? hp[h.lungeAt].at : h.at);
+						else if (onMario)
+							hkKnockMario(p, h.at, way == 3 ? 300.0f : 140.0f), hkSound(kHkPad, 0.7f);
 						else if (h.lungeAt >= 0)
-							hkTackle(h.lungeAt, h.at);
+							hkTackle(h.lungeAt, h.at, way);
 					}
 				}
 				h.lunge -= dt;
