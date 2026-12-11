@@ -5998,6 +5998,7 @@ struct ChristmasAdditions : sms::Mod {
 		float s, fall, built, spin, lane; // lane: across the belt (one of three)
 		bool painted;
 		bool evil; // built by the gnomes
+		bool row; // one of a row right across the belt: the whole width hurts, to jump over (Allebale)
 		float tip; // a finished toy fallen over on the belt (0 standing, 1 on its side)
 		float luck; // 0..1, its own: whether the gnomes (inexperienced) let it past unbuilt, or give up on it halfway
 		V at, vel;
@@ -6284,7 +6285,7 @@ struct ChristmasAdditions : sms::Mod {
 		for (int k = 0; k < n; k++) // (every sixth a row right across, to jump over)
 			for (int l = k % 6 == 3 ? -1 : 0; l <= (k % 6 == 3 ? 1 : 0) && items.size() < (size_t)kItemsMax - 8; l++) {
 				Item it;
-				it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.luck = fmodf(k * 0.618f, 1.0f), it.tip = 0;
+				it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.luck = fmodf(k * 0.618f, 1.0f), it.tip = 0, it.row = k % 6 == 3;
 				it.lane = k % 6 == 3 ? l * 360.0f : (float)((k * 7) % 3 - 1) * 360;
 				if (moveItem(it, total * (k + 0.5f) / n, false))
 					it.at = itemPoint(it, it.s), items.push_back(it);
@@ -6296,7 +6297,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		Item it;
 		it.kind = kind, it.belt = belt, it.s = s, it.color = color & 3, it.toy = (int)(frand(itemSeed) * 3) % 3, it.fall = 0, it.built = 0,
-		it.spin = 0, it.painted = false, it.evil = false, it.luck = frand(itemSeed), it.tip = 0, it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
+		it.spin = 0, it.painted = false, it.evil = false, it.luck = frand(itemSeed), it.tip = 0, it.row = false, it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
 		items.push_back(it);
 	}
 	// golden sparkles of magic about `at` (within r), twinkling
@@ -6802,7 +6803,7 @@ struct ChristmasAdditions : sms::Mod {
 				const int kind = kinds[(int)(frand(itemSeed) * 4) & 3];
 				for (int l = -1; l <= 1; l++) {
 					spawnItem(kind, start, 0, (int)(frand(itemSeed) * 4));
-					items.back().lane = l * 360.0f, items.back().at = itemPoint(items.back(), 0);
+					items.back().lane = l * 360.0f, items.back().row = true, items.back().at = itemPoint(items.back(), 0);
 				}
 			} else if (start >= 0 && items.size() < (size_t)kItemsMax - 10)
 				spawnItem(kinds[(int)(frand(itemSeed) * 4) & 3], start, 0, (int)(frand(itemSeed) * 4));
@@ -6843,6 +6844,8 @@ struct ChristmasAdditions : sms::Mod {
 						cx = -side * bh * 0.5f, bh = bx * 2 + 10, bx = toy[it.toy][2] * 0.5f;
 					}
 				}
+				if (it.row && it.fall <= 0) // a row: right across the belt (its middle at -lane from this one)
+					cx = -it.lane, bx = 600;
 				if (canHurt && !down && fabsf(lx - cx) < bx + 30 && fabsf(lz) < bz + 30 && ly > -120 && ly < bh)
 					toyHit(p, it.at);
 			}

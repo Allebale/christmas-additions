@@ -121,7 +121,7 @@ Next, in order:
   "Gnome assembly N": an assembly with gnomes (gnomeWorker) at it, building wicked toys (Item.evil: dark wood, then
   evilOf colours, red eyes, horns, teeth; episode 2; inexperienced: by Item.luck a fifth go past unbuilt,
   a fifth are left half built; finished toys topple onto their sides (Item.tip): a tenth, of the wicked ones near a fifth). "Gnome tree N": a magic tree felled by a gnome (episode 2). Unfinished parts fed
-  onto the first belt every 2 s, every fourth a row across all three lanes to jump over (prefill: every sixth) (kItemsMax 96,
+  onto the first belt every 2 s, every fourth a row across all three lanes to jump over, hurting across the whole width (Item.row; prefill: every sixth) (kItemsMax 96,
   10 kept for the trees, pools, candy). The candy machine is drawn when
   seen over its own box (unseen() rays from its foot hit the box), its sweets up a pipe to a spout over the belt's rail.
   Carried down a sloping belt Mario is moved only along (pushed down he fell through). "Door elf N": an elf behind a barricaded door with lines of its own.
