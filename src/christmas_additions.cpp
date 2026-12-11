@@ -6592,7 +6592,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (mc.last < 1.6f && tt >= 1.6f && near2 < 2500.0f * 2500.0f)
 					sound(0x3867, mc.at);
 				mc.last = tt;
-				if (canHurt && !down && fabsf(l.z) < 75 && fabsf(l.x) < 620 && l.y + 160 > cy - 175 && l.y < cy + 175)
+				if (canHurt && !down && fabsf(l.z) < 45 && fabsf(l.x) < 570 && l.y + 160 > cy - 175 && l.y < cy + 175) // (the blades' own size)
 					toyHit(p, add(mc.at, v(0, l.y, 0)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mSawHouse, m);
@@ -6606,7 +6606,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (mc.last < 1.55f && tt >= 1.55f && near2 < 2500.0f * 2500.0f)
 					sound(0x2839, mc.at), addPuff(add(mc.at, v(0, 40, 0)), 50);
 				mc.last = tt;
-				if (canHurt && !down && tt > 1.4f && tt < 2.3f && fabsf(l.z) < 290 && fabsf(l.x) < 640 && l.y + 160 > b && l.y < b + 150)
+				if (canHurt && !down && tt > 1.4f && tt < 2.3f && fabsf(l.z) < 270 && fabsf(l.x) < 620 && l.y + 160 > b && l.y < b + 150) // (the head's own size)
 					toyHit(p, add(mc.at, v(0, l.y, 0)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mPressFrame, m);
@@ -6616,7 +6616,7 @@ struct ChristmasAdditions : sms::Mod {
 			} else if (mc.kind == 2) { // ---- the hammer: swinging along the belt through its lowest point, 2.6 s a swing to and fro
 				const float a = 1.15f * sinf((t + mc.phase) * 2 * kPi / 2.6f);
 				const float hz = -900 * sinf(a), hy = 1050 - 900 * cosf(a);
-				if (canHurt && !down && fabsf(l.x) < 620 && fabsf(l.z - hz) < 110 && l.y + 160 > hy - 75 && l.y < hy + 75)
+				if (canHurt && !down && fabsf(l.x) < 600 && fabsf(l.z - hz) < 95 && l.y + 160 > hy - 75 && l.y < hy + 75) // (the mallet's own size)
 					toyHit(p, worldOf(mc, v(0, l.y, hz)));
 				if (fabsf(a) < 0.08f && mc.last > 0.3f && near2 < 2000.0f * 2000.0f)
 					sound(0x3867, mc.at), mc.last = 0;
@@ -6832,15 +6832,18 @@ struct ChristmasAdditions : sms::Mod {
 			} else { // touching it hurts Mario (in its own frame: across, along, up)
 				const float hy = it.fall > 0 ? 0 : atan2f(dir.x, dir.z), dx = p.position.x - it.at.x, dz = p.position.z - it.at.z;
 				const float lx = cosf(hy) * dx - sinf(hy) * dz, lz = sinf(hy) * dx + cosf(hy) * dz, ly = p.position.y - it.at.y;
-				static const float kBox[5][3] = {{70, 270, 120}, {85, 260, 100}, {85, 85, 130}, {120, 200, 100}, {0, 0, 0}}; // half across, half along, high
-				float bx = kBox[it.kind][0], bz = kBox[it.kind][1], bh = kBox[it.kind][2];
+				// (each its model's own size: the boxes were bigger than the models, Allebale)
+				static const float kBox[5][3] = {{58, 256, 116}, {70, 240, 95}, {70, 70, 125}, {100, 190, 100}, {0, 0, 0}}; // half across, half along, high
+				float bx = kBox[it.kind][0], bz = kBox[it.kind][1], bh = kBox[it.kind][2], cx = 0;
 				if (it.kind == 4) { // a toy: as far as it is built
-					const float toy[3][3] = {{50, 70, 260}, {70, 200, 330}, {80, 80, 300}};
+					const float toy[3][3] = {{38, 75, 252}, {49, 175, 318}, {70, 70, 300}};
 					bx = toy[it.toy][0], bz = toy[it.toy][1], bh = toy[it.toy][2] * (it.built >= 1 ? 1 : 0.3f + 0.7f * it.built);
-					if (it.tip > 0.5f) // fallen over: lying across, low
-						bx = toy[it.toy][2] * 0.5f, bh = 150;
+					if (it.tip > 0.5f) { // fallen over: lying across to the side it fell, low
+						const float side = it.luck * 100 - floorf(it.luck * 100) < 0.5f ? 1.0f : -1.0f;
+						cx = -side * bh * 0.5f, bh = bx * 2 + 10, bx = toy[it.toy][2] * 0.5f;
+					}
 				}
-				if (canHurt && !down && fabsf(lx) < bx + 40 && fabsf(lz) < bz + 40 && ly > -150 && ly < bh)
+				if (canHurt && !down && fabsf(lx - cx) < bx + 30 && fabsf(lz) < bz + 30 && ly > -120 && ly < bh)
 					toyHit(p, it.at);
 			}
 			if (!tooFar(it.at.x, it.at.z)) {
