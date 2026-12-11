@@ -7735,7 +7735,7 @@ struct ChristmasAdditions : sms::Mod {
 		const int n = (int)(0.30f * kSfxRate), hop = (int)(0.18f * kSfxRate), fade = n - hop;
 		std::vector<float> f;
 		const float snow = fminf(1.0f, p.forward_speed / 25.0f);
-		engineSound(engine, f, n, hop, from, engine.rpm, snow, 0.6f);
+		engineSound(engine, f, n, hop, from, engine.rpm, snow, 0.35f);
 		toClip(f, engineClip, fade, fade);
 		api().audio->play_clip(&engineClip[0], n, kSfxRate, 1.0f);
 		engineHop += 0.18f;
@@ -7754,7 +7754,7 @@ struct ChristmasAdditions : sms::Mod {
 		for (int i = 0; i < n; i += 800) { // up and back down a little
 			const float k0 = (float)i / n, k1 = (float)(i + 800) / n;
 			const float r0 = k0 < 0.4f ? 0.15f + k0 / 0.4f * 0.8f : 0.95f - (k0 - 0.4f) * 0.5f, r1 = k1 < 0.4f ? 0.15f + k1 / 0.4f * 0.8f : 0.95f - (k1 - 0.4f) * 0.5f;
-			engineSound(e, part, std::min(800, n - i), 1 << 30, r0, r1, 0, 0.55f);
+			engineSound(e, part, std::min(800, n - i), 1 << 30, r0, r1, 0, 0.32f);
 			std::copy(part.begin(), part.end(), f.begin() + i);
 		}
 		toClip(f, revClip, 200, 6000);
@@ -7781,7 +7781,7 @@ struct ChristmasAdditions : sms::Mod {
 			       0.5f * sinf(i * 2 * kPi * 70.0f / kSfxRate) * expf(-k * 14.0f); // and a thump
 		}
 		toClip(f, crunchClip, 40, 600);
-		api().audio->play_clip(&crunchClip[0], n, kSfxRate, 1.0f);
+		api().audio->play_clip(&crunchClip[0], n, kSfxRate, 0.6f);
 	}
 	// the race's own music while it's on (music/race.ogg: fast and Christmassy, Allebale), the level's back after
 	void raceMusic()
