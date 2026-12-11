@@ -5,6 +5,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 **Christmas everywhere**
 - **Shines are Christmas stars**, in the HUD too, to go with the coins as presents.
 - **Christmas music** plays in Christmas levels (made with AI), looped, with its own volume slider.
+- **A Christmas fanfare** (made with AI) plays when Mario gets a Shine in a level with the mod's music.
 
 **For levels that place them** (Christmas Mountain has them all)
 - **Santa**: an NPC named Santa becomes Santa. He turns to Mario, waves, and says his lines in the game's text balloon.

@@ -136,6 +136,8 @@ Next, in order:
   (MSD_SE_MA_SURF_*) are cancelled in SMS_EV_SOUND; a two-stroke engine is made in the mod (engineSound: 0.30 s clips every
   0.18 s through audio->play_clip, crossfaded, revs by forward_speed, snow hiss), a rev getting on, a crunch landing.
   music/race.ogg (Allebale's AI track) plays while the race is on (raceMusic), the level's music after.
+  A Shine got (Dec 11): the game's MSD_BGM_GET_SHINE (0x8001000A) cancelled where the mod plays music, music/shine.ogg
+  (6 s, then silence; shine.loop a frame in the silence) through play_music (shineFanfare), the level's music back after 7.5 s.
 
 ## Later (Allebale, Nov 20: "add later")
 

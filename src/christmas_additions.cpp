@@ -4864,9 +4864,41 @@ struct ChristmasAdditions : sms::Mod {
 		free(out);
 		return t.pcm.empty() ? nullptr : &t;
 	}
+	// a Shine got: the game's own fanfare (MSD_BGM_GET_SHINE) left out where the mod plays the music, and music/shine.ogg
+	// (Allebale's AI jingle, six seconds) played instead; then the level's music again if the stage goes on
+	float fanfareT = 0;
+	double fanfareClock = -1;
+	bool shineFanfare()
+	{
+		if (!canPlayMusic() || !setting("music", 1))
+			return false;
+		const Track* t = loadTrack("shine");
+		if (!t)
+			return false;
+		zoneTrack = "shine", zoneMusic = true;
+		musicPcm = t->pcm, musicRate = t->rate, musicLoop = t->loop, musicTried = true; // (shine.loop: a frame in its silent end)
+		musicVolume = setting("music_volume", 50);
+		musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f) != 0;
+		fanfareT = 7.5f, fanfareClock = api().core->time();
+		return musicOn;
+	}
+	void fanfareTick()
+	{
+		if (fanfareT <= 0)
+			return;
+		const double now = api().core->time();
+		fanfareT -= (float)fminf(0.1f, (float)(now - fanfareClock)), fanfareClock = now;
+		if (fanfareT > 0 || zoneTrack != "shine")
+			return;
+		zoneTrack.clear(), musicStop();
+		if (christmasLevel && zones.empty())
+			musicStart();
+	}
 	void zonesTick(const SmsPlayer& p)
 	{
 		zonesLook();
+		if (fanfareT > 0)
+			return;
 		if (zones.empty() || !canPlayMusic())
 			return;
 		if (!setting("music", 1)) {
@@ -9678,6 +9710,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty() && zones.empty())
 			musicStart();
+		fanfareTick();
 		zonesTick(p);
 		if (setting("santa", 1))
 			santaTick(p), deerTick(p), elfTick(p), sleighTick(p);
@@ -9982,6 +10015,8 @@ struct ChristmasAdditions : sms::Mod {
 				return SMS_CONTINUE;
 			if (!christmasLevel)
 				christmasLevel = christmasMarkers();
+			if (e.id == 0x8001000A && (christmasLevel || musicOn || !zones.empty()) && shineFanfare()) // MSD_BGM_GET_SHINE
+				return SMS_CANCEL;
 			zonesLook();
 			if (christmasLevel && !musicOn && zones.empty())
 				musicStart();
@@ -10005,7 +10040,7 @@ struct ChristmasAdditions : sms::Mod {
 			}
 			return SMS_CONTINUE;
 		});
-		on(SMS_EV_STAGE_LEAVING, [this](SmsEvent&) { musicStop(), christmasLevel = false, stageMusic = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(); });
+		on(SMS_EV_STAGE_LEAVING, [this](SmsEvent&) { musicStop(), fanfareT = 0, christmasLevel = false, stageMusic = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(); });
 		on<SmsEvShineSetup>(SMS_EV_SHINE_SETUP, [this](SmsEvShineSetup& e) {
 			if (shinesStageLive) // the first of a new stage's
 				shinesSeen.clear(), shinesStageLive = false;
