@@ -2796,7 +2796,7 @@ struct ChristmasAdditions : sms::Mod {
 		const float d = sqrtf((at.x - eye.x) * (at.x - eye.x) + (at.y - eye.y) * (at.y - eye.y) + (at.z - eye.z) * (at.z - eye.z));
 		const float vol = d < 600 ? 1.0f : d > 3600 ? 0.0f : 1.0f - (d - 600) / 3000;
 		if (vol > 0.05f)
-			api().audio->play_clip(&gnomedPcm[0], (int)gnomedPcm.size(), 32000, vol), gnomedRest = 3.0f;
+			api().audio->play_clip(&gnomedPcm[0], (int)gnomedPcm.size(), 32000, vol), gnomedRest = gnomedPcm.size() / 32000.0f + 0.3f;
 	}
 	V lastEye = {0, 0, 0};
 	// gnomes' snowballs, flying: thrown in an arc at where Mario is, a point of health if one hits him, a puff of
@@ -5311,6 +5311,8 @@ struct ChristmasAdditions : sms::Mod {
 				g.wet += dt * 2.0f; // (the stream reaches him a tick in two)
 				if (g.hiss <= 0)
 					sound(0x291E, g.at), g.hiss = 0.35f; // MSD_SE_EN_TORI_WATER_HIT (a light splash: the Poihana's was a deep bass, Allebale)
+				if (g.kind == 1)
+					gnomed(g.at); // a gnome sprayed: his cry (Allebale; once at a time, the clip through)
 				if (g.drip <= 0 && g.kind == 0) { // dripping: a little puddle of sugary water by his feet now and then
 					const float a = frand(g.seed) * 2 * kPi, rr = frand(g.seed) * 30;
 					addPuddle(v(g.at.x + rr * sinf(a), g.at.y, g.at.z + rr * cosf(a)), 26 + frand(g.seed) * 16, 9, 0.4f,
