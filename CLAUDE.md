@@ -119,7 +119,8 @@ Next, in order:
   at an angle are a curve round the turn's inside (turnPoint, as the level's corner pieces are drawn; joints' planks gone);
   a sloping belt is level for kTurn at a turning end (beltPoint, linkBelts), so turns are flat; the slats run round them too.
   "Gnome assembly N": an assembly with gnomes (gnomeWorker) at it, building wicked toys (Item.evil: dark wood, then
-  evilOf colours, red eyes, horns, teeth; episode 2). "Gnome tree N": a magic tree felled by a gnome (episode 2). Unfinished parts fed
+  evilOf colours, red eyes, horns, teeth; episode 2; inexperienced: by Item.luck a fifth go past unbuilt,
+  a fifth are left half built). "Gnome tree N": a magic tree felled by a gnome (episode 2). Unfinished parts fed
   onto the first belt every 2 s, every fourth a row across all three lanes to jump over (prefill: every sixth) (kItemsMax 96,
   10 kept for the trees, pools, candy). The candy machine is drawn when
   seen over its own box (unseen() rays from its foot hit the box), its sweets up a pipe to a spout over the belt's rail.

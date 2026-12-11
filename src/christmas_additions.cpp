@@ -5996,6 +5996,7 @@ struct ChristmasAdditions : sms::Mod {
 		float s, fall, built, spin, lane; // lane: across the belt (one of three)
 		bool painted;
 		bool evil; // built by the gnomes
+		float luck; // 0..1, its own: whether the gnomes (inexperienced) let it past unbuilt, or give up on it halfway
 		V at, vel;
 	};
 	std::vector<Machine> machines;
@@ -6228,9 +6229,13 @@ struct ChristmasAdditions : sms::Mod {
 			else if (mc.kind == 3 && past && it.kind == 4 && it.built >= 1)
 				it.painted = true;
 			else if (mc.kind == 4 && it.s > mc.s - 800 && before < mc.s + 700) {
+				if (mc.gnomes && it.kind < 4 && it.luck < 0.2f) // (the gnomes are new at it: some go past as they came)
+					continue;
 				if (it.kind < 4)
 					it.kind = 4, it.built = 0, it.painted = false, it.evil = mc.gnomes;
-				it.built = fmaxf(it.built, fminf(1, (it.s - (mc.s - 800)) / 1500));
+				const float pieces = it.toy == 0 ? 7.0f : it.toy == 1 ? 5.0f : 3.0f; // (or half built: given up at a whole piece)
+				const float most = mc.gnomes && it.luck < 0.4f ? fmaxf(1, floorf((0.25f + it.luck) * pieces)) / pieces : 1;
+				it.built = fmaxf(it.built, fminf(most, (it.s - (mc.s - 800)) / 1500));
 			}
 		}
 	}
@@ -6276,7 +6281,7 @@ struct ChristmasAdditions : sms::Mod {
 		for (int k = 0; k < n; k++) // (every sixth a row right across, to jump over)
 			for (int l = k % 6 == 3 ? -1 : 0; l <= (k % 6 == 3 ? 1 : 0) && items.size() < (size_t)kItemsMax - 8; l++) {
 				Item it;
-				it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0);
+				it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.luck = fmodf(k * 0.618f, 1.0f);
 				it.lane = k % 6 == 3 ? l * 360.0f : (float)((k * 7) % 3 - 1) * 360;
 				if (moveItem(it, total * (k + 0.5f) / n, false))
 					it.at = itemPoint(it, it.s), items.push_back(it);
@@ -6288,7 +6293,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		Item it;
 		it.kind = kind, it.belt = belt, it.s = s, it.color = color & 3, it.toy = (int)(frand(itemSeed) * 3) % 3, it.fall = 0, it.built = 0,
-		it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
+		it.spin = 0, it.painted = false, it.evil = false, it.luck = frand(itemSeed), it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
 		items.push_back(it);
 	}
 	// golden sparkles of magic about `at` (within r), twinkling
