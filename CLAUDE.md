@@ -116,7 +116,8 @@ Next, in order:
   "Candy machine N" (kind 7, toys option): a pink cabinet (the level's solid box under it, 720 x 1000 x 620) with a dome
   of tumbling sweets, a crank wheel, a chute to the belt it faces; a sweet (item kind 6: cane, lollipop, wrapped, gumdrops)
   every 5 s, harmless, untouched by the machines. Belt turns (Dec 11): the last and first kTurn (600) of two belts meeting
-  at an angle are a curve round the turn's inside (turnPoint, as the level's corner pieces are drawn; joints' planks gone).
+  at an angle are a curve round the turn's inside (turnPoint, as the level's corner pieces are drawn; joints' planks gone);
+  a sloping belt is level for kTurn at a turning end (beltPoint, linkBelts), so turns are flat; the slats run round them too.
   "Gnome assembly N": an assembly with gnomes (gnomeWorker) at it, building wicked toys (Item.evil: dark wood, then
   evilOf colours, red eyes, horns, teeth; episode 2). "Door elf N": an elf behind a barricaded door with lines of its own.
   The level's magic floor belts were raised 950 (to 1200 over the floor); episode 2 has the workshop wrecked (pieces

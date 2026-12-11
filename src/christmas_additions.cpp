@@ -1966,15 +1966,18 @@ void gnomeWorker(Mesh& m)
 {
 	float t[3][4];
 	const float S = kGnomeScale;
-	const float id[3][4] = {{S, 0, 0, 0}, {0, S, 0, 0}, {0, 0, S, 0}};
+	const float up = 70; // on a crate, to reach over the belt's rail
+	presentBox(m, v(0, up / 2, 0), v(52, up / 2, 46), kWoodPale);
+	presentBox(m, v(0, up - 2, 0), v(54, 3, 48), kBark);
+	const float id[3][4] = {{S, 0, 0, 0}, {0, S, 0, up}, {0, 0, S, 0}};
 	m.xf = id, gnomeBody(m);
 	for (int s = -1; s <= 1; s += 2) {
-		const float leg[3][4] = {{S, 0, 0, kHipX * s * S}, {0, S, 0, kHipY * S}, {0, 0, S, 0}};
+		const float leg[3][4] = {{S, 0, 0, kHipX * s * S}, {0, S, 0, kHipY * S + up}, {0, 0, S, 0}};
 		m.xf = leg, gnomeLeg(m, s);
 		// the arm raised forward: its own y (down) turned to point ahead (z)
 		const float c = cosf(1.25f), sn = sinf(1.25f);
 		t[0][0] = S, t[0][1] = 0, t[0][2] = 0, t[0][3] = kShoulderX * s * S;
-		t[1][0] = 0, t[1][1] = c * S, t[1][2] = -sn * S, t[1][3] = kShoulderY * S;
+		t[1][0] = 0, t[1][1] = c * S, t[1][2] = -sn * S, t[1][3] = kShoulderY * S + up;
 		t[2][0] = 0, t[2][1] = -sn * S, t[2][2] = c * S, t[2][3] = 0;
 		const float (*arm)[4] = t;
 		m.xf = arm, gnomeArm(m, s);
@@ -5869,7 +5872,7 @@ struct ChristmasAdditions : sms::Mod {
 				}
 			}
 			if (!belts.empty())
-				beltLooks = 99, info("%d conveyor belts here", (int)belts.size());
+				beltLooks = 99, linkBelts(), info("%d conveyor belts here", (int)belts.size());
 		}
 		if (belts.empty())
 			return;
@@ -5877,31 +5880,65 @@ struct ChristmasAdditions : sms::Mod {
 		static std::vector<SmsCorner> c;
 		c.clear();
 		bool carried = false;
+		const V mario = v(p.position.x, p.position.y, p.position.z);
+		auto carry = [&](V dir) {
+			SmsVec3 to = {p.position.x + dir.x * kSpeed * dt, p.position.y + dir.y * kSpeed * dt + (dir.y > 0 ? 2.0f : 0.0f), p.position.z + dir.z * kSpeed * dt};
+			player().set_position(&to);
+			carried = true;
+		};
+		// a slat between two places along the middle (each with the way it runs there), across the belt's width
+		auto slat = [&](V a, V da, V b, V db) {
+			const V sa = norm(cross(v(0, 1, 0), da)), sb = norm(cross(v(0, 1, 0), db)), up = norm(cross(da, sa));
+			a = add(a, mul(up, 3)), b = add(b, mul(up, 3));
+			const V q[4] = {sub(a, mul(sa, kHalf)), add(a, mul(sa, kHalf)), add(b, mul(sb, kHalf)), sub(b, mul(sb, kHalf))};
+			const uint8_t sh = (uint8_t)(70 + 20 * up.y);
+			SmsCorner k;
+			k.r = (uint8_t)(sh + 40), k.g = (uint8_t)(sh * 0.55f), k.b = (uint8_t)(sh * 0.45f), k.a = 255;
+			const int ord[12] = {0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3}; // (both sides)
+			for (int j = 0; j < 12; j++)
+				k.x = q[ord[j]].x, k.y = q[ord[j]].y, k.z = q[ord[j]].z, c.push_back(k);
+		};
+		const float off = fmodf((float)now * kSpeed, kGap);
 		for (size_t i = 0; i < belts.size(); i++) {
 			const Belt& bt = belts[i];
 			const V ab = sub(bt.b, bt.a);
-			const float len = sqrtf(dot(ab, ab));
+			const float len = sqrtf(dot(ab, ab)), h = sqrtf(ab.x * ab.x + ab.z * ab.z);
 			if (len < 1)
 				continue;
-			const V dir = mul(ab, 1 / len), side = norm(cross(v(0, 1, 0), dir)), up = norm(cross(dir, side));
+			// its straight part (short of a turn at either end), the turn after it its own
+			const float s0 = i < beltTurnIn.size() && beltTurnIn[i] ? kTurn * len / h : 0, s1 = i < beltTurnOut.size() && beltTurnOut[i] ? len - kTurn * len / h : len;
+			const V dir = mul(ab, 1 / len), side = norm(cross(v(0, 1, 0), dir));
 			// carrying him: standing on it, within it
 			if (!carried && p.on_ground && player().set_position) {
-				const V rel = sub(v(p.position.x, p.position.y, p.position.z), bt.a);
-				const float along = dot(rel, dir), across = dot(rel, side), above = p.position.y - (bt.a.y + ab.y * (along / len));
-				if (along > 0 && along < len && fabsf(across) < kHalf && above > -20 && above < 40) {
-					SmsVec3 to = {p.position.x + dir.x * kSpeed * dt, p.position.y + dir.y * kSpeed * dt + (dir.y > 0 ? 2.0f : 0.0f), p.position.z + dir.z * kSpeed * dt};
-					player().set_position(&to);
-					carried = true;
+				const V rel = sub(mario, bt.a);
+				const float along = dot(rel, dir), across = dot(rel, side);
+				if (along > s0 && along < s1 && fabsf(across) < kHalf) {
+					V d;
+					const float above = p.position.y - beltPoint((int)i, along, &d).y;
+					if (above > -20 && above < 40)
+						carry(d);
 				}
 			}
+			const int nx = i < beltNext.size() ? beltNext[i] : -1;
+			const bool turning = i < beltTurnOut.size() && beltTurnOut[i] && nx >= 0;
+			if (turning && !carried && p.on_ground && player().set_position) // round the turn
+				for (float u = 0; u <= 2 * kTurn; u += 40) {
+					V at, d;
+					if (!turnPoint((int)i, nx, u, at, d))
+						break;
+					const V rel = sub(mario, at);
+					if (fabsf(dot(rel, v(d.x, 0, d.z))) < 25 && fabsf(dot(rel, norm(cross(v(0, 1, 0), d)))) < kHalf && rel.y > -20 && rel.y < 40) {
+						carry(d);
+						break;
+					}
+				}
 			const V mid = add(bt.a, mul(ab, 0.5f));
 			if (tooFar(mid.x, mid.z) && tooFar(bt.a.x, bt.a.z) && tooFar(bt.b.x, bt.b.z))
 				continue;
 			// the slats: dark rubber, running along, a thin pale line between each
-			const float off = fmodf((float)now * kSpeed, kGap);
 			int stretch = -1;
 			bool hid = false;
-			for (float s = off; s + kGap * 0.8f < len; s += kGap) {
+			for (float s = s0 + off; s + kGap * 0.8f < s1; s += kGap) {
 				if ((int)(s / 1000) != stretch) { // each stretch of the belt seen or not
 					stretch = (int)(s / 1000);
 					const V mid2 = add(bt.a, mul(dir, fminf(len, stretch * 1000.0f + 500)));
@@ -5909,15 +5946,17 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				if (hid)
 					continue;
-				const V p0 = add(add(bt.a, mul(dir, s)), mul(up, 3)), p1 = add(p0, mul(dir, kGap * 0.8f));
-				const V q[4] = {sub(p0, mul(side, kHalf)), add(p0, mul(side, kHalf)), add(p1, mul(side, kHalf)), sub(p1, mul(side, kHalf))};
-				const uint8_t sh = (uint8_t)(70 + 20 * up.y);
-				SmsCorner k;
-				k.r = (uint8_t)(sh + 40), k.g = (uint8_t)(sh * 0.55f), k.b = (uint8_t)(sh * 0.45f), k.a = 255;
-				const int ord[12] = {0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3}; // (both sides)
-				for (int j = 0; j < 12; j++)
-					k.x = q[ord[j]].x, k.y = q[ord[j]].y, k.z = q[ord[j]].z, c.push_back(k);
+				V da, db;
+				const V a = beltPoint((int)i, s, &da), b = beltPoint((int)i, s + kGap * 0.8f, &db);
+				slat(a, da, b, db);
 			}
+			if (turning && !tooFar(bt.b.x, bt.b.z) && !unseen(bt.b.x, bt.b.y, bt.b.z)) // and round its turn, fanning out
+				for (float u = off; u + kGap * 0.8f < 2 * kTurn; u += kGap) {
+					V a, da, b, db;
+					if (!turnPoint((int)i, nx, u, a, da) || !turnPoint((int)i, nx, u + kGap * 0.8f, b, db))
+						break;
+					slat(a, da, b, db);
+				}
 		}
 		if (!c.empty() && SMS_API_HAS(&api(), models) && api().models->draw_triangles)
 			api().models->draw_triangles(&c[0], (int)c.size());
@@ -6064,13 +6103,51 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		return best;
 	}
+	// where along a belt (`s` from its start) its middle is: a straight line, but where it turns into the next belt or
+	// out of the one before, level for the turn's kTurn (its slope all between: the turns flat, as the level draws them)
 	V beltPoint(int belt, float s, V* dir = 0) const
 	{
-		const V ab = sub(belts[belt].b, belts[belt].a);
-		const V d = mul(ab, 1 / fmaxf(1, sqrtf(dot(ab, ab))));
+		const Belt& bt = belts[belt];
+		const V ab = sub(bt.b, bt.a);
+		const float L = fmaxf(1, sqrtf(dot(ab, ab))), h = sqrtf(ab.x * ab.x + ab.z * ab.z);
+		const V d = mul(ab, 1 / L);
+		V p = add(bt.a, mul(d, s));
+		const bool in = belt < (int)beltTurnIn.size() && beltTurnIn[belt], out = belt < (int)beltTurnOut.size() && beltTurnOut[belt];
+		if ((in || out) && h > 2 * kTurn + 10) {
+			const float th = s / L * h, x0 = in ? kTurn : 0, x1 = out ? h - kTurn : h;
+			p.y = bt.a.y + ab.y * fminf(1, fmaxf(0, (th - x0) / (x1 - x0)));
+			if (dir)
+				*dir = norm(v(ab.x / h, th > x0 && th < x1 ? ab.y / (x1 - x0) : 0, ab.z / h));
+			return p;
+		}
 		if (dir)
 			*dir = d;
-		return add(belts[belt].a, mul(d, s));
+		return p;
+	}
+	// which belt runs on from which, and where they turn (a turn: a curve, flat)
+	std::vector<int> beltPrev;
+	std::vector<char> beltTurnIn, beltTurnOut;
+	bool turns(int b1, int b2) const
+	{
+		const V e1 = sub(belts[b1].b, belts[b1].a), e2 = sub(belts[b2].b, belts[b2].a);
+		const float h1 = sqrtf(e1.x * e1.x + e1.z * e1.z), h2 = sqrtf(e2.x * e2.x + e2.z * e2.z);
+		if (h1 < 2 * kTurn + 10 || h2 < 2 * kTurn + 10)
+			return false;
+		return fabsf(atan2f(e1.x * e2.z - e1.z * e2.x, e1.x * e2.x + e1.z * e2.z)) >= 0.35f;
+	}
+	void linkBelts()
+	{
+		const size_t n = belts.size();
+		beltNext.assign(n, -1), beltPrev.assign(n, -1), beltTurnIn.assign(n, 0), beltTurnOut.assign(n, 0);
+		for (size_t i = 0; i < n; i++)
+			for (size_t j = 0; j < n; j++) {
+				const V d = sub(belts[j].a, belts[i].b);
+				if (j != i && dot(d, d) < 80 * 80)
+					beltNext[i] = (int)j, beltPrev[j] = (int)i;
+			}
+		for (size_t i = 0; i < n; i++)
+			if (beltNext[i] >= 0 && turns((int)i, beltNext[i]))
+				beltTurnOut[i] = 1, beltTurnIn[beltNext[i]] = 1;
 	}
 	// a belt's turn into the next (Dec 11): the last kTurn of the one and the first of the other are a curve round the
 	// turn's inside (as the level draws its corners), so what rides them turns rather than jumping. `u` 0..2 kTurn along
@@ -6078,10 +6155,10 @@ struct ChristmasAdditions : sms::Mod {
 	static constexpr float kTurn = 600;
 	bool turnPoint(int b1, int b2, float u, V& at, V& d) const
 	{
+		if (!turns(b1, b2))
+			return false;
 		const V e1 = sub(belts[b1].b, belts[b1].a), e2 = sub(belts[b2].b, belts[b2].a);
 		const float h1 = sqrtf(e1.x * e1.x + e1.z * e1.z), h2 = sqrtf(e2.x * e2.x + e2.z * e2.z);
-		if (h1 < 2 * kTurn + 10 || h2 < 2 * kTurn + 10)
-			return false;
 		const float d1x = e1.x / h1, d1z = e1.z / h1, d2x = e2.x / h2, d2z = e2.z / h2, cr = d1x * d2z - d1z * d2x;
 		const float phi = fabsf(atan2f(cr, d1x * d2x + d1z * d2z));
 		if (phi < 0.35f)
@@ -6104,10 +6181,7 @@ struct ChristmasAdditions : sms::Mod {
 			const V e = sub(belts[it.belt].b, belts[it.belt].a);
 			const float h = sqrtf(e.x * e.x + e.z * e.z), sT = h > 1 ? kTurn * L / h : kTurn; // (along a sloped belt)
 			const int nx = it.belt < (int)beltNext.size() ? beltNext[it.belt] : -1;
-			int pv = -1;
-			for (size_t j = 0; j < beltNext.size() && pv < 0; j++)
-				if (beltNext[j] == it.belt)
-					pv = (int)j;
+			const int pv = it.belt < (int)beltPrev.size() ? beltPrev[it.belt] : -1;
 			V ta, td;
 			if (nx >= 0 && s > L - sT && turnPoint(it.belt, nx, (s - (L - sT)) / sT * kTurn, ta, td))
 				at = ta, d = td;
@@ -6461,13 +6535,7 @@ struct ChristmasAdditions : sms::Mod {
 					}
 					machines.push_back(mc);
 				}
-			beltNext.assign(belts.size(), -1);
-			for (size_t i = 0; i < belts.size(); i++)
-				for (size_t j = 0; j < belts.size(); j++) {
-					const V d = sub(belts[j].a, belts[i].b);
-					if (j != i && dot(d, d) < 80 * 80)
-						beltNext[i] = (int)j;
-				}
+			linkBelts();
 			if (!machines.empty()) {
 				factoryLooks = 99, info("a toy factory: %d machines", (int)machines.size());
 				if (!mSawHouse)
@@ -9892,8 +9960,8 @@ int main(int argc, char** argv)
 		}
 	}
 	{ // the workshop's toys, and its factory's machines (as each stands at rest)
-		const char* const kFiles[13] = {"toy-soldier.obj", "rocking-horse.obj", "jack.obj", "saw.obj", "press.obj", "hammer.obj", "sprayer.obj", "assembly.obj", "magic-tree.obj", "plastic-pool.obj", "julmust.obj", "icicle.obj", "candy-machine.obj"};
-		for (int k = 0; k < 13; k++) {
+		const char* const kFiles[14] = {"toy-soldier.obj", "rocking-horse.obj", "jack.obj", "saw.obj", "press.obj", "hammer.obj", "sprayer.obj", "assembly.obj", "magic-tree.obj", "plastic-pool.obj", "julmust.obj", "icicle.obj", "candy-machine.obj", "gnome-assembly.obj"};
+		for (int k = 0; k < 14; k++) {
 			Obj o = {fopen((dir + "/" + kFiles[k]).c_str(), "w"), 0};
 			if (!o.f)
 				return 1;
@@ -9917,8 +9985,9 @@ int main(int argc, char** argv)
 			else if (k == 6)
 				parts.push_back(std::make_pair(sprayerPost, v(0, 0, 0)));
 			else if (k == 7)
-				for (int sd = -1; sd <= 1; sd += 2)
-					parts.push_back(std::make_pair(workBench, v(sd * 1000.0f, 0, sd * 260.0f))), parts.push_back(std::make_pair(sd < 0 ? elfWorker<0> : elfWorker<1>, v(sd * 770.0f, 0, sd * 260.0f)));
+				for (int sd = -1; sd <= 1; sd += 2) // (their heads too: Allebale saw them headless in the editor)
+					parts.push_back(std::make_pair(workBench, v(sd * 1000.0f, 0, sd * 260.0f))), parts.push_back(std::make_pair(sd < 0 ? elfWorker<0> : elfWorker<1>, v(sd * 770.0f, 0, sd * 260.0f))),
+					    parts.push_back(std::make_pair(sd < 0 ? elfWorkerHead<0> : elfWorkerHead<1>, v(sd * 770.0f, kElfNeckY, sd * 260.0f)));
 			else if (k == 8)
 				parts.push_back(std::make_pair(magicTrunk, v(0, 0, 0))), parts.push_back(std::make_pair(magicCrown, v(0, 0, 0)));
 			else if (k == 9)
@@ -9927,6 +9996,9 @@ int main(int argc, char** argv)
 				parts.push_back(std::make_pair(julmustBottle, v(0, 15, 0)));
 			else if (k == 11)
 				parts.push_back(std::make_pair(icicleMesh, v(0, 0, 0)));
+			else if (k == 13)
+				for (int sd = -1; sd <= 1; sd += 2)
+					parts.push_back(std::make_pair(workBench, v(sd * 1000.0f, 0, sd * 260.0f))), parts.push_back(std::make_pair(gnomeWorker, v(sd * 770.0f, 0, sd * 260.0f)));
 			else {
 				parts.push_back(std::make_pair(candyCabinet, v(0, 0, 0))), parts.push_back(std::make_pair(candyWheel, v(450, 600, 0)));
 				for (int j = 0; j < 8; j++)
@@ -9936,7 +10008,7 @@ int main(int argc, char** argv)
 				Mesh a;
 				parts[j].first(a);
 				// the assembly's elves face the belt (their own z turned to the middle)
-				const float turn = k == 7 && (j % 2) ? (parts[j].second.x < 0 ? kPi / 2 : -kPi / 2) : 0;
+				const float turn = (k == 7 && j % 3) || (k == 13 && (j % 2)) ? (parts[j].second.x < 0 ? kPi / 2 : -kPi / 2) : 0;
 				toyFrame(t, parts[j].second, turn), o.add(a, t);
 			}
 			fclose(o.f);
