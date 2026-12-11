@@ -2762,6 +2762,8 @@ struct ChristmasAdditions : sms::Mod {
 		float snowCool = 1.5f; // a gnome: till his next snowball
 		bool cornered = false; // a gnome soaked half through: he fights now, chasing Mario till one of them is done
 		float vy = 0;          // falling (walked off a roof, Allebale): how fast, units a second
+		// a gnome's pose, eased (Allebale, Dec 11: smoother): how much he walks (0 standing .. 1 running), his arms
+		float gait = 0, armX[2] = {0, 0}, armZ[2] = {0, 0}, lean = 0, life = 0;
 	};
 	std::vector<Ginger> gingers;
 	std::vector<SmsObject> gingerCoins; // the level's "Gingerbread coin N", out of reach till one is dropped
@@ -3139,11 +3141,108 @@ struct ChristmasAdditions : sms::Mod {
 		skate.have = true;
 	}
 
+	// Sliding on snow (Allebale, Dec 11: "you cant slide at all"): in a level marked Snowy ground or Snowfall, Mario's belly slide
+	// after a dive (CATCH) goes on over open snow as on wet ground, slowing gently, faster down a slope, steered a
+	// little with the stick. The game stops it at once (its snowy slopes' friction); while it goes on here, the game
+	// asking to end it (CATCH to CATCH_LOST) is turned down (SMS_EV_PLAYER_STATUS) and he is moved by the mod.
+	static const uint32_t kCatch = 0x800456, kCatchLost = 0x386;
+	struct SnowSlide { bool on = false, started = false; float speed = 0, dir = 0; V was = {0, 0, 0}; } slide;
+	bool snowUnder(const SmsVec3& at, float* floorY)
+	{
+		SmsVec3 probe = at;
+		probe.y += 60;
+		SmsGround g;
+		memset(&g, 0, sizeof g);
+		g.size = sizeof g;
+		if (!game().ground || !game().ground(&probe, &g))
+			return false;
+		if (floorY)
+			*floorY = g.floor;
+		const uint32_t t = g.floor_type & 0x0FFF;
+		return (t == 0 || t == 2) && !g.water && g.roof > at.y + 2500;
+	}
+	void snowSlide(float dt)
+	{
+		SmsPlayer m;
+		memset(&m, 0, sizeof m);
+		m.size = sizeof m;
+		if (!(snowyGround || snowfall) || !player().get || !player().get(&m) || !m.valid || !player().set_position || dt <= 0 || m.status != kCatch ||
+		    !snowUnder(m.position, nullptr)) {
+			slide.on = slide.started = false;
+			return;
+		}
+		const V at = v(m.position.x, m.position.y, m.position.z);
+		if (!slide.started) { // just down on his belly: off at the speed he came down at
+			slide.started = true, slide.on = true, slide.was = at;
+			slide.speed = sqrtf(m.velocity.x * m.velocity.x + m.velocity.z * m.velocity.z) * 30.0f;
+			if (slide.speed < fabsf(m.forward_speed) * 30.0f)
+				slide.speed = fabsf(m.forward_speed) * 30.0f;
+			slide.dir = m.yaw / 57.29578f;
+			return;
+		}
+		// slowing gently; down a slope faster, up one slower (the snow's height a little ahead and behind)
+		float yA = 0, yB = 0;
+		const SmsVec3 ahead = {at.x + sinf(slide.dir) * 40, at.y + 40, at.z + cosf(slide.dir) * 40}, behind = {at.x - sinf(slide.dir) * 40, at.y + 40, at.z - cosf(slide.dir) * 40};
+		float slope = 0;
+		if (snowUnder(ahead, &yA) && snowUnder(behind, &yB) && fabsf(yA - yB) < 70)
+			slope = (yB - yA) / 80.0f; // the fall over the way, a sine near enough
+		slide.speed += (2200.0f * slope - slide.speed * 0.55f) * dt;
+		if (slide.speed > 2400)
+			slide.speed = 2400;
+		// the stick turns it a little
+		if (m.intended_speed > 0.2f && m.size >= offsetof(SmsPlayer, intended_speed) + sizeof(float)) {
+			float d = m.intended_yaw / 57.29578f - slide.dir;
+			while (d > kPi) d -= 2 * kPi;
+			while (d < -kPi) d += 2 * kPi;
+			if (fabsf(d) < 2.0f)
+				slide.dir += d * fminf(1.0f, dt * 1.6f * m.intended_speed);
+		}
+		if (slide.speed < 140) { // stopped: he gets up (the game's own, let through now)
+			slide.on = false, slide.was = at;
+			return;
+		}
+		slide.on = true;
+		// where he should be now, kept out of walls (a wall stops it)
+		float x = at.x, z = at.z;
+		// (less what the game moved him itself this time, while its own slide still goes)
+		const float gameMoved = (at.x - slide.was.x) * sinf(slide.dir) + (at.z - slide.was.z) * cosf(slide.dir);
+		const float step = fmaxf(0.0f, slide.speed * dt - fmaxf(0.0f, gameMoved));
+		const int n = step > 18 ? (int)(step / 18) + 1 : 1;
+		for (int k = 0; k < n; k++) {
+			float nx = x + sinf(slide.dir) * step / n, nz = z + cosf(slide.dir) * step / n;
+			if (game().size >= offsetof(SmsGameApi, out_of_walls) + sizeof(void*) && game().out_of_walls) {
+				const SmsVec3 w = {nx, at.y + 40, nz};
+				SmsVec3 out, nrm;
+				if (game().out_of_walls(&w, 50.0f, &out, &nrm)) {
+					slide.speed *= 0.3f, nx = out.x, nz = out.z;
+					x = nx, z = nz;
+					break;
+				}
+			}
+			x = nx, z = nz;
+		}
+		float fy = at.y;
+		const SmsVec3 there = {x, at.y + 60, z};
+		if (!snowUnder(there, &fy) || fy < at.y - 120) { // an edge: off it, as the game would
+			slide.on = false;
+			return;
+		}
+		const SmsVec3 to = {x, fy, z};
+		player().set_position(&to);
+		if (player().set_yaw)
+			player().set_yaw(slide.dir * 57.29578f);
+		if (stepsOnFor(m) && frand(slideSeed) < 12 * dt) // snow sprayed up behind him
+			addPuff(v(at.x - sinf(slide.dir) * 60, fy + 10, at.z - cosf(slide.dir) * 60), 18);
+		slide.was = at;
+	}
+	unsigned slideSeed = 5;
+	bool stepsOnFor(const SmsPlayer&) { return config().get_int(handle(), "snow_steps", 1) != 0; }
 	void snow(float dt)
 	{
 		now += dt;
 		lookForMarkers();
 		ice(dt);
+		snowSlide(dt);
 		const bool stepsOn = config().get_int(handle(), "snow_steps", 1) != 0;
 		const int fall     = config().get_int(handle(), "snowfall", 1); // 0 off, 1 snowy levels, 2 everywhere
 		SmsPlayer p;
@@ -5563,6 +5662,8 @@ struct ChristmasAdditions : sms::Mod {
 				g.phase += dt * g.speed * 0.045f;
 				if (g.speed > 1 && floorf(g.phase / kPi) != floorf(before / kPi)) // a foot down
 					sound(0x2839, g.at); // MSD_SE_EN_HMKRI_WALK
+				if (g.kind == 1)
+					gnomePose(g, dt);
 				if (show[i])
 					drawGinger(g, g.speed);
 			}
@@ -7026,6 +7127,130 @@ struct ChristmasAdditions : sms::Mod {
 	// the game's own sounds for hockey (MSound's ids)
 	static const uint32_t kSndShot = 0x1818, kSndSlap = 0x181A, kSndBoards = 0x384E, kSndPost = 0x193A, kSndGoal = 0x3809, kSndGo = 0x4851,
 	                      kSndTackle = 0x180E, kSndCheck = 0x195A, kSndHurry = 0x4036, kSndWin = 0x484D, kSndLose = 0x484B, kSndPeriod = 0x484A;
+	// ---- hockey's own sounds, made here (Allebale, Dec 11: more sound in the match): the referee's whistle, the arena's
+	// buzzer and goal horn, an organ's "charge!" as a period starts, skates scraping the ice as Mario stops or turns hard
+	// (and hissing as he strides), the goalie's pads stopping a shot
+	enum { kHkWhistle, kHkWhistleLong, kHkBuzzer, kHkHorn, kHkOrgan, kHkScrape, kHkStride, kHkPad, kHkClips };
+	std::vector<int16_t> hkClip[kHkClips];
+	void hkMake(int kind)
+	{
+		std::vector<float> f;
+		const float sr = (float)kSfxRate;
+		unsigned seed = 1234u + kind * 77u;
+		auto noise = [&]() { seed = seed * 1664525u + 1013904223u; return ((seed >> 9) & 0xFFFF) / 32768.0f - 1.0f; };
+		auto env = [](float t, float len, float att, float rel) { return fminf(1.0f, fminf(t / att, (len - t) / rel)); };
+		if (kind == kHkWhistle || kind == kHkWhistleLong) { // a pea whistle: a high note trilling, breath through it
+			const float len = kind == kHkWhistle ? 0.42f : 1.15f;
+			f.resize((size_t)(len * sr));
+			double ph = 0;
+			float lp = 0;
+			for (size_t i = 0; i < f.size(); i++) {
+				const float t = i / sr, trill = sinf(2 * kPi * 41 * t);
+				ph += (2850 + 90 * trill) / sr;
+				const float tone = sinf((float)(2 * kPi * ph)) + 0.25f * sinf((float)(4 * kPi * ph));
+				lp += (noise() - lp) * 0.5f;
+				f[i] = (tone * (0.72f + 0.28f * trill) + 0.12f * lp) * env(t, len, 0.012f, 0.06f) * 0.55f;
+			}
+		} else if (kind == kHkBuzzer) { // the arena's buzzer: harsh and long
+			const float len = 1.4f;
+			f.resize((size_t)(len * sr));
+			float lp = 0;
+			for (size_t i = 0; i < f.size(); i++) {
+				const float t = i / sr;
+				const float sq = (fmodf(t * 147, 1) < 0.5f ? 1.0f : -1.0f) + 0.7f * (fmodf(t * 221, 1) < 0.5f ? 1.0f : -1.0f);
+				lp += (sq - lp) * 0.35f;
+				f[i] = lp * env(t, len, 0.006f, 0.05f) * 0.32f;
+			}
+		} else if (kind == kHkHorn) { // the goal horn: a deep chord, swelling, ringing round the arena
+			const float len = 2.4f;
+			f.resize((size_t)(len * sr));
+			const float hz[3] = {98, 123.5f, 146.8f};
+			float ph[3] = {0, 0, 0}, lp = 0, lp2 = 0;
+			for (size_t i = 0; i < f.size(); i++) {
+				const float t = i / sr;
+				float x = 0;
+				for (int k = 0; k < 3; k++)
+					ph[k] = fmodf(ph[k] + hz[k] * (1 + 0.004f * sinf(2 * kPi * 5 * t)) / sr, 1.0f), x += 2 * ph[k] - 1;
+				lp += (x - lp) * 0.12f, lp2 += (lp - lp2) * 0.2f;
+				f[i] = lp2 * env(t, len, 0.09f, 0.45f) * 0.28f;
+			}
+		} else if (kind == kHkOrgan) { // the organ: G C E G - E G, "charge!"
+			const float notes[6][2] = {{392.0f, 0.15f}, {523.3f, 0.15f}, {659.3f, 0.15f}, {784.0f, 0.3f}, {659.3f, 0.15f}, {784.0f, 0.65f}};
+			const float bars[5][2] = {{1, 1}, {2, 0.8f}, {3, 0.5f}, {4, 0.4f}, {8, 0.25f}}; // drawbars: harmonic, loudness
+			for (int n = 0; n < 6; n++) {
+				const size_t start = f.size(), len = (size_t)(notes[n][1] * sr);
+				f.resize(start + len);
+				for (size_t i = 0; i < len; i++) {
+					const float t = i / sr, gt = (start + i) / sr;
+					float x = 0;
+					for (int b = 0; b < 5; b++)
+						x += bars[b][1] * sinf(2 * kPi * notes[n][0] * bars[b][0] * t);
+					f[start + i] = x * (0.8f + 0.2f * sinf(2 * kPi * 6.5f * gt)) * env(t, notes[n][1], 0.008f, 0.04f) * 0.16f;
+				}
+			}
+		} else if (kind == kHkScrape || kind == kHkStride) { // a skate's blade across the ice: a hiss, crackling
+			const float len = kind == kHkScrape ? 0.42f : 0.22f;
+			f.resize((size_t)(len * sr));
+			float x1 = 0, y1 = 0, grain = 0;
+			for (size_t i = 0; i < f.size(); i++) {
+				const float t = i / sr, n = noise();
+				y1 = 0.88f * (y1 + n - x1), x1 = n; // its lows out
+				if (((seed >> 4) & 127) == 0)
+					grain = 1;
+				grain *= 0.9f;
+				const float k = t / len, shape = k < 0.25f ? k / 0.25f : 1 - (k - 0.25f) / 0.75f;
+				f[i] = (0.6f * y1 + 0.5f * y1 * grain) * shape * (kind == kHkScrape ? 0.6f : 0.3f);
+			}
+		} else if (kind == kHkPad) { // a shot into the goalie's pads: a soft, heavy thump
+			const float len = 0.2f;
+			f.resize((size_t)(len * sr));
+			float lp = 0;
+			for (size_t i = 0; i < f.size(); i++) {
+				const float t = i / sr;
+				lp += (noise() - lp) * 0.08f;
+				f[i] = (0.8f * sinf(2 * kPi * (85 - 120 * t) * t) + 1.5f * lp) * expf(-t * 22) * 0.55f;
+			}
+		}
+		toClip(f, hkClip[kind], 20, 200);
+	}
+	void hkSound(int kind, float volume)
+	{
+		if (!canClip())
+			return;
+		if (hkClip[kind].empty())
+			hkMake(kind);
+		api().audio->play_clip(&hkClip[kind][0], (int)hkClip[kind].size(), kSfxRate, volume);
+	}
+	float hkStrideT = 0, hkScrapeCool = 0, hkTurnWas = 0, hkHornT = 0, hkOrganT = 0;
+	bool hkTurnHave = false;
+	V hkSkateWas = {0, 0, 0};
+	// Mario's skates: a hiss as he strides along, a scrape as he stops short or turns hard
+	void hkSkateSounds(V mario, bool onIce, float dt)
+	{
+		hkScrapeCool -= dt;
+		const float dx = mario.x - hkSkateWas.x, dz = mario.z - hkSkateWas.z;
+		hkSkateWas = mario;
+		if (!onIce || dt <= 0) {
+			hkTurnHave = false;
+			return;
+		}
+		const float sp = sqrtf(dx * dx + dz * dz) / dt;
+		if (sp > 250) {
+			const float head = atan2f(dx, dz);
+			float turn = hkTurnHave ? head - hkTurnWas : 0;
+			while (turn > kPi) turn -= 2 * kPi;
+			while (turn < -kPi) turn += 2 * kPi;
+			hkTurnWas = head, hkTurnHave = true;
+			if (fabsf(turn) / dt > 4.0f && hkScrapeCool <= 0)
+				hkSound(kHkScrape, 0.7f), hkScrapeCool = 0.5f;
+			if ((hkStrideT -= dt) <= 0)
+				hkSound(kHkStride, fminf(0.5f, sp / 2000.0f)), hkStrideT = 0.42f;
+		} else {
+			if (hkTurnHave && hkMarioSpeed > 500 && hkScrapeCool <= 0) // stopped short
+				hkSound(kHkScrape, 0.8f), hkScrapeCool = 0.6f;
+			hkTurnHave = false;
+		}
+	}
 	static uint32_t hkCheer(float r) { return r < 0.5f ? 0x8873u : 0x8878u; }                     // Piantas laughing
 	static uint32_t hkBoo(float r) { return r < 0.33f ? 0x886Cu : r < 0.66f ? 0x8869u : 0x8868u; } // displeased, cross, disgusted
 	float hkSwing = 0, hkSwingPower = 0, hkCrowd = 0; // Mario's stick's follow-through; the crowd's cheering or booing left
@@ -7105,6 +7330,7 @@ struct ChristmasAdditions : sms::Mod {
 		hkState = 1, hkPeriod = 1, hkScore[0] = hkScore[1] = 0, hkClock = 60, hkShineBring = 0;
 		hkFaceoff();
 		hkFludd(0);
+		hkSound(kHkOrgan, 0.8f);
 	}
 	bool hkRefereeAt(SmsObject npc)
 	{
@@ -7228,6 +7454,11 @@ struct ChristmasAdditions : sms::Mod {
 			hkMarioLast = mario;
 		}
 		const bool live = hkState == 1 && hkPause <= 0 && hkFo == 0;
+		hkSkateSounds(mario, marioOnIce && hkState == 1, dt);
+		if (hkHornT > 0 && (hkHornT -= dt) <= 0)
+			hkSound(kHkHorn, 0.85f);
+		if (hkOrganT > 0 && (hkOrganT -= dt) <= 0 && hkState == 1)
+			hkSound(kHkOrgan, 0.8f);
 		// ---- Mario's own: skates, the stick (wound back as he charges a shot), the shot, the tackle, the push
 		if (SmsObject mo = parts->player_part(SMS_PARTS_MARIO))
 			drawOn(mo, "jnt_leg_R2", mMarioSkate[0]), drawOn(mo, "jnt_leg_L2", mMarioSkate[1]);
@@ -7315,7 +7546,7 @@ struct ChristmasAdditions : sms::Mod {
 					if (foPress && there)
 						win = 2, hkMsg = "Too early!", hkMsgT = 1.2f;
 					else if (hkFoT <= 0)
-						hkFo = 2, hkFoT = 0.35f + 0.25f * frand(itemSeed), hkMsg = "Go!", hkMsgT = 0.8f, sound(kSndGo, hkC);
+						hkFo = 2, hkFoT = 0.35f + 0.25f * frand(itemSeed), hkMsg = "Go!", hkMsgT = 0.8f, sound(kSndGo, hkC), hkSound(kHkWhistle, 0.8f);
 				} else if (foPress && there)
 					win = 1;
 				else if (hkFoT <= 0)
@@ -7337,13 +7568,13 @@ struct ChristmasAdditions : sms::Mod {
 					hkHurryLast = (int)hkClock, sound(kSndHurry, mario);
 				if (hkClock <= 0) { // the period over
 					if (hkPeriod < 3) {
-						snprintf(hkMsgBuf, sizeof hkMsgBuf, "End of period %d", hkPeriod), hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndPeriod, mario);
-						hkPeriod++, hkClock = 60, hkFaceoff(), hkPause = 3.0f;
+						snprintf(hkMsgBuf, sizeof hkMsgBuf, "End of period %d", hkPeriod), hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndPeriod, mario), hkSound(kHkBuzzer, 0.75f);
+						hkPeriod++, hkClock = 60, hkFaceoff(), hkPause = 3.0f, hkOrganT = 2.2f;
 					} else if (hkScore[0] > hkScore[1]) {
-						hkState = 3, hkMsg = "You won!", hkMsgT = 4, hkShineBring = 3, sound(kSndWin, mario), hkCrowd = 5, hkCrowdCheer = true;
+						hkState = 3, hkMsg = "You won!", hkMsgT = 4, hkShineBring = 3, sound(kSndWin, mario), hkCrowd = 5, hkCrowdCheer = true, hkSound(kHkBuzzer, 0.75f);
 					} else {
 						hkState = 0, hkMsg = hkScore[0] == hkScore[1] ? "A tie! Talk to the referee to play again" : "You lost! Talk to the referee to play again", hkMsgT = 4;
-						sound(kSndLose, mario), hkCrowd = 3, hkCrowdCheer = false;
+						sound(kSndLose, mario), hkCrowd = 3, hkCrowdCheer = false, hkSound(kHkBuzzer, 0.75f);
 					}
 				}
 			}
@@ -7366,6 +7597,7 @@ struct ChristmasAdditions : sms::Mod {
 							hkScore[1 - g]++;
 							snprintf(hkMsgBuf, sizeof hkMsgBuf, "%s scored!  %d - %d", g ? "The elves" : "The soldiers", hkScore[0], hkScore[1]);
 							hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndGoal, hkG[g]), hkCrowd = 3.5f, hkCrowdCheer = g == 1; // (the elves' scoring cheered, the soldiers' booed)
+							hkSound(kHkWhistle, 0.8f), hkHornT = g == 1 ? 0.35f : 0; // the horn for the elves' goals
 							for (int k = 0; k < 6; k++)
 								addPuff(add(hkG[g], v((k - 2.5f) * 120, 150, s * 150)), 40);
 							hkFaceoff(), hkPause = 2.5f;
@@ -7373,7 +7605,7 @@ struct ChristmasAdditions : sms::Mod {
 						}
 						if (is > 0 && is < 420 && ax < kHkW + 40) { // behind the line by the net: off its sides or back
 							if (was <= 0)
-								hkPuckVel.z = -hkPuckVel.z * 0.6f, hkPuck.z = prev.z, sound(kSndPost, hkPuck); // off the post: a clang
+								hkPuckVel.z = -hkPuckVel.z * 0.6f, hkPuck.z = prev.z, sound(kSndPost, hkPuck), hkCrowd = fmaxf(hkCrowd, 1.0f), hkCrowdCheer = g == 1; // off the post: a clang (and the crowd)
 							else if (ax > kHkW - 40)
 								hkPuckVel.x = -hkPuckVel.x * 0.6f, hkPuck.x = prev.x, sound(kSndBoards, hkPuck);
 						}
@@ -7399,8 +7631,11 @@ struct ChristmasAdditions : sms::Mod {
 						if ((hkFree > 0 && hkLastTouch == (int)i) || hp[i].down > 0)
 							continue;
 						const float dx = hkPuck.x - hp[i].at.x, dz = hkPuck.z - hp[i].at.z;
-						if (hp[i].cool <= 0 && dx * dx + dz * dz < (hp[i].goalie ? (hkGoalieObj[hp[i].team] ? 200 * 200 : 150 * 150) : 105 * 105))
+						if (hp[i].cool <= 0 && dx * dx + dz * dz < (hp[i].goalie ? (hkGoalieObj[hp[i].team] ? 200 * 200 : 150 * 150) : 105 * 105)) {
+							if (hp[i].goalie && hkLastTouch != (int)i && dot(hkPuckVel, hkPuckVel) > 1100.0f * 1100.0f) // a save: the pads, and the crowd
+								hkSound(kHkPad, 0.8f), hkCrowd = fmaxf(hkCrowd, 1.2f), hkCrowdCheer = hp[i].team == 0;
 							hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.3f;
+						}
 					}
 				}
 				// poke checks: a player of the other side at the puck takes it, now and then
@@ -7955,6 +8190,33 @@ struct ChristmasAdditions : sms::Mod {
 
 	// one gingerbread man drawn: walking (his limbs swinging), hit by water (trembling, melting lower and wider
 	// as he soaks), jumped on (squashed, then his pieces flying apart and falling) or melted away
+	// a gnome's pose eased toward what he does: his walk swells and dies away with his speed, a waddle and a lean into it,
+	// arms swinging with his steps or hanging and swaying a little as he breathes; a throw wound back over his shoulder
+	// and whipped forward, follow through and all; arms up holding Mario, or flinching from the water
+	void gnomePose(Ginger& g, float dt)
+	{
+		g.life += dt;
+		const float want = fminf(1.0f, g.speed / 420.0f);
+		g.gait += (want - g.gait) * fminf(1.0f, dt * (want > g.gait ? 7.0f : 5.0f));
+		g.lean += (0.10f + 0.12f * want - g.lean) * fminf(1.0f, dt * 4.0f) * (want > 0.05f ? 1 : 0) + (0 - g.lean) * fminf(1.0f, dt * 4.0f) * (want > 0.05f ? 0 : 1);
+		float k = 1.0f - expf(-dt * 12.0f);
+		for (int side = 0; side < 2; side++) {
+			const float sgn = side ? 1.0f : -1.0f;
+			const float walk = -0.75f * g.gait * sinf(g.phase) * (side ? 1 : -1);
+			float x = walk + 0.06f * (1 - g.gait) * sinf(g.life * 1.7f + side * 1.3f), z = 0.10f * sgn * (1 + 0.3f * (1 - g.gait) * sinf(g.life * 2.2f));
+			if (g.swing > 0 && side == 1) { // the throw: wound back, whipped over, followed through
+				const float t = 1 - g.swing / 0.35f;
+				x = t < 0.35f ? 1.1f * (t / 0.35f) : t < 0.6f ? 1.1f - 3.9f * ((t - 0.35f) / 0.25f) : -2.8f + 1.9f * ((t - 0.6f) / 0.4f);
+				z = 0.25f, k = 1.0f - expf(-dt * 40.0f);
+			} else if (g.swing > 0) // the other arm out for balance
+				x = -0.5f, z = -0.45f;
+			if (g.hold > 0)
+				x = -3.0f, z = 0.25f * sgn;
+			if (g.hurt > 0) // flinching, arms up, shaking
+				x = -2.0f + 0.15f * sinf(g.life * 31 + side), z = 0.4f * sgn;
+			g.armX[side] += (x - g.armX[side]) * k, g.armZ[side] += (z - g.armZ[side]) * k;
+		}
+	}
 	void drawGinger(const Ginger& g, float speed)
 	{
 		float sy = 1.0f, sw = 1.0f;                         // his height and width, times his own
@@ -7979,8 +8241,13 @@ struct ChristmasAdditions : sms::Mod {
 				burst = (g.dying - 0.15f) / 1.05f, sy *= 0.58f, sw *= 1.3f;
 		}
 		const V right = v(cosf(g.yaw), 0, -sinf(g.yaw)), up = v(0, 1, 0), fwd = v(sinf(g.yaw), 0, cosf(g.yaw));
-		const float swing = speed > 1 ? 0.55f * sinf(g.phase) : 0.0f;
-		const float bob = speed > 1 ? 4.0f * fabsf(sinf(g.phase)) : 0.0f;
+		const bool gnome = g.kind == 1 && g.dying <= 0;
+		const float swing = gnome ? 0.6f * g.gait * sinf(g.phase) : speed > 1 ? 0.55f * sinf(g.phase) : 0.0f;
+		// a gnome's bob: up over each foot as it passes under him, smooth (twice a stride); breathing when he stands
+		const float bob = gnome ? 5.0f * g.gait * cosf(g.phase) * cosf(g.phase) + 1.2f * (1 - g.gait) * sinf(g.life * 2.2f)
+		                        : speed > 1 ? 4.0f * fabsf(sinf(g.phase)) : 0.0f;
+		if (gnome)
+			sy *= 1.0f + 0.015f * (1 - g.gait) * sinf(g.life * 2.2f);
 		// a piece's frame: its own x, y, z turned about x (a swing forward and back) and z (out to the side)
 		auto frame = [&](float m[3][4], V at, float swingX, float outZ) {
 			float cx = cosf(swingX), sx = sinf(swingX), cz = cosf(outZ), sz = sinf(outZ);
@@ -8021,6 +8288,8 @@ struct ChristmasAdditions : sms::Mod {
 		if (g.dieKind == 2 && g.dying > 0.4f) // sliding down the wall
 			base.y -= 60.0f * (g.dying - 0.4f) * (g.dying - 0.4f) * 3.0f;
 		float bx = 0, bz = 0;
+		if (gnome) // leaning into his walk, waddling side to side with his steps
+			bx = g.lean + (g.swing > 0 ? 0.25f * sinf(kPi * (1 - g.swing / 0.35f)) : 0), bz = 0.07f * g.gait * sinf(g.phase);
 		// (fly first, on its own: it turns bx and bz, and a call's arguments may be read in any order, so passed
 		// alongside they were read before it, and the body never lay down; Allebale saw it standing in the air)
 		const V bodyAt = fly(base, v(0, 0.3f, 0), 0.4f, 23.0f * sw, bx, bz);
@@ -8030,10 +8299,14 @@ struct ChristmasAdditions : sms::Mod {
 			const float sgn = side ? 1.0f : -1.0f;
 			V hip = add(base, add(mul(right, kHipX * sgn * sw), mul(up, kHipY * sy)));
 			float lx = swing * (side ? 1 : -1), lz = 0.6f * spread * sgn;
+			if (gnome) // the leg swinging forward lifts out a little (a waddle)
+				lz += 0.05f * g.gait * sgn * fmaxf(0.0f, sinf(g.phase) * (side ? 1 : -1));
 			V hipAt = fly(hip, add(mul(right, sgn * 0.8f), mul(fwd, 0.3f)), sgn, 12.0f * sw, lx, lz);
 			frame(m, hipAt, lx, lz);
 			draw(g.kind == 1 ? nLeg[side] : gLeg[side], m);
 			V shoulder = add(base, add(mul(right, kShoulderX * sgn * sw), mul(up, kShoulderY * sy)));
+			if (gnome) // carried with his body as it leans and waddles
+				shoulder = add(base, add(add(mul(right, kShoulderX * sgn * sw + kShoulderY * sy * -sinf(bz)), mul(up, kShoulderY * sy * cosf(bx) * cosf(bz))), mul(fwd, kShoulderY * sy * sinf(bx))));
 			float armSwing = -swing * 0.8f * (side ? 1 : -1), armOut = 0;
 			if (g.swing > 0 && side == 1) // his right arm swung at Mario: up and forward, then down
 				armSwing = -2.4f * (g.swing / 0.35f), armOut = 0.3f;
@@ -8041,6 +8314,8 @@ struct ChristmasAdditions : sms::Mod {
 				armSwing = -3.0f, armOut = 0.25f * sgn;
 			if (g.hurt > 0) // flinching from the water: arms up over him
 				armSwing = -2.0f, armOut = 0.4f * sgn;
+			if (gnome) // (eased: gnomePose), leaning with his body
+				armSwing = g.armX[side] + bx, armOut = g.armZ[side] + bz;
 			if (spread > 0) // splatted: arms flung out wide
 				armSwing = 0, armOut = 1.3f * spread * sgn;
 			V shAt = fly(shoulder, add(mul(right, sgn * 1.0f), mul(fwd, -0.4f)), -sgn, 11.0f * sw, armSwing, armOut);
@@ -10010,6 +10285,10 @@ struct ChristmasAdditions : sms::Mod {
 				e.present = 1, info("Yoshi's egg there for this level (%s)", n);
 		});
 		// the stage's own music left out while the Christmas music plays (its first, the stage's; again later)
+		// sliding on snow: the game's stop turned down while the slide goes on (snowSlide)
+		on<SmsEvPlayerStatus>(SMS_EV_PLAYER_STATUS, [this](SmsEvPlayerStatus& e) -> int {
+			return slide.on && e.from == kCatch && e.to == kCatchLost ? SMS_CANCEL : SMS_CONTINUE;
+		});
 		on<SmsEvMusic>(SMS_EV_MUSIC, [this](SmsEvMusic& e) -> int {
 			if (!e.start)
 				return SMS_CONTINUE;

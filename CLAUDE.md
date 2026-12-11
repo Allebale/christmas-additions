@@ -139,6 +139,14 @@ Next, in order:
   A Shine got (Dec 11): the game's MSD_BGM_GET_SHINE (0x8001000A) cancelled where the mod plays music, music/shine.ogg
   (6 s, then silence; shine.loop a frame in the silence) through play_music (shineFanfare), the level's music back after 7.5 s.
 
+- **Dec 11, later** (Allebale): sliding on snow (snowSlide: in a Snowy ground or Snowfall level, the belly slide (CATCH) on open
+  snow, ground type 0 or 2, goes on, slowing gently (0.55 a second), faster downhill, steered by the stick; CATCH to
+  CATCH_LOST cancelled in SMS_EV_PLAYER_STATUS meanwhile. The game's snowy slopes (type 2) use SlipParam45's friction: no
+  slide at all). Gnomes posed smoothly (gnomePose: gait eased, waddle, lean, breathing, a wound-up throw). Hockey sounds made
+  in the mod (hkMake: whistle on the drop and goals, buzzer at a period's end, goal horn for the elves, organ "charge!" at
+  periods' starts, skate hiss and scrapes, the goalie's pads). Santa's Workshop's front door shut in episode 2 (its open
+  leaves a piece of their own, eps 0,2-5; swung shut, ep 1; /tmp/sw/door.py on the level Allebale sent).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

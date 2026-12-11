@@ -12,13 +12,16 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Reindeer**: NPCs named Reindeer Dasher, Dancer and the others are reindeer that breathe, look about, graze, flick their tails and turn to Mario.
 - **Elves**: NPCs named Elf N, Sitting elf N or Home elf N are Mario-sized elves, standing, sitting on a seat, or at home missing the castle.
 - **Santa's sleigh**: markers named Sleigh, or Tipped sleigh (on its side, presents spilled).
-- **Gnomes**: markers named Gnome N are gnomes that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
+- **Gnomes**: markers named Gnome N are gnomes (walking, waddling and throwing smoothly) that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
+- **Sliding on snow**: in snowy levels, Mario's belly slide after a dive goes on over the snow, faster downhill, and he can steer it a little.
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
 
 **Santa's Workshop** (Christmas Mountain's workshop has them)
 - **Magic trees** grow from their stumps tier by tier, then an elf with an axe chops them down: chips fly, the tree creaks and falls, and magic floats its log onto the belt.
 - **Candy machine**: markers named Candy machine N are candy machines that send candy canes, lollipops, wrapped sweets and gumdrops up a chute onto the belt they face.
 - **Workshop music**: a 1930s cartoon orchestra tune (made with AI) plays in Santa's Workshop, through the level's Music workshop markers.
+
+- **Ice hockey sounds**: the referee's whistle, the buzzer, a goal horn, an organ at the start of each period, skates scraping the ice and the goalie's pads.
 
 **The snowmobile race** (Christmas Mountain's third episode)
 - **Snowmobile sounds**: riding the snowmobile, Mario hears an engine that revs with his speed and snow hissing under it, a rev as he sets off and a crunch when he lands, in place of the Blooper's water sounds.
