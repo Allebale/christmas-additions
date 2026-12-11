@@ -21,7 +21,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Candy machine**: markers named Candy machine N are candy machines that send candy canes, lollipops, wrapped sweets and gumdrops up a chute onto the belt they face.
 - **Workshop music**: a 1930s cartoon orchestra tune (made with AI) plays in Santa's Workshop, through the level's Music workshop markers.
 
-- **Ice hockey sounds**: the referee's whistle, the buzzer, a goal horn, an organ at the start of each period, skates scraping the ice and the goalie's pads.
+- **Ice hockey**: its own music during a match; the referee's whistle, the buzzer, a goal horn, an organ at the start of each period, the crack of every shot and pass, and the goalie's pads. X tackles (a soldier tackled spins round), and the toy soldiers play smarter: they pass to open team mates, skate round defenders, pick their shots, mark the elves and tackle.
 
 **The snowmobile race** (Christmas Mountain's third episode)
 - **Snowmobile sounds**: riding the snowmobile, Mario hears an engine that revs with his speed and snow hissing under it, a rev as he sets off and a crunch when he lands, in place of the Blooper's water sounds.

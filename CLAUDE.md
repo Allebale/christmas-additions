@@ -78,7 +78,7 @@ Next, in order:
   mouths; 1 Mario's), "Hockey referee" (talk to the NPC there to start), a Shine named "Hockey Shine", NPCs "Goalie 1"/"Goalie 2" (Piantas in goal, moved by the mod, an elf hat and a
   bearskin on them). Mario and 2 elves
   and an elf goalie against 3 toy soldiers and a goalie, all the mod's own (hp), the puck too; 3 periods of 60 s (3 minutes, Allebale); faceoffs by timing (hkFo: a 3-2-1 count, 0.8 s each, then Go! and the drop; B within the soldier centre's 0.35-0.6 s wins it, B too early loses it; touching no longer wins); in a game
-  B shoots (held: harder; swallowed in SMS_EV_PAD_READ while a game is on, so B talks before it; X was tried, Allebale wanted B); no tackles (too easy); A held 5% faster for up to 2 s, then a rest (4 s from empty, less if let go early; a bar under the clock; A swallowed in a game, so no jumping); checks (skating into a
+  B shoots (held: harder; swallowed in SMS_EV_PAD_READ while a game is on, so B talks before it; X was tried, Allebale wanted B); tackles on X again (Dec 11: a lunge; a soldier hit spins round twice, HPlayer.spin); A held 5% faster for up to 2 s, then a rest (4 s from empty, less if let go early; a bar under the clock; A swallowed in a game, so no jumping); checks (skating into a
   player, likelier from behind 88% / side 45% / head on 15%, one try a second) both ways stagger and shove, never knock down (the puck comes loose; Mario: no harm); soldiers check Mario whenever near and go at him; elves skate 1060, soldiers 880 (5% more at Mario or the loose puck; Allebale chose their first speed and 5% boosts); the elves pass up to Mario when he's 900+ away on the soldiers' half with no soldier in the way; skates on all, Mario glides (the
   ice option's glide on), skate marks on the ice, FLUDD off in such a stage (set_fludd, back on leaving). Christmas Mountain
   episode 5 ("The Big Hockey Game", Shine 8).
@@ -144,7 +144,11 @@ Next, in order:
   CATCH_LOST cancelled in SMS_EV_PLAYER_STATUS meanwhile. The game's snowy slopes (type 2) use SlipParam45's friction: no
   slide at all). Gnomes posed smoothly (gnomePose: gait eased, waddle, lean, breathing, a wound-up throw). Hockey sounds made
   in the mod (hkMake: whistle on the drop and goals, buzzer at a period's end, goal horn for the elves, organ "charge!" at
-  periods' starts, skate hiss and scrapes, the goalie's pads). Santa's Workshop's front door shut in episode 2 (its open
+  periods' starts, the goalie's pads, a crack as the stick hits the puck; the skates' hiss and scrapes taken out again: "maracas").
+  The match's own music, music/hockey.ogg (made by tools/hockey-music.py: rink organ, bass, drums, sleigh bells; vidIQ had no
+  credits left), plays while a game is on (gameMusic). The soldiers think: pressed, pass to an open team mate (hkPassTo), skate
+  round the one in the way, shoot only with the way clear or close, at the goalie's far side; mark a man each when the elves
+  have it; lunge-tackle the carrier (and now and then an elf or Mario near them) (h.lunge, lungeAt). Santa's Workshop's front door shut in episode 2 (its open
   leaves a piece of their own, eps 0,2-5; swung shut, ep 1; /tmp/sw/door.py on the level Allebale sent).
 
 ## Later (Allebale, Nov 20: "add later")
