@@ -5591,7 +5591,21 @@ struct ChristmasAdditions : sms::Mod {
 			player().set_forward_speed(-26.0f);
 		SmsVec3 kb = p.velocity;
 		kb.y = 30.0f;
+		if (knockAlong) // (on a belt: none of his own sideways speed kept either)
+			kb.x = kb.z = 0;
 		player().set_velocity(&kb);
+	}
+	bool knockAlong = false;
+	// hurt by something on a belt: knocked back along the belt (away from it), never sideways over the belt's rail and
+	// down to the floor below (Allebale fell off the raised belts so)
+	void beltHit(const SmsPlayer& p, V from, V along)
+	{
+		const float h = sqrtf(along.x * along.x + along.z * along.z);
+		if (h < 0.01f)
+			return toyHit(p, from);
+		const V d = v(along.x / h, 0, along.z / h), me = v(p.position.x, p.position.y, p.position.z);
+		const float sg = (me.x - from.x) * d.x + (me.z - from.z) * d.z >= 0 ? 1.0f : -1.0f;
+		knockAlong = true, toyHit(p, sub(me, mul(d, sg * 100))), knockAlong = false;
 	}
 	// FLUDD's flying spray passing through a toy (each drop used up on it)
 	bool toySprayed(V at, float r, float y0, float y1)
@@ -6594,7 +6608,7 @@ struct ChristmasAdditions : sms::Mod {
 					sound(0x3867, mc.at);
 				mc.last = tt;
 				if (canHurt && !down && fabsf(l.z) < 45 && fabsf(l.x) < 570 && l.y + 160 > cy - 175 && l.y < cy + 175) // (the blades' own size)
-					toyHit(p, add(mc.at, v(0, l.y, 0)));
+					beltHit(p, add(mc.at, v(0, l.y, 0)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mSawHouse, m);
 					toyFrame(m, add(mc.at, v(0, 900, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, 900 - cy, 1)), draw(mRodDown, m);
@@ -6608,7 +6622,7 @@ struct ChristmasAdditions : sms::Mod {
 					sound(0x2839, mc.at), addPuff(add(mc.at, v(0, 40, 0)), 50);
 				mc.last = tt;
 				if (canHurt && !down && tt > 1.4f && tt < 2.3f && fabsf(l.z) < 270 && fabsf(l.x) < 620 && l.y + 160 > b && l.y < b + 150) // (the head's own size)
-					toyHit(p, add(mc.at, v(0, l.y, 0)));
+					beltHit(p, add(mc.at, v(0, l.y, 0)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mPressFrame, m);
 					toyFrame(m, add(mc.at, v(0, b, 0)), mc.yaw), draw(mPressHead, m);
@@ -6618,7 +6632,7 @@ struct ChristmasAdditions : sms::Mod {
 				const float a = 1.15f * sinf((t + mc.phase) * 2 * kPi / 2.6f);
 				const float hz = -900 * sinf(a), hy = 1050 - 900 * cosf(a);
 				if (canHurt && !down && fabsf(l.x) < 600 && fabsf(l.z - hz) < 95 && l.y + 160 > hy - 75 && l.y < hy + 75) // (the mallet's own size)
-					toyHit(p, worldOf(mc, v(0, l.y, hz)));
+					beltHit(p, worldOf(mc, v(0, l.y, hz)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
 				if (fabsf(a) < 0.08f && mc.last > 0.3f && near2 < 2000.0f * 2000.0f)
 					sound(0x3867, mc.at), mc.last = 0;
 				mc.last += dt;
@@ -6631,7 +6645,7 @@ struct ChristmasAdditions : sms::Mod {
 				const bool on = tt < 1.1f;
 				const int col = (int)((t + mc.phase) / 2.8f) & 3;
 				if (canHurt && !down && on && tt > 0.1f && fabsf(l.z) < 140 && l.x > -640 && l.x < 680 && l.y < 280 && l.y > -60)
-					toyHit(p, worldOf(mc, v(720, l.y, l.z)));
+					beltHit(p, worldOf(mc, v(0, l.y, l.z)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mSprayPost, m);
 					if (on)
@@ -6847,7 +6861,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (it.row && it.fall <= 0) // a row: right across the belt (its middle at -lane from this one)
 					cx = -it.lane, bx = 600;
 				if (canHurt && !down && fabsf(lx - cx) < bx + 30 && fabsf(lz) < bz + 30 && ly > -120 && ly < bh)
-					toyHit(p, it.at);
+					it.fall > 0 ? toyHit(p, it.at) : beltHit(p, it.at, dir);
 			}
 			if (!tooFar(it.at.x, it.at.z)) {
 				const float yaw = it.fall > 0 ? atan2f(it.vel.x, it.vel.z) : atan2f(dir.x, dir.z);
