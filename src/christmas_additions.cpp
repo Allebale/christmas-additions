@@ -6005,6 +6005,7 @@ struct ChristmasAdditions : sms::Mod {
 	float julmust = 0; // the julmust's minute of speed left
 	unsigned itemSeed = 1;
 	double factoryClock = -1, feedClock = -1;
+	int feedCount = 0;
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
 	        mDrop[4] = {}, mTrunk = 0, mCrown = 0, mLog = 0, mCut = 0, mAxe = 0, mRim = 0, mSurf[4] = {}, mBlob[4] = {}, mParts[4] = {}, mLadle = 0,
 	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mJulmust = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {},
@@ -6254,7 +6255,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		return true;
 	}
-	static const int kItemsMax = 84; // (more than at first: unfinished parts fed onto the line too, Allebale, Dec 11)
+	static const int kItemsMax = 96; // (more than at first: unfinished parts fed onto the line too, Allebale, Dec 11)
 	// the line already running when Mario comes: what is on its belts all the way down, spaced out
 	void prefillItems()
 	{
@@ -6271,13 +6272,15 @@ struct ChristmasAdditions : sms::Mod {
 		float total = 0;
 		for (int b = start, n = 0; b >= 0 && n < 64; b = beltNext[b], n++)
 			total += beltLen(b);
-		const int n = (int)fminf(kItemsMax - 10, total / 950);
-		for (int k = 0; k < n; k++) {
-			Item it;
-			it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.lane = (float)((k * 7) % 3 - 1) * 360;
-			if (moveItem(it, total * (k + 0.5f) / n, false))
-				it.at = itemPoint(it, it.s), items.push_back(it);
-		}
+		const int n = (int)fminf(kItemsMax - 24, total / 1000);
+		for (int k = 0; k < n; k++) // (every sixth a row right across, to jump over)
+			for (int l = k % 6 == 3 ? -1 : 0; l <= (k % 6 == 3 ? 1 : 0) && items.size() < (size_t)kItemsMax - 8; l++) {
+				Item it;
+				it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0);
+				it.lane = k % 6 == 3 ? l * 360.0f : (float)((k * 7) % 3 - 1) * 360;
+				if (moveItem(it, total * (k + 0.5f) / n, false))
+					it.at = itemPoint(it, it.s), items.push_back(it);
+			}
 	}
 	void spawnItem(int kind, int belt, float s, int color, bool extra = false)
 	{
@@ -6779,16 +6782,22 @@ struct ChristmasAdditions : sms::Mod {
 		// so there is always something to dodge (the trees, pools and candy machine have room kept for them)
 		if (feedClock < 0 || feedClock > now)
 			feedClock = now;
-		if (now - feedClock > 2.6) {
+		if (now - feedClock > 2.0) {
 			feedClock = now;
 			int start = -1;
 			for (size_t i = 0; i < belts.size() && start < 0; i++)
 				if (i < beltPrev.size() && beltPrev[i] < 0)
 					start = (int)i;
-			if (start >= 0 && items.size() < (size_t)kItemsMax - 10) {
-				const int kinds[4] = {0, 2, 1, 3};
+			const int kinds[4] = {0, 2, 1, 3};
+			// now and then a row right across the belt (its three lanes): no way round, only over (Allebale)
+			if (start >= 0 && ++feedCount % 4 == 0 && items.size() + 3 < (size_t)kItemsMax - 10) {
+				const int kind = kinds[(int)(frand(itemSeed) * 4) & 3];
+				for (int l = -1; l <= 1; l++) {
+					spawnItem(kind, start, 0, (int)(frand(itemSeed) * 4));
+					items.back().lane = l * 360.0f, items.back().at = itemPoint(items.back(), 0);
+				}
+			} else if (start >= 0 && items.size() < (size_t)kItemsMax - 10)
 				spawnItem(kinds[(int)(frand(itemSeed) * 4) & 3], start, 0, (int)(frand(itemSeed) * 4));
-			}
 		}
 		// ---- what rides the belts
 		for (size_t i = 0; i < items.size();) {
