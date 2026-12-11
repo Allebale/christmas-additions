@@ -7660,6 +7660,148 @@ struct ChristmasAdditions : sms::Mod {
 			game().object_set_position(sledObj, &s);
 		}
 	}
+	// ---- the snowmobile's own sound (Allebale, Dec 11): the Blooper's water sounds left out while Mario rides it, and in
+	// their place a two-stroke engine made here, its revs following his speed (short clips laid end to end, each fading
+	// into the next: audio->play_clip), the snow hissing under it, a rev as it sets off and a crunch landing a jump
+	bool canClip() const
+	{
+		return SMS_API_HAS(&api(), audio) && api().audio->size >= offsetof(SmsAudioApi, play_clip) + sizeof(void*) && api().audio->play_clip;
+	}
+	struct Engine { double phase = 0; float lp = 0, hp = 0, hpIn = 0, rpm = 0.2f, buzz = 0; unsigned seed = 7; };
+	Engine engine;
+	float engineHop = 0, sledFx = 0;
+	bool sledRiding = false;
+	std::vector<int16_t> engineClip, revClip, crunchClip;
+	static const int kSfxRate = 32000;
+	// `n` samples of the engine at `rpm` (0 idle .. 1 flat out), from `e` (left where `keep` samples in), louder with `gain`;
+	// the snow's hiss under it by `snow`
+	static void engineSound(Engine& e, std::vector<float>& out, int n, int keep, float rpm0, float rpm1, float snow, float gain)
+	{
+		out.resize(n);
+		Engine kept = e;
+		for (int i = 0; i < n; i++) {
+			if (i == keep)
+				kept = e;
+			const float k = (float)i / n, rpm = rpm0 + (rpm1 - rpm0) * k;
+			const double f0 = 34.0 + rpm * 150.0; // firings a second
+			e.phase += f0 / kSfxRate;
+			const float fr = (float)(e.phase - floor(e.phase));
+			e.seed = e.seed * 1664525u + 1013904223u;
+			const float noise = ((e.seed >> 9) & 0xFFFF) / 32768.0f - 1.0f;
+			// a firing: a sharp knock dying away, rough (two-stroke), over a buzzing saw a little out of step
+			const float knock = expf(-fr * 9.0f) * (0.75f + 0.5f * noise) - 0.11f;
+			e.buzz += (float)((f0 * 2.01) / kSfxRate);
+			e.buzz -= floorf(e.buzz);
+			const float saw = 2 * e.buzz - 1;
+			float x = 0.62f * knock + 0.16f * saw + 0.10f * noise * (1 - fr);
+			const float cut = 0.10f + rpm * 0.16f; // brighter as it revs
+			e.lp += (x - e.lp) * cut;
+			// the snow: hiss (noise, its lows taken out)
+			e.hp = 0.92f * (e.hp + noise - e.hpIn), e.hpIn = noise;
+			out[i] = gain * (e.lp * (0.85f + 0.3f * rpm) + snow * 0.22f * e.hp);
+		}
+		if (keep < n)
+			e = kept;
+	}
+	static void toClip(const std::vector<float>& in, std::vector<int16_t>& out, int fadeIn, int fadeOut)
+	{
+		const int n = (int)in.size();
+		out.resize(n);
+		for (int i = 0; i < n; i++) {
+			float g = 1;
+			if (i < fadeIn)
+				g = (float)i / fadeIn;
+			if (n - 1 - i < fadeOut)
+				g = fminf(g, (float)(n - 1 - i) / fadeOut);
+			const float v_ = in[i] * g * 32767.0f;
+			out[i] = (int16_t)(v_ > 32767 ? 32767 : v_ < -32768 ? -32768 : v_);
+		}
+	}
+	void sledSound(const SmsPlayer& p, float dt, bool riding)
+	{
+		sledFx -= dt;
+		if (riding && !sledRiding) // on it: the engine coughs into life
+			engine.rpm = 0.15f, engineHop = 0, sledRev();
+		sledRiding = riding;
+		if (!riding || !canClip())
+			return;
+		const float want = 0.18f + 0.82f * fminf(1.0f, fmaxf(0.0f, p.forward_speed / 38.0f));
+		const float from = engine.rpm;
+		engine.rpm += (want - engine.rpm) * fminf(1.0f, dt * (want > engine.rpm ? 3.0f : 1.6f));
+		engineHop -= dt;
+		if (engineHop > 0)
+			return;
+		// a clip 0.30 s long every 0.18 s: each fades into the next over 0.12 s
+		const int n = (int)(0.30f * kSfxRate), hop = (int)(0.18f * kSfxRate), fade = n - hop;
+		std::vector<float> f;
+		const float snow = fminf(1.0f, p.forward_speed / 25.0f);
+		engineSound(engine, f, n, hop, from, engine.rpm, snow, 0.6f);
+		toClip(f, engineClip, fade, fade);
+		api().audio->play_clip(&engineClip[0], n, kSfxRate, 1.0f);
+		engineHop += 0.18f;
+		if (engineHop < -0.1f)
+			engineHop = 0;
+	}
+	void sledRev() // revved, off it goes
+	{
+		if (!canClip())
+			return;
+		Engine e = engine;
+		std::vector<float> f;
+		const int n = (int)(0.9f * kSfxRate);
+		f.resize(n);
+		std::vector<float> part;
+		for (int i = 0; i < n; i += 800) { // up and back down a little
+			const float k0 = (float)i / n, k1 = (float)(i + 800) / n;
+			const float r0 = k0 < 0.4f ? 0.15f + k0 / 0.4f * 0.8f : 0.95f - (k0 - 0.4f) * 0.5f, r1 = k1 < 0.4f ? 0.15f + k1 / 0.4f * 0.8f : 0.95f - (k1 - 0.4f) * 0.5f;
+			engineSound(e, part, std::min(800, n - i), 1 << 30, r0, r1, 0, 0.55f);
+			std::copy(part.begin(), part.end(), f.begin() + i);
+		}
+		toClip(f, revClip, 200, 6000);
+		api().audio->play_clip(&revClip[0], n, kSfxRate, 1.0f);
+	}
+	void sledCrunch() // landing in the snow
+	{
+		if (!canClip() || sledFx > 0)
+			return;
+		sledFx = 0.35f;
+		const int n = (int)(0.28f * kSfxRate);
+		std::vector<float> f(n);
+		unsigned seed = 99;
+		float lp = 0, grain = 0;
+		for (int i = 0; i < n; i++) {
+			seed = seed * 1664525u + 1013904223u;
+			const float noise = ((seed >> 9) & 0xFFFF) / 32768.0f - 1.0f;
+			if (((seed >> 3) & 63) == 0) // the snow's crackle: little grains breaking
+				grain = 1;
+			grain *= 0.93f;
+			lp += (noise - lp) * 0.25f;
+			const float k = (float)i / n;
+			f[i] = (0.7f * lp + 0.5f * noise * grain) * expf(-k * 5.0f) * (k < 0.02f ? k / 0.02f : 1) * 0.8f +
+			       0.5f * sinf(i * 2 * kPi * 70.0f / kSfxRate) * expf(-k * 14.0f); // and a thump
+		}
+		toClip(f, crunchClip, 40, 600);
+		api().audio->play_clip(&crunchClip[0], n, kSfxRate, 1.0f);
+	}
+	// the race's own music while it's on (music/race.ogg: fast and Christmassy, Allebale), the level's back after
+	void raceMusic()
+	{
+		const bool want = raceState == 1 && setting("music", 1) && canPlayMusic();
+		if (want && zoneTrack != "race") {
+			const Track* t = loadTrack("race");
+			if (!t)
+				return;
+			zoneTrack = "race", zoneMusic = true;
+			musicPcm = t->pcm, musicRate = t->rate, musicLoop = t->loop, musicTried = true;
+			musicVolume = setting("music_volume", 50);
+			musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f) != 0;
+		} else if (!want && zoneTrack == "race") {
+			zoneTrack.clear();
+			musicStop();
+			if (christmasLevel && zones.empty())
+				musicStart();
+		}
+	}
 	void raceTick(const SmsPlayer& p, float dt)
 	{
 		if (raceLooks < 8 && gates.empty() && game().find_object && game().object_position) {
@@ -7693,6 +7835,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		float m[3][4];
 		const bool riding = p.status == kSurf;
+		sledSound(p, dt, riding && sledObj);
 		// the Blooper's own look hidden: the snowmobile drawn in its place, or under Mario riding it
 		if (sledObj && !sledHidden && SMS_API_HAS(&api(), actor) && api().actor->set_model_scale && api().actor->set_model_scale(sledObj, 0.001f))
 			sledHidden = true;
@@ -7755,6 +7898,7 @@ struct ChristmasAdditions : sms::Mod {
 			raceState = 0;
 		sideWas = side;
 		raceMsg -= dt;
+		raceMusic();
 	}
 	// the clock and what's said, at the top of the screen
 	void raceHud()
@@ -9849,6 +9993,18 @@ struct ChristmasAdditions : sms::Mod {
 				stageMusic = e.id;
 			return e.id == stageMusic ? SMS_CANCEL : SMS_CONTINUE;
 		});
+		// riding the snowmobile: the Blooper's water sounds left out (MSD_SE_MA_SURF_*), the snowmobile's own instead
+		on<SmsEvSound>(SMS_EV_SOUND, [this](SmsEvSound& e) -> int {
+			if (!sledRiding)
+				return SMS_CONTINUE;
+			for (uint32_t id : {e.id, e.id + 8}) {
+				if (id == 0x0828 || id == 0x0829) // SURF_JUMP (landing), SURF_GND_ON_WATER
+					return sledCrunch(), SMS_CANCEL;
+				if (id == 0x0826 || id == 0x0027 || id == 0x117D || id == 0x117E || id == 0x117F) // SURF_START_ACCEL (its own rev instead), _TAME, _WATER, _AIR, _SLIP
+					return SMS_CANCEL;
+			}
+			return SMS_CONTINUE;
+		});
 		on(SMS_EV_STAGE_LEAVING, [this](SmsEvent&) { musicStop(), christmasLevel = false, stageMusic = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(); });
 		on<SmsEvShineSetup>(SMS_EV_SHINE_SETUP, [this](SmsEvShineSetup& e) {
 			if (shinesStageLive) // the first of a new stage's
@@ -9884,7 +10040,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

@@ -132,6 +132,11 @@ Next, in order:
   in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
   original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.
 
+- **The snowmobile's sound and race music** (Dec 11, episode 3): while Mario rides it the Blooper's surf sounds
+  (MSD_SE_MA_SURF_*) are cancelled in SMS_EV_SOUND; a two-stroke engine is made in the mod (engineSound: 0.30 s clips every
+  0.18 s through audio->play_clip, crossfaded, revs by forward_speed, snow hiss), a rev getting on, a crunch landing.
+  music/race.ogg (Allebale's AI track) plays while the race is on (raceMusic), the level's music after.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
