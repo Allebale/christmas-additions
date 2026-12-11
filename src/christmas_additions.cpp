@@ -5575,10 +5575,12 @@ struct ChristmasAdditions : sms::Mod {
 		return at.y;
 	}
 	// hurt and knocked back away from `from` (the game's knocked-back fall), as the gingerbread men do
+	double toyHitAt = -100; // (no second blow while he is still down, or getting up: Allebale)
 	void toyHit(const SmsPlayer& p, V from)
 	{
-		if (p.invincible || !player().hurt)
+		if (p.invincible || !player().hurt || (now - toyHitAt >= 0 && now - toyHitAt < 3.0) || (p.status & 0xFFFF0u) == 0x208B0u || (p.status & 0xFFFF0u) == 0x20460u)
 			return;
+		toyHitAt = now;
 		const float dx = p.position.x - from.x, dz = p.position.z - from.z;
 		player().hurt(1);
 		if (player().set_yaw)
