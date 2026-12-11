@@ -7366,7 +7366,7 @@ struct ChristmasAdditions : sms::Mod {
 		const float c = (dx * sinf(yaw) + dz * cosf(yaw)) / l; // 1: in front of him
 		return c > 0.9f ? 1 : c > 0.26f ? 2 : c > -0.26f ? 3 : 0;
 	}
-	static float hkTackleChance(int from) { return from == 2 ? 0.85f : from == 3 ? 0.8f : from == 1 ? 0.4f : 0.0f; }
+	static float hkTackleChance(int from) { return from == 2 ? 0.85f : from == 3 ? 0.8f : from == 1 ? 0.8f : 0.0f; /* (head on as alongside: Allebale) */ }
 	// a tackle that misses (from behind it never works): bounced off him
 	void hkTackleMiss(V at) { sound(kSndCheck, at), hkSound(kHkPad, 0.35f); }
 	void hkTackle(int i, V from, int way = 2)
