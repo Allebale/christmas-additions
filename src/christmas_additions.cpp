@@ -5996,6 +5996,7 @@ struct ChristmasAdditions : sms::Mod {
 		float s, fall, built, spin, lane; // lane: across the belt (one of three)
 		bool painted;
 		bool evil; // built by the gnomes
+		float tip; // a finished toy fallen over on the belt (0 standing, 1 on its side)
 		float luck; // 0..1, its own: whether the gnomes (inexperienced) let it past unbuilt, or give up on it halfway
 		V at, vel;
 	};
@@ -6281,7 +6282,7 @@ struct ChristmasAdditions : sms::Mod {
 		for (int k = 0; k < n; k++) // (every sixth a row right across, to jump over)
 			for (int l = k % 6 == 3 ? -1 : 0; l <= (k % 6 == 3 ? 1 : 0) && items.size() < (size_t)kItemsMax - 8; l++) {
 				Item it;
-				it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.luck = fmodf(k * 0.618f, 1.0f);
+				it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.luck = fmodf(k * 0.618f, 1.0f), it.tip = 0;
 				it.lane = k % 6 == 3 ? l * 360.0f : (float)((k * 7) % 3 - 1) * 360;
 				if (moveItem(it, total * (k + 0.5f) / n, false))
 					it.at = itemPoint(it, it.s), items.push_back(it);
@@ -6293,7 +6294,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		Item it;
 		it.kind = kind, it.belt = belt, it.s = s, it.color = color & 3, it.toy = (int)(frand(itemSeed) * 3) % 3, it.fall = 0, it.built = 0,
-		it.spin = 0, it.painted = false, it.evil = false, it.luck = frand(itemSeed), it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
+		it.spin = 0, it.painted = false, it.evil = false, it.luck = frand(itemSeed), it.tip = 0, it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
 		items.push_back(it);
 	}
 	// golden sparkles of magic about `at` (within r), twinkling
@@ -6834,6 +6835,8 @@ struct ChristmasAdditions : sms::Mod {
 				if (it.kind == 4) { // a toy: as far as it is built
 					const float toy[3][3] = {{50, 70, 260}, {70, 200, 330}, {80, 80, 300}};
 					bx = toy[it.toy][0], bz = toy[it.toy][1], bh = toy[it.toy][2] * (it.built >= 1 ? 1 : 0.3f + 0.7f * it.built);
+					if (it.tip > 0.5f) // fallen over: lying across, low
+						bx = toy[it.toy][2] * 0.5f, bh = 150;
 				}
 				if (canHurt && !down && fabsf(lx) < bx + 40 && fabsf(lz) < bz + 40 && ly > -150 && ly < bh)
 					toyHit(p, it.at);
@@ -6841,8 +6844,12 @@ struct ChristmasAdditions : sms::Mod {
 			if (!tooFar(it.at.x, it.at.z)) {
 				const float yaw = it.fall > 0 ? atan2f(it.vel.x, it.vel.z) : atan2f(dir.x, dir.z);
 				const float pitch = it.fall > 0 ? it.spin : -atan2f(dir.y, sqrtf(dir.x * dir.x + dir.z * dir.z));
-				const V at = add(it.at, v(0, 3, 0));
-				toyFrame(m, at, yaw, pitch);
+				// a finished toy fallen over now and then (a tenth; of the gnomes' wicked ones, more), toppling onto its side
+				if (it.kind == 4 && it.built >= 1 && it.fall <= 0 && (it.evil ? it.luck >= 0.4f && it.luck < 0.58f : it.luck > 0.9f))
+					it.tip = fminf(1, it.tip + dt * 2.5f);
+				const float tipped = it.kind == 4 ? ease(it.tip) : 0, lie = it.toy == 0 ? 28.0f : it.toy == 1 ? 52.0f : 72.0f;
+				const V at = add(it.at, v(0, 3 + lie * tipped, 0));
+				toyFrame(m, at, yaw, pitch, v(0, 0, 0), tipped * kPi / 2 * (it.luck * 100 - floorf(it.luck * 100) < 0.5f ? 1 : -1));
 				if (it.kind == 5) {
 					toyFrame(m, at, yaw + t * 1.5f, 0);
 					draw(mJulmust, m);
@@ -6882,7 +6889,9 @@ struct ChristmasAdditions : sms::Mod {
 							piece = it.evil ? mEvilJack[it.painted][k] : it.painted ? painted[k] : mPlainJack[k];
 							if (k > 0) { // the spring and the head on top of the box
 								float q[3][4];
-								toyFrame(q, add(at, v(0, 120 + (k == 2 ? 100 : 0), 0)), yaw, pitch);
+								memcpy(q, m, sizeof q);
+								for (int r = 0; r < 3; r++) // (up the box's own up: whether it stands or lies)
+									q[r][3] += m[r][1] * (120 + (k == 2 ? 100 : 0));
 								if (k == shown)
 									memcpy(q[0] + 3, pm[0] + 3, sizeof(float)), memcpy(q[1] + 3, pm[1] + 3, sizeof(float)), memcpy(q[2] + 3, pm[2] + 3, sizeof(float));
 								memcpy(pm, q, sizeof pm);
