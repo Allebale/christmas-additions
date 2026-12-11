@@ -18,6 +18,8 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Magic trees** grow from their stumps tier by tier, then an elf with an axe chops them down: chips fly, the tree creaks and falls, and magic floats its log onto the belt.
 - **Candy machine**: markers named Candy machine N are candy machines that send candy canes, lollipops, wrapped sweets and gumdrops up a chute onto the belt they face.
 - **Workshop music**: a 1930s cartoon orchestra tune (made with AI) plays in Santa's Workshop, through the level's Music workshop markers.
+- **Curved belts**: where two belts meet at a turn, what rides them goes round a curve.
+- **Gnome workstations**: markers named Gnome assembly N are gnomes building wicked toys: dark, with red eyes, horns and sharp teeth.
 - **Elf behind a door**: an NPC named Door elf N is an elf talking to Mario through a gap in a barricaded door.
 
 **Level hazards** (Super Mario Bros in Christmas Mountain has them all; the setting turns them off)

@@ -68,6 +68,16 @@ struct Rgb {
 const float kPi = 3.14159265f;
 
 static const Rgb* gMeshPlain = 0; // building a toy unpainted (bare wood): every colour this one, a little shaded by its own
+static bool gMeshEvil = false;      // building a toy the gnomes made (Dec 11): its colours turned dark and wicked
+static Rgb evilOf(Rgb c)
+{
+	const int lum = (c.r * 3 + c.g * 6 + c.b) / 10;
+	if (c.r > 150 && c.g < 100 && c.b < 100) // reds: blood red
+		return Rgb{150, 12, 22};
+	if (lum > 200) // whites, skin and cream: a sickly grey-green
+		return Rgb{150, 160, 135};
+	return Rgb{(uint8_t)(lum * 0.45f + 28), (uint8_t)(lum * 0.12f + 6), (uint8_t)(lum * 0.42f + 30)}; // the rest dark purple
+}
 
 struct Mesh {
 	std::vector<SmsCorner> corners;
@@ -88,6 +98,8 @@ struct Mesh {
 		float lit = dot(n, light);
 		float s   = 0.55f + 0.45f * (lit > 0 ? lit : 0.0f);
 		SmsCorner k;
+		if (gMeshEvil && !gMeshPlain)
+			col = evilOf(col);
 		if (gMeshPlain) {
 			const float lum = 0.8f + 0.2f * (col.r + col.g + col.b) / 765.0f;
 			col = Rgb{(uint8_t)(gMeshPlain->r * lum), (uint8_t)(gMeshPlain->g * lum), (uint8_t)(gMeshPlain->b * lum)};
@@ -1923,6 +1935,52 @@ template <int L> void elfWorker(Mesh& m)
 	elfTorso(m, 54, v(-12, 84, 30), v(12, 84, 30), L);
 }
 template <int L> void elfWorkerHead(Mesh& m) { elfHead(m, L); }
+// the gnomes' wicked toys (Dec 11): glowing red eyes and scowls (a soldier), red eyes and horns (a horse), red eyes and
+// sharp teeth (a jack-in-the-box), on the toys' own heads
+const Rgb kEvilEye = {255, 40, 30}, kEvilTooth = {240, 240, 225}, kEvilHorn = {40, 30, 36};
+void evilSoldierFace(Mesh& m)
+{
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(8.0f * s, 146, 22), 4.5f, kEvilEye, 6, 4);
+		m.cylinder(v(3.0f * s, 151, 23), v(14.0f * s, 156, 20), 2, 2, kSoldierBlack, 5); // brows, down in the middle
+	}
+}
+void evilHorseFace(Mesh& m)
+{
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(21.0f * s, 264, 166), 7, kEvilEye, 6, 4);
+		m.cylinder(v(9.0f * s, 278, 150), v(14.0f * s, 330, 158), 9, 1, kEvilHorn, 8);
+	}
+}
+void evilJackFace(Mesh& m)
+{
+	for (int s = -1; s <= 1; s += 2) {
+		m.sphere(v(14.0f * s, 64, 35), 8, kEvilEye, 6, 4);
+		m.cylinder(v(4.0f * s, 72, 38), v(22.0f * s, 78, 30), 2.5f, 2.5f, kSoldierBlack, 5);
+	}
+	for (int k = -3; k <= 3; k++) // a grin of sharp teeth
+		m.tri(v(k * 5.0f - 2.5f, 34 - k * k * 0.3f, 39), v(k * 5.0f + 2.5f, 34 - k * k * 0.3f, 39), v(k * 5.0f, 27 - k * k * 0.3f, 40), kEvilTooth);
+}
+// a gnome at a workbench (not one to fight: building the gnomes' toys), as the enemies look, his arms out in front
+void gnomeWorker(Mesh& m)
+{
+	float t[3][4];
+	const float S = kGnomeScale;
+	const float id[3][4] = {{S, 0, 0, 0}, {0, S, 0, 0}, {0, 0, S, 0}};
+	m.xf = id, gnomeBody(m);
+	for (int s = -1; s <= 1; s += 2) {
+		const float leg[3][4] = {{S, 0, 0, kHipX * s * S}, {0, S, 0, kHipY * S}, {0, 0, S, 0}};
+		m.xf = leg, gnomeLeg(m, s);
+		// the arm raised forward: its own y (down) turned to point ahead (z)
+		const float c = cosf(1.25f), sn = sinf(1.25f);
+		t[0][0] = S, t[0][1] = 0, t[0][2] = 0, t[0][3] = kShoulderX * s * S;
+		t[1][0] = 0, t[1][1] = c * S, t[1][2] = -sn * S, t[1][3] = kShoulderY * S;
+		t[2][0] = 0, t[2][1] = -sn * S, t[2][2] = c * S, t[2][3] = 0;
+		const float (*arm)[4] = t;
+		m.xf = arm, gnomeArm(m, s);
+	}
+	m.xf = 0;
+}
 void workBench(Mesh& m)
 {
 	presentBox(m, v(0, 76, 0), v(150, 8, 230), kWoodPale);
@@ -5878,6 +5936,7 @@ struct ChristmasAdditions : sms::Mod {
 		float yaw, phase, s, last;
 		int belt, color;
 		bool idle; // a tree or a pool waiting a round (the line full)
+		bool gnomes; // an assembly of the gnomes' ("Gnome assembly N"): gnomes at it, building wicked toys
 		V drop; // a tree's or a pool's: where on its belt what it makes lands
 	};
 	struct Item {
@@ -5885,6 +5944,7 @@ struct ChristmasAdditions : sms::Mod {
 		int belt, color, toy;
 		float s, fall, built, spin, lane; // lane: across the belt (one of three)
 		bool painted;
+		bool evil; // built by the gnomes
 		V at, vel;
 	};
 	std::vector<Machine> machines;
@@ -5897,7 +5957,8 @@ struct ChristmasAdditions : sms::Mod {
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
 	        mDrop[4] = {}, mTrunk = 0, mCrown = 0, mLog = 0, mCut = 0, mAxe = 0, mRim = 0, mSurf[4] = {}, mBlob[4] = {}, mParts[4] = {}, mLadle = 0,
 	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mJulmust = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {},
-	        mStump = 0, mTier[3] = {}, mStar = 0, mChip = 0, mCandyCab = 0, mCandyWheel = 0, mCandyBall[4] = {}, mCandyChute = 0, mCandyItem[4] = {};
+	        mStump = 0, mTier[3] = {}, mStar = 0, mChip = 0, mCandyCab = 0, mCandyWheel = 0, mCandyBall[4] = {}, mCandyChute = 0, mCandyItem[4] = {},
+	        mGnomeWorker = 0, mEvilSoldier[2][7] = {}, mEvilHorse[2][5] = {}, mEvilJack[2][3] = {};
 	static const int kBeltSpeed = 650; // as beltsTick runs them
 	SmsMesh makeRange(const Mesh& m, size_t from, size_t to)
 	{
@@ -5942,6 +6003,47 @@ struct ChristmasAdditions : sms::Mod {
 			tsArm[0] = make(soldierArmL), tsArm[1] = make(soldierArmR), horseMesh = make(rockingHorse), jBox = make(jackBox), jSpring = make(jackSpring);
 			jHead = make(jackHead), corkMesh = make(corkBuild);
 		}
+		evilMeshes();
+	}
+	// the gnomes' toys (built at a "Gnome assembly N"): unpainted in dark wood, painted in wicked colours; their red eyes
+	// (and horns, teeth, scowls) on either way
+	bool evilMade = false;
+	void evilMeshes()
+	{
+		if (evilMade)
+			return;
+		evilMade = true;
+		mGnomeWorker = make(gnomeWorker);
+		static const Rgb dark = {96, 62, 44};
+		void (*const soldier[7])(Mesh&) = {soldierLegL, soldierLegR, soldierBody, soldierArmL, soldierArmR, soldierHead, soldierHat};
+		for (int painted = 0; painted < 2; painted++) {
+			gMeshPlain = painted ? 0 : &dark, gMeshEvil = painted != 0;
+			for (int k = 0; k < 7; k++) {
+				Mesh a;
+				soldier[k](a);
+				if (k == 5)
+					gMeshPlain = 0, gMeshEvil = false, evilSoldierFace(a), gMeshPlain = painted ? 0 : &dark, gMeshEvil = painted != 0;
+				mEvilSoldier[painted][k] = api().models->create(handle(), &a.corners[0], (int)a.corners.size());
+			}
+			Mesh h;
+			rockingHorse(h);
+			gMeshPlain = 0, gMeshEvil = false;
+			evilHorseFace(h);
+			const size_t n = h.corners.size() / 3;
+			for (int k = 0; k < 5; k++)
+				mEvilHorse[painted][k] = makeRange(h, n * k / 5 * 3, n * (k + 1) / 5 * 3);
+			gMeshPlain = painted ? 0 : &dark, gMeshEvil = painted != 0;
+			void (*const jack[3])(Mesh&) = {jackBox, jackSpring, jackHead};
+			for (int k = 0; k < 3; k++) {
+				Mesh a;
+				jack[k](a);
+				if (k == 2)
+					gMeshPlain = 0, gMeshEvil = false, evilJackFace(a);
+				mEvilJack[painted][k] = api().models->create(handle(), &a.corners[0], (int)a.corners.size());
+				gMeshPlain = painted ? 0 : &dark, gMeshEvil = painted != 0;
+			}
+		}
+		gMeshPlain = 0, gMeshEvil = false;
 	}
 	// the nearest point on a belt (by the ground plan) to `at`: its belt and how far along; the distance
 	float onBelt(V at, int& belt, float& s) const
@@ -5970,11 +6072,48 @@ struct ChristmasAdditions : sms::Mod {
 			*dir = d;
 		return add(belts[belt].a, mul(d, s));
 	}
-	// where on its belt an item rides: along it, and out to its lane
+	// a belt's turn into the next (Dec 11): the last kTurn of the one and the first of the other are a curve round the
+	// turn's inside (as the level draws its corners), so what rides them turns rather than jumping. `u` 0..2 kTurn along
+	// it; false where they go straight on (only the slope changing), or a belt is too short.
+	static constexpr float kTurn = 600;
+	bool turnPoint(int b1, int b2, float u, V& at, V& d) const
+	{
+		const V e1 = sub(belts[b1].b, belts[b1].a), e2 = sub(belts[b2].b, belts[b2].a);
+		const float h1 = sqrtf(e1.x * e1.x + e1.z * e1.z), h2 = sqrtf(e2.x * e2.x + e2.z * e2.z);
+		if (h1 < 2 * kTurn + 10 || h2 < 2 * kTurn + 10)
+			return false;
+		const float d1x = e1.x / h1, d1z = e1.z / h1, d2x = e2.x / h2, d2z = e2.z / h2, cr = d1x * d2z - d1z * d2x;
+		const float phi = fabsf(atan2f(cr, d1x * d2x + d1z * d2z));
+		if (phi < 0.35f)
+			return false;
+		const float L1 = beltLen(b1), r = kTurn / tanf(phi / 2), sg = cr > 0 ? 1.0f : -1.0f;
+		const V A = beltPoint(b1, L1 * (1 - kTurn / h1)), Bp = beltPoint(b2, beltLen(b2) * kTurn / h2);
+		const float nx = -d1z * sg, nz = d1x * sg, k = fminf(1, fmaxf(0, u / (2 * kTurn))), ang = phi * k;
+		const float cx = A.x + nx * r, cz = A.z + nz * r;
+		at = v(cx + (-nx * cosf(ang) + d1x * sinf(ang)) * r, A.y + (Bp.y - A.y) * k, cz + (-nz * cosf(ang) + d1z * sinf(ang)) * r);
+		d = norm(v(d1x * cosf(ang) + nx * sinf(ang), (Bp.y - A.y) / fmaxf(1, phi * r), d1z * cosf(ang) + nz * sinf(ang)));
+		return true;
+	}
+	// where on its belt an item rides: along it (round a turn at either end), and out to its lane
 	V itemPoint(const Item& it, float s, V* dir = 0) const
 	{
 		V d;
-		const V at = beltPoint(it.belt, s, &d);
+		V at = beltPoint(it.belt, s, &d);
+		{
+			const float L = beltLen(it.belt);
+			const V e = sub(belts[it.belt].b, belts[it.belt].a);
+			const float h = sqrtf(e.x * e.x + e.z * e.z), sT = h > 1 ? kTurn * L / h : kTurn; // (along a sloped belt)
+			const int nx = it.belt < (int)beltNext.size() ? beltNext[it.belt] : -1;
+			int pv = -1;
+			for (size_t j = 0; j < beltNext.size() && pv < 0; j++)
+				if (beltNext[j] == it.belt)
+					pv = (int)j;
+			V ta, td;
+			if (nx >= 0 && s > L - sT && turnPoint(it.belt, nx, (s - (L - sT)) / sT * kTurn, ta, td))
+				at = ta, d = td;
+			else if (pv >= 0 && s < sT && turnPoint(pv, it.belt, kTurn + s / sT * kTurn, ta, td))
+				at = ta, d = td;
+		}
 		if (dir)
 			*dir = d;
 		const float h = sqrtf(d.x * d.x + d.z * d.z);
@@ -6003,7 +6142,7 @@ struct ChristmasAdditions : sms::Mod {
 				it.painted = true;
 			else if (mc.kind == 4 && it.s > mc.s - 800 && before < mc.s + 700) {
 				if (it.kind < 4)
-					it.kind = 4, it.built = 0, it.painted = false;
+					it.kind = 4, it.built = 0, it.painted = false, it.evil = mc.gnomes;
 				it.built = fmaxf(it.built, fminf(1, (it.s - (mc.s - 800)) / 1500));
 			}
 		}
@@ -6049,7 +6188,7 @@ struct ChristmasAdditions : sms::Mod {
 		const int n = (int)fminf(kItemsMax - 6, total / 1150);
 		for (int k = 0; k < n; k++) {
 			Item it;
-			it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.vel = v(0, 0, 0), it.lane = (float)((k * 7) % 3 - 1) * 360;
+			it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.lane = (float)((k * 7) % 3 - 1) * 360;
 			if (moveItem(it, total * (k + 0.5f) / n, false))
 				it.at = itemPoint(it, it.s), items.push_back(it);
 		}
@@ -6060,7 +6199,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		Item it;
 		it.kind = kind, it.belt = belt, it.s = s, it.color = color & 3, it.toy = (int)(frand(itemSeed) * 3) % 3, it.fall = 0, it.built = 0,
-		it.spin = 0, it.painted = false, it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
+		it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.lane = (float)((int)(frand(itemSeed) * 3) % 3 - 1) * 360, it.at = itemPoint(it, s);
 		items.push_back(it);
 	}
 	// golden sparkles of magic about `at` (within r), twinkling
@@ -6301,17 +6440,18 @@ struct ChristmasAdditions : sms::Mod {
 			dt = 0.1f;
 		if (machines.empty() && factoryLooks < 8 && !belts.empty() && game().find_object && game().object_position) {
 			factoryLooks++;
-			const char* const kNames[8] = {"Saw %d", "Press %d", "Hammer %d", "Sprayer %d", "Assembly %d", "Magic tree %d", "Plastic pool %d", "Candy machine %d"};
-			for (int kind = 0; kind < 8; kind++)
+			const char* const kNames[9] = {"Saw %d", "Press %d", "Hammer %d", "Sprayer %d", "Assembly %d", "Magic tree %d", "Plastic pool %d", "Candy machine %d", "Gnome assembly %d"};
+			for (int named = 0; named < 9; named++)
 				for (int i = 1; i <= 24; i++) {
+					const int kind = named == 8 ? 4 : named;
 					char name[32];
-					snprintf(name, sizeof name, kNames[kind], i);
+					snprintf(name, sizeof name, kNames[named], i);
 					SmsObject o = game().find_object(name);
 					SmsVec3 a;
 					if (!o || !game().object_position(o, &a))
 						continue;
 					Machine mc;
-					mc.kind = kind, mc.at = v(a.x, a.y, a.z), mc.yaw = objectYaw(mc.at) * kPi / 180, mc.phase = i * 0.83f + kind * 0.31f, mc.color = (i - 1) & 3, mc.last = -1, mc.idle = false;
+					mc.kind = kind, mc.at = v(a.x, a.y, a.z), mc.yaw = objectYaw(mc.at) * kPi / 180, mc.phase = i * 0.83f + kind * 0.31f, mc.color = (i - 1) & 3, mc.last = -1, mc.idle = false, mc.gnomes = named == 8;
 					onBelt(kind >= 5 ? add(mc.at, v(sinf(mc.yaw) * 1200, 250, cosf(mc.yaw) * 1200)) : mc.at, mc.belt, mc.s);
 					if (mc.belt >= 0) {
 						V dir;
@@ -6414,6 +6554,11 @@ struct ChristmasAdditions : sms::Mod {
 						V r, u, f;
 						deerFrame(side + turn, 0, r, u, f);
 						const float bm[3][4] = {{r.x, 0, f.x, at.x}, {0, bob, 0, at.y}, {r.z, 0, f.z, at.z}};
+						if (mc.gnomes) { // a gnome instead, rocking as he works, cackling over the wicked toys
+							const float rock = 0.08f * sinf(t * 6 + s);
+							toyFrame(m, at, side + turn, rock, v(0, 0, 0), 0.05f * sinf(t * 4 + s), v(1, bob, 1)), draw(mGnomeWorker, m);
+							continue;
+						}
 						draw(mWorker[s > 0], bm);
 						toyFrame(m, add(at, v(0, kElfNeckY * bob, 0)), side + turn * 1.4f, -0.25f + 0.15f * sinf(t * 3 + s)), draw(mWorkerHead[s > 0], m);
 					}
@@ -6615,12 +6760,12 @@ struct ChristmasAdditions : sms::Mod {
 						SmsMesh piece = 0;
 						if (it.toy == 0) {
 							SmsMesh const painted[7] = {tsLeg[0], tsLeg[1], tsBody, tsArm[0], tsArm[1], tsHead, tsHat};
-							piece = it.painted ? painted[k] : mPlainSoldier[k];
+							piece = it.evil ? mEvilSoldier[it.painted][k] : it.painted ? painted[k] : mPlainSoldier[k];
 						} else if (it.toy == 1)
-							piece = mHorse[it.painted][k];
+							piece = it.evil ? mEvilHorse[it.painted][k] : mHorse[it.painted][k];
 						else {
 							SmsMesh const painted[3] = {jBox, jSpring, jHead};
-							piece = it.painted ? painted[k] : mPlainJack[k];
+							piece = it.evil ? mEvilJack[it.painted][k] : it.painted ? painted[k] : mPlainJack[k];
 							if (k > 0) { // the spring and the head on top of the box
 								float q[3][4];
 								toyFrame(q, add(at, v(0, 120 + (k == 2 ? 100 : 0), 0)), yaw, pitch);
@@ -9809,6 +9954,27 @@ int main(int argc, char** argv)
 			mc.at = v(0, 0, 0), mc.yaw = 0, mc.phase = 0;
 			ChristmasAdditions::treeLook(mc, tt, 0, [&](int k, const float (*fm)[4]) { Mesh a; look[k](a); o.add(a, fm); });
 			fclose(o.f);
+		}
+		{
+			Obj e = {fopen((d + "/evil.obj").c_str(), "w"), 0};
+			float t[3][4];
+			void (*const soldier[7])(Mesh&) = {soldierLegL, soldierLegR, soldierBody, soldierArmL, soldierArmR, soldierHead, soldierHat};
+			gMeshEvil = true;
+			for (int k = 0; k < 7; k++) {
+				Mesh a;
+				soldier[k](a);
+				if (k == 5)
+					gMeshEvil = false, evilSoldierFace(a), gMeshEvil = true;
+				toyFrame(t, v(0, 0, 0), 0), e.add(a, t);
+			}
+			Mesh h, jb, jh, gw;
+			rockingHorse(h), jackBox(jb), jackHead(jh);
+			gMeshEvil = false, evilHorseFace(h), evilJackFace(jh), gnomeWorker(gw);
+			toyFrame(t, v(300, 0, 0), 0), e.add(h, t);
+			toyFrame(t, v(600, 0, 0), 0), e.add(jb, t);
+			toyFrame(t, v(600, 220, 0), 0), e.add(jh, t);
+			toyFrame(t, v(-250, 0, 0), 0), e.add(gw, t);
+			fclose(e.f);
 		}
 		Obj o = {fopen((d + "/candy-items.obj").c_str(), "w"), 0};
 		void (*const c[4])(Mesh&) = {candyItem<0>, candyItem<1>, candyItem<2>, candyItem<3>};

@@ -115,7 +115,10 @@ Next, in order:
   floating up onto the (raised) belt; treeLook() draws it for the game and for the export's debug look (argc > 3).
   "Candy machine N" (kind 7, toys option): a pink cabinet (the level's solid box under it, 720 x 1000 x 620) with a dome
   of tumbling sweets, a crank wheel, a chute to the belt it faces; a sweet (item kind 6: cane, lollipop, wrapped, gumdrops)
-  every 5 s, harmless, untouched by the machines. "Door elf N": an elf behind a barricaded door with lines of its own.
+  every 5 s, harmless, untouched by the machines. Belt turns (Dec 11): the last and first kTurn (600) of two belts meeting
+  at an angle are a curve round the turn's inside (turnPoint, as the level's corner pieces are drawn; joints' planks gone).
+  "Gnome assembly N": an assembly with gnomes (gnomeWorker) at it, building wicked toys (Item.evil: dark wood, then
+  evilOf colours, red eyes, horns, teeth; episode 2). "Door elf N": an elf behind a barricaded door with lines of its own.
   The level's magic floor belts were raised 950 (to 1200 over the floor); episode 2 has the workshop wrecked (pieces
   with episodes). Music: "Music workshop" boxes over the whole sublevel play music/workshop.ogg (Allebale's AI track, a 1930s
   cartoon orchestra like Disney's 1932 Santa's Workshop), looped from its start.
