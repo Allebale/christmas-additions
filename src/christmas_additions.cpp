@@ -1861,6 +1861,11 @@ void candyCabinet(Mesh& m)
 	}
 	m.cylinder(v(0, 1365, 0), v(0, 1395, 0), 90, 60, kCandyRed, 14);
 	m.sphere(v(0, 1430, 0), 50, kCandyWhite, 10, 6);
+	for (int k = 0; k < 6; k++) { // a striped pipe up from the dome to the chute's spout, the sweets carried up it
+		const float f0 = k / 6.0f, f1 = (k + 1) / 6.0f;
+		m.cylinder(v(0, 1400 + 240 * f0, 120 * f0 * f0), v(0, 1400 + 240 * f1, 120 * f1 * f1), 42, 42, k % 2 ? kCandyWhite : kCandyRed, 10);
+	}
+	m.cylinder(v(0, 1640, 120), v(0, 1680, 130), 60, 50, kMagicGold, 12);
 	m.cylinder(v(-220, 1000, -230), v(-220, 1650, -230), 60, 60, kSteel, 12); // the chimney
 	m.cylinder(v(-220, 1650, -230), v(-220, 1700, -230), 85, 85, kSteelDark, 12);
 	m.cylinder(v(372, 600, 0), v(430, 600, 0), 34, 34, kSteel, 10); // the wheel's axle
@@ -1962,13 +1967,10 @@ void evilJackFace(Mesh& m)
 		m.tri(v(k * 5.0f - 2.5f, 34 - k * k * 0.3f, 39), v(k * 5.0f + 2.5f, 34 - k * k * 0.3f, 39), v(k * 5.0f, 27 - k * k * 0.3f, 40), kEvilTooth);
 }
 // a gnome at a workbench (not one to fight: building the gnomes' toys), as the enemies look, his arms out in front
-void gnomeWorker(Mesh& m)
+static void gnomeArmsOut(Mesh& m, float up)
 {
 	float t[3][4];
 	const float S = kGnomeScale;
-	const float up = 70; // on a crate, to reach over the belt's rail
-	presentBox(m, v(0, up / 2, 0), v(52, up / 2, 46), kWoodPale);
-	presentBox(m, v(0, up - 2, 0), v(54, 3, 48), kBark);
 	const float id[3][4] = {{S, 0, 0, 0}, {0, S, 0, up}, {0, 0, S, 0}};
 	m.xf = id, gnomeBody(m);
 	for (int s = -1; s <= 1; s += 2) {
@@ -1984,6 +1986,14 @@ void gnomeWorker(Mesh& m)
 	}
 	m.xf = 0;
 }
+void gnomeWorker(Mesh& m)
+{
+	const float up = 70; // on a crate, to reach over the belt's rail
+	presentBox(m, v(0, up / 2, 0), v(52, up / 2, 46), kWoodPale);
+	presentBox(m, v(0, up - 2, 0), v(54, 3, 48), kBark);
+	gnomeArmsOut(m, up);
+}
+void gnomeLumberjack(Mesh& m) { gnomeArmsOut(m, 0); } // (felling the magic trees in episode 2)
 void workBench(Mesh& m)
 {
 	presentBox(m, v(0, 76, 0), v(150, 8, 230), kWoodPale);
@@ -5882,7 +5892,7 @@ struct ChristmasAdditions : sms::Mod {
 		bool carried = false;
 		const V mario = v(p.position.x, p.position.y, p.position.z);
 		auto carry = [&](V dir) {
-			SmsVec3 to = {p.position.x + dir.x * kSpeed * dt, p.position.y + dir.y * kSpeed * dt + (dir.y > 0 ? 2.0f : 0.0f), p.position.z + dir.z * kSpeed * dt};
+			SmsVec3 to = {p.position.x + dir.x * kSpeed * dt, p.position.y + (dir.y > 0 ? dir.y * kSpeed * dt + 2.0f : 0.0f), p.position.z + dir.z * kSpeed * dt}; // (down a slope: along, the game settling him onto it; pushed down he fell through, Allebale)
 			player().set_position(&to);
 			carried = true;
 		};
@@ -5992,12 +6002,12 @@ struct ChristmasAdditions : sms::Mod {
 	int factoryLooks = 0;
 	float julmust = 0; // the julmust's minute of speed left
 	unsigned itemSeed = 1;
-	double factoryClock = -1;
+	double factoryClock = -1, feedClock = -1;
 	SmsMesh mSawHouse = 0, mSawBlade = 0, mRodDown = 0, mRodUp = 0, mPressFrame = 0, mPressHead = 0, mHammerG = 0, mHammerS = 0, mSprayPost = 0,
 	        mDrop[4] = {}, mTrunk = 0, mCrown = 0, mLog = 0, mCut = 0, mAxe = 0, mRim = 0, mSurf[4] = {}, mBlob[4] = {}, mParts[4] = {}, mLadle = 0,
 	        mWorker[2] = {}, mWorkerHead[2] = {}, mBench = 0, mJulmust = 0, mPlainSoldier[7] = {}, mHorse[2][5] = {}, mPlainJack[3] = {},
 	        mStump = 0, mTier[3] = {}, mStar = 0, mChip = 0, mCandyCab = 0, mCandyWheel = 0, mCandyBall[4] = {}, mCandyChute = 0, mCandyItem[4] = {},
-	        mGnomeWorker = 0, mEvilSoldier[2][7] = {}, mEvilHorse[2][5] = {}, mEvilJack[2][3] = {};
+	        mGnomeWorker = 0, mGnomeLumber = 0, mEvilSoldier[2][7] = {}, mEvilHorse[2][5] = {}, mEvilJack[2][3] = {};
 	static const int kBeltSpeed = 650; // as beltsTick runs them
 	SmsMesh makeRange(const Mesh& m, size_t from, size_t to)
 	{
@@ -6052,7 +6062,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (evilMade)
 			return;
 		evilMade = true;
-		mGnomeWorker = make(gnomeWorker);
+		mGnomeWorker = make(gnomeWorker), mGnomeLumber = make(gnomeLumberjack);
 		static const Rgb dark = {96, 62, 44};
 		void (*const soldier[7])(Mesh&) = {soldierLegL, soldierLegR, soldierBody, soldierArmL, soldierArmR, soldierHead, soldierHat};
 		for (int painted = 0; painted < 2; painted++) {
@@ -6242,7 +6252,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		return true;
 	}
-	static const int kItemsMax = 64;
+	static const int kItemsMax = 84; // (more than at first: unfinished parts fed onto the line too, Allebale, Dec 11)
 	// the line already running when Mario comes: what is on its belts all the way down, spaced out
 	void prefillItems()
 	{
@@ -6259,7 +6269,7 @@ struct ChristmasAdditions : sms::Mod {
 		float total = 0;
 		for (int b = start, n = 0; b >= 0 && n < 64; b = beltNext[b], n++)
 			total += beltLen(b);
-		const int n = (int)fminf(kItemsMax - 6, total / 1150);
+		const int n = (int)fminf(kItemsMax - 10, total / 950);
 		for (int k = 0; k < n; k++) {
 			Item it;
 			it.kind = k % 2 ? 0 : 2, it.belt = start, it.s = 0, it.color = k & 3, it.toy = k % 3, it.fall = 0, it.built = 0, it.spin = 0, it.painted = false, it.evil = false, it.vel = v(0, 0, 0), it.lane = (float)((k * 7) % 3 - 1) * 360;
@@ -6424,7 +6434,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	// a magic tree's look at `tt` of its round (its stump, the tree growing or falling, the lumberjack elf and his axe, the
 	// chips): each piece and its frame given to `put` (the game draws them; tools/editor-models.sh writes them out)
-	enum { kTreeStump, kTreeTrunk, kTreeTier0, kTreeTier1, kTreeTier2, kTreeStar, kTreeElf0, kTreeElf1, kTreeHead0, kTreeHead1, kTreeAxe, kTreeChip };
+	enum { kTreeStump, kTreeTrunk, kTreeTier0, kTreeTier1, kTreeTier2, kTreeStar, kTreeElf0, kTreeElf1, kTreeHead0, kTreeHead1, kTreeAxe, kTreeChip, kTreeGnome };
 	template <class Put> static void treeLook(const Machine& mc, float tt, float t, Put put)
 	{
 		float m[3][4];
@@ -6484,9 +6494,13 @@ struct ChristmasAdditions : sms::Mod {
 			deerFrame(elfYaw + twist, 0, r, u, f);
 			const float bob = 1 + 0.02f * sinf(t * 2.2f + mc.phase);
 			const float bm[3][4] = {{r.x, 0, f.x, E.x}, {0, bob, 0, E.y}, {r.z, 0, f.z, E.z}};
-			put(kTreeElf0 + look, bm);
-			const float look2 = chopping || (tt > 9.4f && tt < 11.4f) ? 0 : tt < 5.0f ? -0.35f : 0.2f * sinf(t * 0.7f + mc.phase);
-			toyFrame(m, add(E, v(0, kElfNeckY * bob, 0)), elfYaw + twist + look2 * 0.3f, tt < 5.0f && tt > 1.0f ? -0.3f : 0), put(kTreeHead0 + look, m);
+			if (mc.gnomes) // (a gnome felling them, episode 2)
+				put(kTreeGnome, bm);
+			else {
+				put(kTreeElf0 + look, bm);
+				const float look2 = chopping || (tt > 9.4f && tt < 11.4f) ? 0 : tt < 5.0f ? -0.35f : 0.2f * sinf(t * 0.7f + mc.phase);
+				toyFrame(m, add(E, v(0, kElfNeckY * bob, 0)), elfYaw + twist + look2 * 0.3f, tt < 5.0f && tt > 1.0f ? -0.3f : 0), put(kTreeHead0 + look, m);
+			}
 			const V grip = add(add(E, mul(f, 30)), v(0, 84, 0));
 			float ay = elfYaw, ap = kPi / 2;
 			if (chopping)
@@ -6514,10 +6528,10 @@ struct ChristmasAdditions : sms::Mod {
 			dt = 0.1f;
 		if (machines.empty() && factoryLooks < 8 && !belts.empty() && game().find_object && game().object_position) {
 			factoryLooks++;
-			const char* const kNames[9] = {"Saw %d", "Press %d", "Hammer %d", "Sprayer %d", "Assembly %d", "Magic tree %d", "Plastic pool %d", "Candy machine %d", "Gnome assembly %d"};
-			for (int named = 0; named < 9; named++)
+			const char* const kNames[10] = {"Saw %d", "Press %d", "Hammer %d", "Sprayer %d", "Assembly %d", "Magic tree %d", "Plastic pool %d", "Candy machine %d", "Gnome assembly %d", "Gnome tree %d"};
+			for (int named = 0; named < 10; named++)
 				for (int i = 1; i <= 24; i++) {
-					const int kind = named == 8 ? 4 : named;
+					const int kind = named == 8 ? 4 : named == 9 ? 5 : named;
 					char name[32];
 					snprintf(name, sizeof name, kNames[named], i);
 					SmsObject o = game().find_object(name);
@@ -6525,7 +6539,7 @@ struct ChristmasAdditions : sms::Mod {
 					if (!o || !game().object_position(o, &a))
 						continue;
 					Machine mc;
-					mc.kind = kind, mc.at = v(a.x, a.y, a.z), mc.yaw = objectYaw(mc.at) * kPi / 180, mc.phase = i * 0.83f + kind * 0.31f, mc.color = (i - 1) & 3, mc.last = -1, mc.idle = false, mc.gnomes = named == 8;
+					mc.kind = kind, mc.at = v(a.x, a.y, a.z), mc.yaw = objectYaw(mc.at) * kPi / 180, mc.phase = i * 0.83f + kind * 0.31f, mc.color = (i - 1) & 3, mc.last = -1, mc.idle = false, mc.gnomes = named >= 8;
 					onBelt(kind >= 5 ? add(mc.at, v(sinf(mc.yaw) * 1200, 250, cosf(mc.yaw) * 1200)) : mc.at, mc.belt, mc.s);
 					if (mc.belt >= 0) {
 						V dir;
@@ -6653,7 +6667,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (!seen)
 					continue;
 				treeLook(mc, tt, t, [&](int k, const float (*fm)[4]) {
-					SmsMesh const mesh[12] = {mStump, mTrunk, mTier[0], mTier[1], mTier[2], mStar, mWorker[0], mWorker[1], mWorkerHead[0], mWorkerHead[1], mAxe, mChip};
+					SmsMesh const mesh[13] = {mStump, mTrunk, mTier[0], mTier[1], mTier[2], mStar, mWorker[0], mWorker[1], mWorkerHead[0], mWorkerHead[1], mAxe, mChip, mGnomeLumber};
 					draw(mesh[k], fm);
 				});
 				// the felled tree magicked into a log, floating up onto the belt
@@ -6681,7 +6695,7 @@ struct ChristmasAdditions : sms::Mod {
 				const float t5 = fmodf(t + mc.phase, 5.0f);
 				if (t5 < mc.last - 2) // a new round: a sweet only if the line has room
 					mc.idle = items.size() >= (size_t)kItemsMax - 2;
-				const V spout = worldOf(mc, v(0, 960, 440)), over = add(mc.drop, v(0, 230, 0)), d = sub(over, spout);
+				const V spout = worldOf(mc, v(0, 1640, 120)), over = add(mc.drop, v(0, 230, 0)), d = sub(over, spout); // (from its top: over the belt's rail)
 				if (!mc.idle && mc.last < 2.0f && t5 >= 2.0f && near2 < 3000.0f * 3000.0f)
 					sound(0x3867, mc.at), addPuff(worldOf(mc, v(-220, 1720, -230)), 45);
 				if (!mc.idle && mc.last < 3.6f && t5 >= 3.6f && mc.belt >= 0)
@@ -6689,8 +6703,9 @@ struct ChristmasAdditions : sms::Mod {
 				mc.last = t5;
 				if (!seen)
 					continue;
-				toyFrame(m, mc.at, mc.yaw), draw(mCandyCab, m);
-				toyFrame(m, worldOf(mc, v(450, 600, 0)), mc.yaw, t * 2.4f), draw(mCandyWheel, m);
+				const bool shown = !unseen(mc.at.x, mc.at.y + 1250, mc.at.z); // (looked for over its own solid box, which hides its foot)
+				if (shown)
+					toyFrame(m, mc.at, mc.yaw), api().models->draw(mCandyCab, SMS_FRAME_WORLD, 0, m), toyFrame(m, worldOf(mc, v(450, 600, 0)), mc.yaw, t * 2.4f), api().models->draw(mCandyWheel, SMS_FRAME_WORLD, 0, m);
 				for (int k = 0; k < 11; k++) { // sweets tumbling under the dome
 					const float a = t * (1.3f + 0.35f * (k % 3)) + k * 0.57f, r = 70 + (k * 53) % 170;
 					const float y = 1120 + (k % 4) * 38 + 45 * sinf(t * 3.1f + k * 1.7f);
@@ -6756,6 +6771,21 @@ struct ChristmasAdditions : sms::Mod {
 					if (tt > 3.8f && tt < 7.5f)
 						twinkle(glow, cam, v(mc.at.x, surf, mc.at.z), 380, 9, t);
 				}
+			}
+		}
+		// ---- unfinished parts fed onto the line's first belt now and then (logs, sawn wood, plastic, stamped parts),
+		// so there is always something to dodge (the trees, pools and candy machine have room kept for them)
+		if (feedClock < 0 || feedClock > now)
+			feedClock = now;
+		if (now - feedClock > 2.6) {
+			feedClock = now;
+			int start = -1;
+			for (size_t i = 0; i < belts.size() && start < 0; i++)
+				if (i < beltPrev.size() && beltPrev[i] < 0)
+					start = (int)i;
+			if (start >= 0 && items.size() < (size_t)kItemsMax - 10) {
+				const int kinds[4] = {0, 2, 1, 3};
+				spawnItem(kinds[(int)(frand(itemSeed) * 4) & 3], start, 0, (int)(frand(itemSeed) * 4));
 			}
 		}
 		// ---- what rides the belts
