@@ -7346,7 +7346,7 @@ struct ChristmasAdditions : sms::Mod {
 			player().set_forward_speed(-30.0f);
 		if (player().set_velocity) {
 			SmsVec3 kb = p.velocity;
-			kb.y = 6.0f; // (low: thrown up he went over the boards and was stuck behind them, Allebale)
+			kb.y = 28.0f;
 			player().set_velocity(&kb);
 		}
 		hkMarioDown = 1.2f;
