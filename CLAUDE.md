@@ -160,7 +160,16 @@ Next, in order:
 - **Talk by episode** (Dec 12): invisible coins "Calm ep N" / "Worried ep N" make episode N's NPCs talk as if no gnomes /
   gnomes were about (talkGnomes; game state's episode, 0-based, +1), for a stage list shared by several episodes;
   "Talk hotel/picnic/workshop 2".. 4 are more of the same topic marker. Every mod line fits the balloon (3 lines of 20).
-- **Santa's size** (Dec 12): the NPC's scale in the level (object_info's scale y, objectScale) scales the Santa drawn.
+- **Santa's size** (Dec 12): the NPC's scale in the level (object_info's scale y, objectScale) scales the Santa drawn. Level 128 has
+  him at [1, 3, 1]: the game's NPC collision is scale x (NpcCollision.cpp), and at 3 Mario could not get within the talk
+  distance (200 from its middle), so no B prompt.
+- **Dec 12, later** (Allebale): elves only by handle or name (the 60-unit "where it stands" fallback only for an NPC with no
+  name; every NPC has one, unnamed ones the scene's Japanese one): walking Piantas by elves talked as elves. talkEpisode():
+  in a stage with Calm/Worried ep markers (a sublevel shared by episodes, episode numbers of its own) the episode of the last
+  stage without them in the same area (episodeLook each tick, epLooked reset at STAGE_LOADED). markerNow(name): name or
+  "name ep N". Topics "Talk hockey" (whole stage, first), "Talk hourglass" (4500); Santa: "Talk hockey" lines, "Santa
+  thanks" (kThanks between kLines). Sitting elves: 1 s after found, ground probed 70 round the NPC from 5 over its feet;
+  lower on 2+ sides = it stands on a solid seat, the elf drawn kElfSeat lower (perchWait).
 
 ## Later (Allebale, Nov 20: "add later")
 

@@ -8,10 +8,11 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **A Christmas fanfare** (made with AI) plays when Mario gets a Shine in a level with the mod's music.
 
 **For levels that place them** (Christmas Mountain has them all)
-- **Santa**: an NPC named Santa becomes Santa, as big as the level makes the NPC. He turns to Mario, waves, and says his lines in the game's text balloon.
+- **Santa**: an NPC named Santa becomes Santa, as tall as the level makes the NPC (a level can make him tall but keep him narrow, so Mario can still reach him to talk). He turns to Mario, waves, and says his lines in the game's text balloon.
 - **Reindeer**: NPCs named Reindeer Dasher, Dancer and the others are reindeer that breathe, look about, graze, flick their tails and turn to Mario.
-- **Elves**: NPCs named Elf N, Sitting elf N or Home elf N are Mario-sized elves, standing, sitting on a seat, or at home missing the castle.
+- **Elves**: NPCs named Elf N, Sitting elf N or Home elf N are Mario-sized elves, standing, sitting on a seat, or at home missing the castle. A sitting elf on a solid seat (a log, a bench) sits on it instead of floating over it. Only NPCs named as elves talk as elves: a Pianta walking past an elf no longer does.
 - **Santa's sleigh**: markers named Sleigh, or Tipped sleigh (on its side, presents spilled). It no longer disappears where the level gives it collision.
+- **Talk by episode**: markers named Talk hockey (the whole stage talks of the hockey game), Talk hourglass, and Santa thanks (Santa thanks Mario between his usual lines); with ep N after a name, only in episode N. In a workshop or cave shared by several episodes, NPCs talk as in the episode Mario came from.
 - **Gnomes**: markers named Gnome N are gnomes (walking, waddling and throwing smoothly) that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
 - **Sliding on snow**: in snowy levels, Mario's belly slide after a dive goes on over the snow, slides down hills by itself, and he can steer it a little.
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.

@@ -4390,6 +4390,7 @@ struct ChristmasAdditions : sms::Mod {
 		float yaw, headYaw, headPitch, phase;
 		bool sitting, hidden, home, lying, door;
 		int look;
+		float perchWait; // a sitting one's seat looked at once it has settled (perched)
 	};
 	std::vector<Elf> elves;
 	int elfLooks = 0, elfWait = 0, elfLine = -1, grumpyLine = -1;
@@ -4401,22 +4402,73 @@ struct ChristmasAdditions : sms::Mod {
 	bool gnomeStage = false;
 	// the gnomes as the NPCs talk of them (Allebale, Dec 12: one stage's objects can serve several episodes): an
 	// invisible coin "Calm ep N" makes episode N's talk as if no gnomes were about, "Worried ep N" as if they were
-	bool talkGnomes()
+	// the episode the NPCs talk as in (1-based). A sublevel is a stage of its own with episode numbers of its own,
+	// so in a stage shared by several episodes (one with "Calm ep N" / "Worried ep N" markers) it is the episode
+	// of the last stage without them in the same area (the main stage Mario came from; Allebale, Dec 12: the
+	// workshop's elves still talked of the gnomes)
+	int plainArea = -1, plainEp = -1;
+	bool epLooked = false, sharedStage = false;
+	void episodeLook()
 	{
+		if (epLooked || !game().state || !game().find_object)
+			return;
+		epLooked = true, sharedStage = false;
+		for (int n = 1; n <= 10 && !sharedStage; n++) {
+			char name[32];
+			snprintf(name, sizeof name, "Calm ep %d", n);
+			sharedStage = game().find_object(name) != 0;
+			snprintf(name, sizeof name, "Worried ep %d", n);
+			sharedStage = sharedStage || game().find_object(name) != 0;
+		}
 		SmsGameState st;
 		memset(&st, 0, sizeof st);
 		st.size = sizeof st;
-		if (game().state && game().find_object) {
-			game().state(&st);
-			if (st.episode >= 0) {
-				char name[32];
-				snprintf(name, sizeof name, "Calm ep %d", st.episode + 1);
-				if (game().find_object(name))
-					return false;
-				snprintf(name, sizeof name, "Worried ep %d", st.episode + 1);
-				if (game().find_object(name))
-					return true;
-			}
+		game().state(&st);
+		if (!sharedStage && st.episode >= 0)
+			plainArea = st.area, plainEp = st.episode;
+	}
+	int talkEpisode()
+	{
+		episodeLook();
+		SmsGameState st;
+		memset(&st, 0, sizeof st);
+		st.size = sizeof st;
+		if (!game().state)
+			return 0;
+		game().state(&st);
+		if (st.episode < 0)
+			return 0;
+		if (sharedStage && plainArea == st.area && plainEp >= 0)
+			return plainEp + 1;
+		return st.episode + 1;
+	}
+	// a marker named so in this stage, or named so with " ep N" for the episode talked as in
+	SmsObject markerNow(const char* name)
+	{
+		if (!game().find_object)
+			return 0;
+		if (SmsObject o = game().find_object(name))
+			return o;
+		const int ep = talkEpisode();
+		if (ep <= 0)
+			return 0;
+		char named[48];
+		snprintf(named, sizeof named, "%s ep %d", name, ep);
+		return game().find_object(named);
+	}
+	// the gnomes as the NPCs talk of them (Allebale, Dec 12: one stage's objects can serve several episodes): an
+	// invisible coin "Calm ep N" makes episode N's talk as if no gnomes were about, "Worried ep N" as if they were
+	bool talkGnomes()
+	{
+		const int ep = talkEpisode();
+		if (ep > 0 && game().find_object) {
+			char name[32];
+			snprintf(name, sizeof name, "Calm ep %d", ep);
+			if (game().find_object(name))
+				return false;
+			snprintf(name, sizeof name, "Worried ep %d", ep);
+			if (game().find_object(name))
+				return true;
 		}
 		return gnomesHere();
 	}
@@ -4458,7 +4510,7 @@ struct ChristmasAdditions : sms::Mod {
 					Elf e;
 					e.o = o, e.at = v(at.x, at.y, at.z), e.sitting = sit == 1, e.home = sit == 2, e.door = sit == 3, e.hidden = false, e.look = (i + 1) & 1;
 					e.yaw = objectYaw(e.at) * kPi / 180, e.headYaw = 0, e.headPitch = 0, e.phase = i * 2.3f + sit * 7.1f;
-					e.lying = lyingAt(e.at);
+					e.lying = lyingAt(e.at), e.perchWait = sit == 1 ? 1.0f : 0.0f;
 					elves.push_back(e);
 				}
 			if (elves.size() != had)
@@ -4493,6 +4545,25 @@ struct ChristmasAdditions : sms::Mod {
 				if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
 					for (int w = 0; w < 4; w++)
 						parts->hide_worn(e.o, w, 1);
+			}
+			// on a solid seat (a log, a bench) the NPC stands on the seat itself, and the elf sat a seat's height over it
+			// (Allebale, Dec 12): the floor round it lower on two sides or more, it sits on what the NPC stands on
+			if (e.perchWait > 0 && (e.perchWait -= dt) <= 0) {
+				SmsVec3 now;
+				if (game().object_position(e.o, &now) && game().ground) {
+					int lower = 0;
+					for (int k = 0; k < 4; k++) {
+						SmsVec3 probe = {now.x + (k == 0 ? 70.0f : k == 1 ? -70.0f : 0.0f), now.y + 5, now.z + (k == 2 ? 70.0f : k == 3 ? -70.0f : 0.0f)};
+						SmsGround gr;
+						memset(&gr, 0, sizeof gr);
+						gr.size = sizeof gr;
+						if (game().ground(&probe, &gr) && gr.floor < now.y - 25)
+							lower++;
+					}
+					e.at.y = lower >= 2 ? now.y - kElfSeat : now.y;
+					if (lower >= 2)
+						info("a sitting elf on a seat at %.0f", now.y);
+				}
 			}
 			const float ft = (float)t + e.phase;
 			// looking about (worried ones glance about more and hang their heads now and then), or at Mario
@@ -4652,9 +4723,13 @@ struct ChristmasAdditions : sms::Mod {
 		SmsVec3 at;
 		if (!game().object_position || !game().object_position(npc, &at) || !lyingAt(v(at.x, at.y, at.z)))
 			return 0;
-		const bool isSanta = santaHere && (npc == santaObj || ((at.x - santaAt.x) * (at.x - santaAt.x) + (at.z - santaAt.z) * (at.z - santaAt.z) < 80 * 80));
-		bool elf = isElf(npc);
-		for (size_t i = 0; i < elves.size() && !elf; i++)
+		// Santa and the elves by their handles or names (not where they stand: a Pianta walking by an elf talked as
+		// one, Allebale)
+		const char* nm = game().object_name ? game().object_name(npc) : nullptr;
+		const bool isSanta = santaHere && (npc == santaObj || (nm && !strcmp(nm, "Santa")) ||
+		                                   (!(nm && *nm) && (at.x - santaAt.x) * (at.x - santaAt.x) + (at.z - santaAt.z) * (at.z - santaAt.z) < 80 * 80));
+		bool elf = isElf(npc) || (nm && (!strncmp(nm, "Elf ", 4) || !strncmp(nm, "Sitting elf ", 12) || !strncmp(nm, "Home elf ", 9) || !strncmp(nm, "Door elf ", 9)));
+		for (size_t i = 0; i < elves.size() && !elf && !(nm && *nm); i++)
 			elf = (at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60;
 		static const char* const kSanta[] = {"Ooh, my back! Mario? The gnomes came out of nowhere!",
 		                                     "They threw all the food at us, then the bowls!",
@@ -4712,21 +4787,54 @@ struct ChristmasAdditions : sms::Mod {
 		    "Now the gnomes wreck the workshop. Those pests!",
 		    "At least the food is safe. Nobody goes hungry here!",
 		    "Pass the shrimp! Gnome chasing is hungry work."};
-		const char* const kPlaces[] = {"Talk hotel", "Talk picnic", "Talk workshop"};
-		for (int k = 0; k < 3; k++) {
-			bool by = false; // (the marker, or another of the same with a number: "Talk workshop 2" to 4)
-			for (int n = 1; n <= 4 && !by; n++) {
-				char name[32];
-				if (n == 1)
+		// the big hockey game's day (a marker "Talk hockey", the whole stage: everyone talks of it, Allebale)
+		static const char* const kHockeyElf[] = {
+		    "The big hockey game is today! Go, elves!",
+		    "Those toy soldiers play rough. Tackle them back!",
+		    "I sharpened every skate. Twice!",
+		    "Talk to the referee at the rink to start the game!"};
+		static const char* const kHockeyPianta[] = {
+		    "Hockey today! I brought my loudest whistle.",
+		    "My cousin is a goalie. He fills the whole goal!",
+		    "Elves against toy soldiers? I bet on the elves!",
+		    "Hurry to the rink, Mario! The game needs you!"};
+		// the hourglass behind the castle (a marker "Talk hourglass")
+		static const char* const kHourglassElf[] = {
+		    "A giant hourglass appeared behind the castle!",
+		    "Santa says the hourglass leads to another time.",
+		    "Its sand runs and runs, but it never empties!",
+		    "Where does the hourglass go? Only one way to know!"};
+		static const char* const kHourglassPianta[] = {
+		    "Who put a giant hourglass behind the castle?",
+		    "They say the hourglass leads to the past.",
+		    "That hourglass looks older than my grandpa!",
+		    "I won't go near that hourglass. You go, Mario!"};
+		const char* const kPlaces[] = {"Talk hotel", "Talk picnic", "Talk workshop", "Talk hockey", "Talk hourglass"};
+		const int ep = talkEpisode();
+		static const int kOrder[] = {3, 4, 0, 1, 2}; // (the hockey game first: everyone talks of it)
+		for (int j = 0; j < 5; j++) {
+			const int k = kOrder[j];
+			bool by = false; // (the marker, another of the same with a number: "Talk workshop 2" to 4, or one for an episode: "Talk hockey ep 5")
+			for (int n = 0; n <= 4 && !by; n++) {
+				char name[48];
+				if (n == 0) {
+					if (ep <= 0)
+						continue;
+					snprintf(name, sizeof name, "%s ep %d", kPlaces[k], ep);
+				} else if (n == 1)
 					snprintf(name, sizeof name, "%s", kPlaces[k]);
 				else
 					snprintf(name, sizeof name, "%s %d", kPlaces[k], n);
 				SmsObject o = game().find_object(name);
-				by = o && game().object_position(o, &m) && (at.x - m.x) * (at.x - m.x) + (at.z - m.z) * (at.z - m.z) <= 4500.0f * 4500.0f;
+				by = o && (k == 3 || (game().object_position(o, &m) && (at.x - m.x) * (at.x - m.x) + (at.z - m.z) * (at.z - m.z) <= 4500.0f * 4500.0f));
 			}
 			if (!by)
 				continue;
-			const char* const* lines = k == 2 ? (elf ? kWorkshopElf : kWorkshopPianta) : k ? (elf ? kPicnicElf : kPicnicPianta) : (elf ? kHotelElf : kHotelPianta);
+			const char* const* lines = k == 4 ? (elf ? kHourglassElf : kHourglassPianta)
+			                         : k == 3 ? (elf ? kHockeyElf : kHockeyPianta)
+			                         : k == 2 ? (elf ? kWorkshopElf : kWorkshopPianta)
+			                         : k      ? (elf ? kPicnicElf : kPicnicPianta)
+			                                  : (elf ? kHotelElf : kHotelPianta);
 			int& line = elf ? elfLine : grumpyLine;
 			if (start)
 				line = (line + 1) % 4;
@@ -4745,7 +4853,7 @@ struct ChristmasAdditions : sms::Mod {
 			const bool elfNamed = isElf(npc) || (n && (!strncmp(n, "Elf ", 4) || !strncmp(n, "Sitting elf ", 12) || !strncmp(n, "Door elf ", 9)));
 			bool elfAt = elfNamed;
 			SmsVec3 at;
-			if (!elfAt && game().object_position && game().object_position(npc, &at))
+			if (!elfAt && !(n && *n) && game().object_position && game().object_position(npc, &at)) // (a named NPC is what its name says)
 				for (size_t i = 0; i < elves.size() && !elfAt; i++)
 					if ((at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60)
 						elfAt = !elves[i].home;
@@ -4759,8 +4867,8 @@ struct ChristmasAdditions : sms::Mod {
 			if (elves[i].o == npc)
 				home = elves[i].home, door = elves[i].door;
 		if (!elf && !(n && !strncmp(n, "Grumpy Pianta", 13))) {
-			SmsVec3 at; // the same NPC may come as another handle: an elf where it stands
-			if (!game().object_position(npc, &at))
+			SmsVec3 at; // the same NPC may come as another handle with no name: an elf where it stands
+			if ((n && *n) || !game().object_position(npc, &at))
 				return 0;
 			for (size_t i = 0; i < elves.size() && !elf; i++)
 				if ((at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60)
@@ -10590,7 +10698,7 @@ struct ChristmasAdditions : sms::Mod {
 		fanfareTick();
 		zonesTick(p);
 		if (setting("santa", 1))
-			santaTick(p), deerTick(p), elfTick(p), sleighTick(p);
+			episodeLook(), santaTick(p), deerTick(p), elfTick(p), sleighTick(p);
 		if (setting("nozzle_presents", 0))
 			nozzleBoxesTick();
 	}
@@ -10856,7 +10964,7 @@ struct ChristmasAdditions : sms::Mod {
 				const char* n = game().object_name ? game().object_name(e.npc) : nullptr;
 				SmsVec3 at;
 				const bool byName = n && !strcmp(n, "Santa");
-				const bool byPlace = game().object_position(e.npc, &at) &&
+				const bool byPlace = !(n && *n) && game().object_position(e.npc, &at) &&
 				                     (at.x - santaAt.x) * (at.x - santaAt.x) + (at.z - santaAt.z) * (at.z - santaAt.z) < 80 * 80;
 				if (!byName && !byPlace)
 					return;
@@ -10873,14 +10981,28 @@ struct ChristmasAdditions : sms::Mod {
 			    "But now they're turning my workshop upside down!",
 			    "Help me clean out the workshop, so my elves can work!",
 			    "Christmas Eve is coming. I'm counting on you, Mario!"};
+			// on the hockey game's day (a marker "Talk hockey"), he talks of it
+			static const char* const kHockeyLines[] = {
+			    "Ho ho ho! Hockey day! My elves need you, Mario!",
+			    "I made those toy soldiers. Now they want to win!",
+			    "Score one for old Santa, Mario! Ho ho ho!",
+			    "Talk to the referee at the rink to start the game."};
+			// once the workshop is clean (a marker "Santa thanks"), he thanks Mario between his usual lines
+			static const char* const kThanks[] = {
+			    "Thank you, Mario! My workshop is clean again!",
+			    "My elves are back at work, all thanks to you!",
+			    "You saved Christmas, Mario! Ho ho ho!"};
 			// (the marker first: in Santa's Workshop the gnomes are there too, inside it)
-			const bool workshop = game().find_object("Talk workshop") != 0, gnomes = !workshop && talkGnomes();
-			const int count = gnomes || workshop ? 4 : kCount;
+			const bool workshop = game().find_object("Talk workshop") != 0, hockey = !workshop && markerNow("Talk hockey") != 0;
+			const bool thanks = !workshop && !hockey && markerNow("Santa thanks") != 0, gnomes = !workshop && !hockey && !thanks && talkGnomes();
+			const int count = gnomes || workshop || hockey ? 4 : thanks ? kCount + 3 : kCount;
 			if (e.what == SMS_TALK_START) // each talk his next line
 				santaLine = (santaLine + 1) % count;
 			if (santaLine < 0 || santaLine >= count)
 				santaLine = 0;
-			e.text = wrap20(gnomes ? kGnomeLines[santaLine] : workshop ? kWorkshopLines[santaLine] : kLines[santaLine]);
+			// (thanks: a thank you, a usual line, a thank you... then the rest of the usual ones)
+			const char* line = thanks ? (santaLine < 6 ? (santaLine % 2 ? kLines[santaLine / 2] : kThanks[santaLine / 2]) : kLines[santaLine - 3]) : 0;
+			e.text = wrap20(gnomes ? kGnomeLines[santaLine] : workshop ? kWorkshopLines[santaLine] : hockey ? kHockeyLines[santaLine] : thanks ? line : kLines[santaLine]);
 			if (!santaSpoke)
 				santaSpoke = true, info("Santa talks (his lines in the balloon)");
 		});
@@ -10961,7 +11083,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
