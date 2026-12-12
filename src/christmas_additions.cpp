@@ -4122,6 +4122,7 @@ struct ChristmasAdditions : sms::Mod {
 	double santaLookedAt = -10;
 	V santaAt = v(0, 0, 0);
 	float santaYaw = 0, santaWave = 0, santaTalk = -1, santaClock = -1;
+	float santaSize = 1; // the NPC's scale in the level (Allebale, Dec 12: 3 made only his collision bigger)
 	int santaLine = -1; // the line said last (the first talk says line 0)
 	SmsObject santaObj = 0;
 	bool santaSpoke = false;
@@ -4140,7 +4141,8 @@ struct ChristmasAdditions : sms::Mod {
 			if (o && game().object_position(o, &at)) {
 				santaHere = true, santaObj = o, santaAt = v(at.x, at.y, at.z), santaLooks = 99, santaHidden = false;
 				santaLying = lyingAt(santaAt), santaYaw = objectYaw(santaAt) * kPi / 180;
-				info("Santa is here");
+				santaSize = objectScale(santaAt);
+				info("Santa is here (size %.2f)", santaSize);
 			}
 		}
 		if (!santaHere)
@@ -4181,10 +4183,11 @@ struct ChristmasAdditions : sms::Mod {
 		V base = santaAt;
 		if (santaLying) {
 			lyingFrame(santaYaw, 0.25f * sinf((float)t * 1.9f) + 0.06f * sinf((float)t * 6.3f), right, up, fwd);
-			base = add(santaAt, v(0, 55, 0));
+			base = add(santaAt, v(0, 55 * santaSize, 0));
 			santaWave = 0.35f + 0.25f * sinf((float)t * 0.8f);
 		}
 		const float breath = 1 + (santaLying ? 0.04f : 0.015f) * sinf((float)t * (santaLying ? 4.0f : 2.2f));
+		right = mul(right, santaSize), up = mul(up, santaSize), fwd = mul(fwd, santaSize); // (his size in the level)
 		const float bm[3][4] = {{right.x, up.x * breath, fwd.x, base.x}, {right.y, up.y * breath, fwd.y, base.y},
 		                        {right.z, up.z * breath, fwd.z, base.z}};
 		draw(santaMesh, bm);
@@ -4195,7 +4198,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (side == 1)
 				a += santaWave * (2.5f + 0.35f * sinf((float)t * 9));
 			const float c = cosf(sgn * a), sn = sinf(sgn * a);
-			const V ax = add(mul(right, c), mul(up, sn)), ay = add(mul(right, -sn), mul(up, c));
+			const V ax = add(mul(right, c), mul(up, sn)), ay = add(mul(right, -sn), mul(up, c)); // (right, up: already his size)
 			const V at = add(base, add(mul(right, kSantaShoulderX * sgn), mul(up, kSantaShoulderY * breath)));
 			const float am[3][4] = {{ax.x, ay.x, fwd.x, at.x}, {ax.y, ay.y, fwd.y, at.y}, {ax.z, ay.z, fwd.z, at.z}};
 			draw(santaArms[side], am);
@@ -4246,6 +4249,19 @@ struct ChristmasAdditions : sms::Mod {
 	}
 
 	// the way the level turned it (degrees about y), from the stage's objects where it stands; 0 if not found
+	// the scale the level gave it (y), from the stage's objects where it stands; 1 if not found
+	float objectScale(const V& at)
+	{
+		SmsObjectInfo oi;
+		for (int i = 0;; i++) {
+			memset(&oi, 0, sizeof oi);
+			oi.size = sizeof oi;
+			if (!game().object_info || !game().object_info(0, 0xFFFFFFFFu, "", i, &oi))
+				return 1;
+			if (fabsf(oi.position.x - at.x) < 30 && fabsf(oi.position.z - at.z) < 30)
+				return oi.scale.y > 0.05f && oi.scale.y < 20 ? oi.scale.y : 1;
+		}
+	}
 	float objectYaw(const V& at)
 	{
 		SmsObjectInfo oi;

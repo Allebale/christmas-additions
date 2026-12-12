@@ -155,7 +155,9 @@ Next, in order:
 
 - **Fireplace fire** (Dec 12): invisible coins "Fireplace fire N" (turned as the hearth faces) burn a fire of the mod's own
   (hearthsTick, draw_triangles each frame: embers breathing, 7 flame tongues in two layers swaying and flickering, sparks),
-  600 wide, hurting as a campfire. Santa's bedroom has one (the level's still flame taken out).
+  600 wide, hurting as a campfire. Santa's bedroom and the main hall have one (the level's still flames taken out; the
+  fireplaces are solid boxes with their openings painted, so the coins stand just out of their faces).
+- **Santa's size** (Dec 12): the NPC's scale in the level (object_info's scale y, objectScale) scales the Santa drawn.
 
 ## Later (Allebale, Nov 20: "add later")
 
