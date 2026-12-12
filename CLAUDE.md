@@ -157,6 +157,9 @@ Next, in order:
   (hearthsTick, draw_triangles each frame: embers breathing, 7 flame tongues in two layers swaying and flickering, sparks),
   600 wide, hurting as a campfire. Santa's bedroom and the main hall have one (the level's still flames taken out; the
   fireplaces are solid boxes with their openings painted, so the coins stand just out of their faces).
+- **Talk by episode** (Dec 12): invisible coins "Calm ep N" / "Worried ep N" make episode N's NPCs talk as if no gnomes /
+  gnomes were about (talkGnomes; game state's episode, 0-based, +1), for a stage list shared by several episodes;
+  "Talk hotel/picnic/workshop 2".. 4 are more of the same topic marker. Every mod line fits the balloon (3 lines of 20).
 - **Santa's size** (Dec 12): the NPC's scale in the level (object_info's scale y, objectScale) scales the Santa drawn.
 
 ## Later (Allebale, Nov 20: "add later")

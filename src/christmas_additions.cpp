@@ -4399,6 +4399,27 @@ struct ChristmasAdditions : sms::Mod {
 	// talk about them
 	int gnomeLooks = 0;
 	bool gnomeStage = false;
+	// the gnomes as the NPCs talk of them (Allebale, Dec 12: one stage's objects can serve several episodes): an
+	// invisible coin "Calm ep N" makes episode N's talk as if no gnomes were about, "Worried ep N" as if they were
+	bool talkGnomes()
+	{
+		SmsGameState st;
+		memset(&st, 0, sizeof st);
+		st.size = sizeof st;
+		if (game().state && game().find_object) {
+			game().state(&st);
+			if (st.episode >= 0) {
+				char name[32];
+				snprintf(name, sizeof name, "Calm ep %d", st.episode + 1);
+				if (game().find_object(name))
+					return false;
+				snprintf(name, sizeof name, "Worried ep %d", st.episode + 1);
+				if (game().find_object(name))
+					return true;
+			}
+		}
+		return gnomesHere();
+	}
 	bool gnomesHere()
 	{
 		if (gnomeLooks < 8 && game().find_object) {
@@ -4450,7 +4471,7 @@ struct ChristmasAdditions : sms::Mod {
 		elfClock = (float)t;
 		if (dt > 0.1f)
 			dt = 0.1f;
-		const bool worried = gnomesHere();
+		const bool worried = talkGnomes();
 		for (size_t i = 0; i < elves.size(); i++) {
 			Elf& e = elves[i];
 			const int s = e.sitting && !e.lying ? 1 : 0, k = e.look;
@@ -4635,16 +4656,16 @@ struct ChristmasAdditions : sms::Mod {
 		bool elf = isElf(npc);
 		for (size_t i = 0; i < elves.size() && !elf; i++)
 			elf = (at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60;
-		static const char* const kSanta[] = {"Ooh... my back... Mario, is that you? Those gnomes came out of nowhere!",
-		                                     "They threw the market's whole dinner at us, and then the bowls!",
-		                                     "Don't mind me... ho... ho... ow. Chase them off before they spoil Christmas!"};
+		static const char* const kSanta[] = {"Ooh, my back! Mario? The gnomes came out of nowhere!",
+		                                     "They threw all the food at us, then the bowls!",
+		                                     "Ho... ho... ow. Chase them off, Mario!"};
 		static const char* const kElf[] = {"Owww... a gnome hit me right on the nose with a snowball!",
 		                                   "I can't get up... my head is spinning like a toy top...",
-		                                   "They knocked over all the food! The gingerbread was still warm!",
+		                                   "The food is spilled! The cookies were warm!",
 		                                   "Ouch, ouch, ouch... Mario, please make them stop!"};
-		static const char* const kPianta[] = {"Ugh... a gnome hit me with a bowl of porridge. A FULL bowl!",
+		static const char* const kPianta[] = {"Ugh! A gnome hit me with a FULL bowl of porridge!",
 		                                      "My poor head... I just wanted some herring...",
-		                                      "They came down from the roof all at once! Help us, Mario!"};
+		                                      "They came down off the roof at once! Help us, Mario!"};
 		const char* const* lines = isSanta ? kSanta : elf ? kElf : kPianta;
 		const int count = isSanta ? 3 : elf ? 4 : 3;
 		if (start)
@@ -4660,42 +4681,50 @@ struct ChristmasAdditions : sms::Mod {
 		if (!game().find_object || !game().object_position || !game().object_position(npc, &at))
 			return 0;
 		static const char* const kHotelElf[] = {
-		    "Santa let us build an ice hotel! Every bed is a block of ice, with reindeer fur on top.",
-		    "Mind your step in the hotel, the floor is as slippery as the rink.",
-		    "The second hotel isn't finished yet. We ran out of ice, so we're cutting more from the lake.",
-		    "We carve the lamps from ice too. At night the whole hotel glows!"};
+		    "We built an ice hotel! Every bed is a block of ice.",
+		    "Mind your step! The hotel floor is as slippery as ice.",
+		    "The second hotel isn't done. We ran out of ice!",
+		    "Our lamps are ice too. At night the hotel glows!"};
 		static const char* const kHotelPianta[] = {
-		    "I booked a week at the ice hotel. My room is lovely, but I can't feel my toes.",
-		    "The elves say ice keeps the warmth in. I'm not sure the elves have ever been warm.",
-		    "Breakfast at the ice hotel is ice cream. Lunch too. And dinner.",
-		    "Back on Isle Delfino we sleep in hammocks. Here we sleep in a freezer!"};
+		    "My room at the ice hotel is lovely. I can't feel my toes.",
+		    "The elves say ice keeps you warm. Have they ever BEEN warm?",
+		    "Breakfast here is ice cream. Lunch too. And dinner.",
+		    "At home I sleep in a hammock. Here I sleep in a freezer!"};
 		static const char* const kPicnicElf[] = {
-		    "We eat our lunch at these tables, even when it snows. Gingerbread tastes better cold!",
-		    "Have you tried the ice hockey rink? The Piantas are terrible goalies, but they fill the whole goal.",
-		    "The toboggan run is the fastest way down the mountain. Hold on to your hat!",
-		    "After the toboggan, we warm up at the tables with a mug of hot cocoa."};
+		    "We eat here even when it snows. Cold gingerbread!",
+		    "Try the hockey rink! The Pianta goalies fill the whole goal.",
+		    "The toboggan run is fast! Hold on to your hat!",
+		    "After the toboggan we warm up here with hot cocoa."};
 		static const char* const kPicnicPianta[] = {
-		    "A picnic in the snow! My sandwich froze before I could take a bite.",
-		    "I scored a goal at the ice hockey rink! Well, I fell into it, but it still counts.",
-		    "Have you ridden the toboggan? I went down twice, and the second time on purpose!",
-		    "These tables are the best seats on the mountain. You can watch the whole rink from here."};
+		    "A picnic in the snow! My sandwich froze solid.",
+		    "I scored at the hockey rink! Well, I fell into the goal.",
+		    "I rode the toboggan twice. The second time on purpose!",
+		    "The best seats on the mountain! You can see the rink."};
 		// by the castle once the gnomes are off the roof (a marker "Talk workshop"): glad of that, cross that they are
 		// still in the workshop, glad of the food
 		static const char* const kWorkshopElf[] = {
-		    "Hooray, the gnomes are gone from the roof! But now they're making a mess inside the workshop.",
-		    "They tipped out every box of toy parts. It will take us a week to sort the screws from the sprinkles!",
-		    "At least we won't go hungry. The Piantas brought enough food for a whole year!",
-		    "Santa is going in to look. Please help him clean out the workshop, Mario!"};
+		    "The gnomes are off the roof! Now they wreck the workshop.",
+		    "They tipped out all the toy parts! What a mess!",
+		    "At least the Piantas brought a year's worth of food!",
+		    "Santa went in. Help him clean out the workshop, Mario!"};
 		static const char* const kWorkshopPianta[] = {
-		    "No more snowballs from the roof! I can finally eat in peace.",
-		    "The elves say the gnomes are wrecking the workshop now. Those pests never give up!",
-		    "Well, at least the food is safe. Nobody goes hungry at this table!",
-		    "Pass the shrimp, please. Chasing gnomes is hungry work, even just watching."};
+		    "No more snowballs from the roof! I can eat in peace.",
+		    "Now the gnomes wreck the workshop. Those pests!",
+		    "At least the food is safe. Nobody goes hungry here!",
+		    "Pass the shrimp! Gnome chasing is hungry work."};
 		const char* const kPlaces[] = {"Talk hotel", "Talk picnic", "Talk workshop"};
 		for (int k = 0; k < 3; k++) {
-			SmsObject o = game().find_object(kPlaces[k]);
-			if (!o || !game().object_position(o, &m) ||
-			    (at.x - m.x) * (at.x - m.x) + (at.z - m.z) * (at.z - m.z) > 4500.0f * 4500.0f)
+			bool by = false; // (the marker, or another of the same with a number: "Talk workshop 2" to 4)
+			for (int n = 1; n <= 4 && !by; n++) {
+				char name[32];
+				if (n == 1)
+					snprintf(name, sizeof name, "%s", kPlaces[k]);
+				else
+					snprintf(name, sizeof name, "%s %d", kPlaces[k], n);
+				SmsObject o = game().find_object(name);
+				by = o && game().object_position(o, &m) && (at.x - m.x) * (at.x - m.x) + (at.z - m.z) * (at.z - m.z) <= 4500.0f * 4500.0f;
+			}
+			if (!by)
 				continue;
 			const char* const* lines = k == 2 ? (elf ? kWorkshopElf : kWorkshopPianta) : k ? (elf ? kPicnicElf : kPicnicPianta) : (elf ? kHotelElf : kHotelPianta);
 			int& line = elf ? elfLine : grumpyLine;
@@ -4740,11 +4769,11 @@ struct ChristmasAdditions : sms::Mod {
 				return 0;
 		}
 		static const char* const kElfWorried[] = {
-		    "The gnomes won't let us into the workshop! How will we make the presents?",
-		    "If we make no presents, the children will be so sad on Christmas morning...",
-		    "My teddy bear is half sewn on my bench, and I can't even get to it!",
-		    "Every child should get a present. Please help us, Mario!"};
-		static const char* const kElfHappy[] = {"Back to the workshop! There are so many presents to wrap!",
+		    "The gnomes won't let us work! How will we make presents?",
+		    "No presents? The children will be so sad on Christmas!",
+		    "My teddy bear is half sewn, and I can't get to it!",
+		    "Every child needs a present. Please help us, Mario!"};
+		static const char* const kElfHappy[] = {"So many presents to wrap! Christmas is coming!",
 		                                         "Merry Christmas, Mario! Want to help us paint toy trains?",
 		                                         "The children are going to love this year's presents!"};
 		static const char* const kGrumpy[] = {
@@ -4755,17 +4784,17 @@ struct ChristmasAdditions : sms::Mod {
 		static const char* const kCalm[] = {"Ahh, peace and quiet at last. Pass the surstromming!",
 		                                    "Shrimp, herring and lobster. Now THAT is Christmas!"};
 		// elves sent home from the castle (NPCs named "Home elf N")
-		static const char* const kElfHome[] = {"I miss being in the castle, helping Santa wrap the presents...",
-		                                        "The gnomes chased us all out of the workshop. Please help us, Mario!",
-		                                        "My workbench is up there, and my half-painted rocking horse too.",
-		                                        "It's cosy by the fire, but I'd rather be making toys for the children."};
+		static const char* const kElfHome[] = {"I miss the castle, helping Santa wrap the presents...",
+		                                        "The gnomes chased us all out. Please help us, Mario!",
+		                                        "My workbench is up there, and my half-painted horse.",
+		                                        "It's cosy by the fire, but I'd rather be making toys."};
 		// an elf talking through the gap in a barricaded door (an NPC named "Door elf N"): the elves hiding from the gnomes
 		static const char* const kElfDoor[] = {
-		    "Mario? Is that you? Shh! We nailed the door shut to keep the gnomes out!",
-		    "They broke the stairs, threw Mrs. Claus's cookies everywhere and tore Santa's sack open!",
-		    "All of us elves are hiding in here. We're too scared to come out!",
-		    "Please chase the gnomes out of the workshop. Then we'll take the boards down!"};
-		const bool g = gnomesHere();
+		    "Mario? Shh! We nailed the door shut on the gnomes!",
+		    "They broke the stairs and tore Santa's sack open!",
+		    "All us elves are hiding in here. We're too scared!",
+		    "Chase the gnomes out, then we'll take the boards down!"};
+		const bool g = talkGnomes();
 		if (elf && door) {
 			int& at = elfLine;
 			if (start)
@@ -4798,7 +4827,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (!d)
 			return 0;
 		static const char* const kDoes[] = {"nuzzles your cap and snorts happily.", "sniffs your pockets for carrots.",
-		                                    "stamps a hoof. It is resting for the big flight on Christmas Eve.",
+		                                    "stamps a hoof. It rests for Christmas Eve.",
 		                                    "gives you a friendly lick!", "shakes its antlers and the snow flies off them."};
 		const int kCount = (int)(sizeof kDoes / sizeof kDoes[0]);
 		if (start)
@@ -10775,7 +10804,7 @@ struct ChristmasAdditions : sms::Mod {
 			static const char* const kLines[] = {
 			    "Ho ho ho! Merry Christmas, Mario!", "Have you been good this year? I have a feeling you have!",
 			    "Those presents are all for you. Go on, grab them!",
-			    "The gingerbread men are a little naughty this year. Spray them and they melt!",
+			    "The gingerbread men are naughty. Spray them and they melt!",
 			    "Mind the baubles, they go off with a bang!",
 			    "Rudolph is a good friend of yours, isn't he? Ho ho ho!"};
 			const int kCount = (int)(sizeof kLines / sizeof kLines[0]);
@@ -10841,11 +10870,11 @@ struct ChristmasAdditions : sms::Mod {
 			// with the gnomes in the workshop (a marker "Talk workshop"), he asks Mario's help to clean it out
 			static const char* const kWorkshopLines[] = {
 			    "Mario, you did it! The gnomes are off the roof. Ho ho ho!",
-			    "But they ran into my workshop, and now they are turning it upside down!",
-			    "Please help me clean out the workshop, so my elves can get back to work!",
-			    "Christmas Eve is coming fast. I'm counting on you, Mario!"};
+			    "But now they're turning my workshop upside down!",
+			    "Help me clean out the workshop, so my elves can work!",
+			    "Christmas Eve is coming. I'm counting on you, Mario!"};
 			// (the marker first: in Santa's Workshop the gnomes are there too, inside it)
-			const bool workshop = game().find_object("Talk workshop") != 0, gnomes = !workshop && gnomesHere();
+			const bool workshop = game().find_object("Talk workshop") != 0, gnomes = !workshop && talkGnomes();
 			const int count = gnomes || workshop ? 4 : kCount;
 			if (e.what == SMS_TALK_START) // each talk his next line
 				santaLine = (santaLine + 1) % count;
