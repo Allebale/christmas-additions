@@ -7130,7 +7130,7 @@ struct ChristmasAdditions : sms::Mod {
 	int hkHatLogs = 0;
 	SmsObject hkGoalieObj[2] = {0, 0}; // the goalies: Piantas the level puts ("Goalie 1", the elves'; "Goalie 2")
 	double hkClockT = -1;
-	static const int kHkW = 450; // a goal's mouth: half its width
+	static const int kHkW = 350; // a goal's mouth: half its width (narrower, Dec 12: the level's goals made so too)
 	// the game's own sounds for hockey (MSound's ids)
 	static const uint32_t kSndShot = 0x1818, kSndSlap = 0x181A, kSndBoards = 0x384E, kSndPost = 0x193A, kSndGoal = 0x3809, kSndGo = 0x4851,
 	                      kSndTackle = 0x180E, kSndCheck = 0x195A, kSndHurry = 0x4036, kSndWin = 0x484D, kSndLose = 0x484B, kSndPeriod = 0x484A;
@@ -7498,7 +7498,7 @@ struct ChristmasAdditions : sms::Mod {
 	// (Dec 12: five now, Very easy to Very hard; Normal what Hard was, Very easy what Easy was; past Hard the same steps on)
 	float hkD(float easy, float normal, float hard) const
 	{
-		const int d = config().get_int(handle(), "hockey_difficulty", 2);
+		const int d = config().get_int(handle(), "hockey_difficulty", 4);
 		if (d <= 2)
 			return d <= 0 ? easy : d == 1 ? normal : hard;
 		const int k = d - 2; // Hard 1 step on, Very hard 2
@@ -8221,6 +8221,44 @@ struct ChristmasAdditions : sms::Mod {
 		toyFrame(m, base, h.yaw, swing, v(10, 100, 24), roll), draw(mStick, m);
 		h.yaw = yawWas;
 	}
+	// the puck off the screen (Allebale, Dec 12): an arrow at the screen's edge, pointing to it
+	void hkPuckArrow(const SmsDrawApi* dr, float cw, float ch)
+	{
+		if (!dr->triangle || !SMS_API_HAS(&api(), camera) || !api().camera->get || api().camera->size < offsetof(SmsCameraApi, world_to_canvas) + sizeof(void*) ||
+		    !api().camera->world_to_canvas)
+			return;
+		SmsCamera cam;
+		memset(&cam, 0, sizeof cam);
+		cam.size = sizeof cam;
+		if (!api().camera->get(&cam) || !cam.valid)
+			return;
+		const SmsVec3 pk = {hkPuck.x, hkIce + 10, hkPuck.z};
+		float sx = 0, sy = 0;
+		const float edge = 46;
+		const bool front = api().camera->world_to_canvas(&pk, &sx, &sy, nullptr) != 0;
+		if (front && sx > edge && sx < cw - edge && sy > edge && sy < ch - edge)
+			return; // on the screen
+		// which way: the puck as the camera sees it, across and up (right behind it too)
+		const float xc = cam.view[0][0] * pk.x + cam.view[0][1] * pk.y + cam.view[0][2] * pk.z + cam.view[0][3];
+		const float yc = cam.view[1][0] * pk.x + cam.view[1][1] * pk.y + cam.view[1][2] * pk.z + cam.view[1][3];
+		float dx = front ? sx - cw / 2 : xc, dy = front ? sy - ch / 2 : -yc;
+		const float l = sqrtf(dx * dx + dy * dy);
+		if (l < 0.001f)
+			return;
+		dx /= l, dy /= l;
+		const float t = fminf(fabsf(dx) > 0.001f ? (cw / 2 - edge) / fabsf(dx) : 1e9f, fabsf(dy) > 0.001f ? (ch / 2 - edge) / fabsf(dy) : 1e9f);
+		const float ax = cw / 2 + dx * t, ay = ch / 2 + dy * t;
+		const float px = -dy, py = dx; // across the arrow
+		const float pulse = 1 + 0.12f * sinf((float)now * 8);
+		for (int k = 0; k < 2; k++) { // a dark edge, then the yellow
+			const float z = (k ? 22.0f : 28.0f) * pulse, b = k ? 0 : 4;
+			const float tipx = ax + dx * (z * 0.6f + b), tipy = ay + dy * (z * 0.6f + b), backx = ax - dx * z * 0.6f, backy = ay - dy * z * 0.6f;
+			dr->triangle(tipx, tipy, backx + px * z * 0.55f, backy + py * z * 0.55f, backx - px * z * 0.55f, backy - py * z * 0.55f,
+			             k ? SMS_RGBA(255, 220, 40, 245) : SMS_RGBA(20, 20, 24, 220));
+		}
+		if (dr->circle) // the puck under it
+			dr->circle(ax - dx * 22, ay - dy * 22, 7 * pulse, SMS_RGBA(20, 20, 24, 235));
+	}
 	void hockeyHud()
 	{
 		if (!hockeyHere || !SMS_API_HAS(&api(), draw) || (hkState != 1 && hkMsgT <= 0))
@@ -8243,6 +8281,7 @@ struct ChristmasAdditions : sms::Mod {
 				dr->rect(bx - 2, by - 2, bw + 4, 12, SMS_RGBA(0, 0, 0, 160));
 				dr->rect(bx, by, bw * fmaxf(0, fminf(1, f)), 8, hkBoostCool > 0 ? SMS_RGBA(150, 150, 150, 220) : SMS_RGBA(90, 200, 255, 240));
 			}
+			hkPuckArrow(dr, cw, ch);
 		}
 		if (hkMsgT > 0)
 			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, hkMsg);
@@ -10397,7 +10436,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
-		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 2);
+		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 4); // (Very hard the default: Allebale)
 		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
 		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
 		optionBool("toys", "Toys come alive and the toy factory's machines run where a level puts them", true);
