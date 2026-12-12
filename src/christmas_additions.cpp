@@ -3146,11 +3146,11 @@ struct ChristmasAdditions : sms::Mod {
 	// little with the stick. The game stops it at once (its snowy slopes' friction); while it goes on here, the game
 	// asking to end it (CATCH to CATCH_LOST) is turned down (SMS_EV_PLAYER_STATUS) and he is moved by the mod.
 	static const uint32_t kCatch = 0x800456, kCatchLost = 0x386;
-	struct SnowSlide { bool on = false, started = false; float speed = 0, dir = 0; V was = {0, 0, 0}; } slide;
-	bool snowUnder(const SmsVec3& at, float* floorY)
+	struct SnowSlide { bool on = false, started = false; float vx = 0, vz = 0, dir = 0, still = 0; V was = {0, 0, 0}, last = {0, 0, 0}; } slide;
+	bool snowUnder(const SmsVec3& at, float* floorY, float over = 60)
 	{
 		SmsVec3 probe = at;
-		probe.y += 60;
+		probe.y += over;
 		SmsGround g;
 		memset(&g, 0, sizeof g);
 		g.size = sizeof g;
@@ -3160,6 +3160,20 @@ struct ChristmasAdditions : sms::Mod {
 			*floorY = g.floor;
 		const uint32_t t = g.floor_type & 0x0FFF;
 		return (t == 0 || t == 2) && !g.water && g.roof > at.y + 2500;
+	}
+	// the snow's fall (height lost a unit along x and along z) round a point, from its height 50 each side
+	// (looked for from well over it, so up a steep slope too); false where it is not all snow
+	bool snowFall(const V& at, float& gx, float& gz)
+	{
+		float h[4];
+		static const float kOff[4][2] = {{50, 0}, {-50, 0}, {0, 50}, {0, -50}};
+		for (int k = 0; k < 4; k++) {
+			const SmsVec3 q = {at.x + kOff[k][0], at.y, at.z + kOff[k][1]};
+			if (!snowUnder(q, &h[k], 220) || fabsf(h[k] - at.y) > 200)
+				return false;
+		}
+		gx = (h[1] - h[0]) / 100.0f, gz = (h[3] - h[2]) / 100.0f;
+		return true;
 	}
 	void snowSlide(float dt)
 	{
@@ -3172,58 +3186,81 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		}
 		const V at = v(m.position.x, m.position.y, m.position.z);
-		if (!slide.started) { // just down on his belly: off at the speed he came down at
-			slide.started = true, slide.on = true, slide.was = at;
-			slide.speed = sqrtf(m.velocity.x * m.velocity.x + m.velocity.z * m.velocity.z) * 30.0f;
-			if (slide.speed < fabsf(m.forward_speed) * 30.0f)
-				slide.speed = fabsf(m.forward_speed) * 30.0f;
+		if (!slide.started) { // just down on his belly: off at the speed he came down at, the way he faces
+			slide.started = true, slide.on = true, slide.was = slide.last = at, slide.still = 0;
+			float sp = sqrtf(m.velocity.x * m.velocity.x + m.velocity.z * m.velocity.z) * 30.0f;
+			if (sp < fabsf(m.forward_speed) * 30.0f)
+				sp = fabsf(m.forward_speed) * 30.0f;
 			slide.dir = m.yaw / 57.29578f;
+			slide.vx = sinf(slide.dir) * sp, slide.vz = cosf(slide.dir) * sp;
 			return;
 		}
-		// slowing gently; down a slope faster, up one slower (the snow's height a little ahead and behind)
-		float yA = 0, yB = 0;
-		const SmsVec3 ahead = {at.x + sinf(slide.dir) * 40, at.y + 40, at.z + cosf(slide.dir) * 40}, behind = {at.x - sinf(slide.dir) * 40, at.y + 40, at.z - cosf(slide.dir) * 40};
-		float slope = 0;
-		if (snowUnder(ahead, &yA) && snowUnder(behind, &yB) && fabsf(yA - yB) < 70)
-			slope = (yB - yA) / 80.0f; // the fall over the way, a sine near enough
-		slide.speed += (2200.0f * slope - slide.speed * 0.55f) * dt;
-		if (slide.speed > 2400)
-			slide.speed = 2400;
+		// downhill pulls (the way the snow falls, Allebale, Dec 12: "stuck sliding" on a hill: only the slope along
+		// the way he went counted, none on a steep one), friction slows it gently
+		float gx = 0, gz = 0;
+		if (snowFall(at, gx, gz)) {
+			const float g = sqrtf(gx * gx + gz * gz);
+			const float sine = g / sqrtf(1 + g * g); // the slope's sine
+			if (g > 0.001f)
+				slide.vx += 2600.0f * sine * gx / g * dt, slide.vz += 2600.0f * sine * gz / g * dt;
+		}
+		float sp = sqrtf(slide.vx * slide.vx + slide.vz * slide.vz);
+		const float slow = fmaxf(0.0f, 1.0f - 0.55f * dt);
+		slide.vx *= slow, slide.vz *= slow, sp *= slow;
+		if (sp > 2400)
+			slide.vx *= 2400 / sp, slide.vz *= 2400 / sp, sp = 2400;
 		// the stick turns it a little
-		if (m.intended_speed > 0.2f && m.size >= offsetof(SmsPlayer, intended_speed) + sizeof(float)) {
-			float d = m.intended_yaw / 57.29578f - slide.dir;
+		if (sp > 1 && m.intended_speed > 0.2f && m.size >= offsetof(SmsPlayer, intended_speed) + sizeof(float)) {
+			const float dir = atan2f(slide.vx, slide.vz);
+			float d = m.intended_yaw / 57.29578f - dir;
 			while (d > kPi) d -= 2 * kPi;
 			while (d < -kPi) d += 2 * kPi;
-			if (fabsf(d) < 2.0f)
-				slide.dir += d * fminf(1.0f, dt * 1.6f * m.intended_speed);
+			if (fabsf(d) < 2.0f) {
+				const float nd = dir + d * fminf(1.0f, dt * 1.6f * m.intended_speed);
+				slide.vx = sinf(nd) * sp, slide.vz = cosf(nd) * sp;
+			}
 		}
-		if (slide.speed < 140) { // stopped: he gets up (the game's own, let through now)
+		if (sp > 1)
+			slide.dir = atan2f(slide.vx, slide.vz);
+		// stopped (or held in place a while): he gets up (the game's own, let through now)
+		const float movedSq = (at.x - slide.last.x) * (at.x - slide.last.x) + (at.y - slide.last.y) * (at.y - slide.last.y) + (at.z - slide.last.z) * (at.z - slide.last.z);
+		slide.still = movedSq < 4.0f ? slide.still + dt : 0;
+		slide.last = at;
+		if (sp < 140 || slide.still > 0.6f) {
 			slide.on = false, slide.was = at;
 			return;
 		}
 		slide.on = true;
 		// where he should be now, kept out of walls (a wall stops it)
 		float x = at.x, z = at.z;
+		const float ux = slide.vx / sp, uz = slide.vz / sp;
 		// (less what the game moved him itself this time, while its own slide still goes)
-		const float gameMoved = (at.x - slide.was.x) * sinf(slide.dir) + (at.z - slide.was.z) * cosf(slide.dir);
-		const float step = fmaxf(0.0f, slide.speed * dt - fmaxf(0.0f, gameMoved));
+		const float gameMoved = (at.x - slide.was.x) * ux + (at.z - slide.was.z) * uz;
+		const float step = fmaxf(0.0f, sp * dt - fmaxf(0.0f, gameMoved));
 		const int n = step > 18 ? (int)(step / 18) + 1 : 1;
 		for (int k = 0; k < n; k++) {
-			float nx = x + sinf(slide.dir) * step / n, nz = z + cosf(slide.dir) * step / n;
+			float nx = x + ux * step / n, nz = z + uz * step / n;
 			if (game().size >= offsetof(SmsGameApi, out_of_walls) + sizeof(void*) && game().out_of_walls) {
-				const SmsVec3 w = {nx, at.y + 40, nz};
+				const SmsVec3 w = {nx, at.y + 60, nz};
 				SmsVec3 out, nrm;
 				if (game().out_of_walls(&w, 50.0f, &out, &nrm)) {
-					slide.speed *= 0.3f, nx = out.x, nz = out.z;
-					x = nx, z = nz;
+					// along the wall: what goes into it lost
+					const float l = sqrtf(nrm.x * nrm.x + nrm.z * nrm.z);
+					if (l > 0.01f) {
+						const float wx = nrm.x / l, wz = nrm.z / l, into = slide.vx * wx + slide.vz * wz;
+						if (into < 0)
+							slide.vx -= into * wx, slide.vz -= into * wz;
+					}
+					slide.vx *= 0.7f, slide.vz *= 0.7f;
+					x = out.x, z = out.z;
 					break;
 				}
 			}
 			x = nx, z = nz;
 		}
 		float fy = at.y;
-		const SmsVec3 there = {x, at.y + 60, z};
-		if (!snowUnder(there, &fy) || fy < at.y - 120) { // an edge: off it, as the game would
+		const SmsVec3 there = {x, at.y, z};
+		if (!snowUnder(there, &fy, 220) || fy > at.y + 160 || fy < at.y - 120 - step * 2.0f) { // an edge (or a step up): off it, as the game would
 			slide.on = false;
 			return;
 		}
@@ -3232,8 +3269,8 @@ struct ChristmasAdditions : sms::Mod {
 		if (player().set_yaw)
 			player().set_yaw(slide.dir * 57.29578f);
 		if (stepsOnFor(m) && frand(slideSeed) < 12 * dt) // snow sprayed up behind him
-			addPuff(v(at.x - sinf(slide.dir) * 60, fy + 10, at.z - cosf(slide.dir) * 60), 18);
-		slide.was = at;
+			addPuff(v(at.x - ux * 60, fy + 10, at.z - uz * 60), 18);
+		slide.was = v(x, fy, z);
 	}
 	unsigned slideSeed = 5;
 	bool stepsOnFor(const SmsPlayer&) { return config().get_int(handle(), "snow_steps", 1) != 0; }
@@ -4565,7 +4602,9 @@ struct ChristmasAdditions : sms::Mod {
 			V right, u, fwd;
 			deerFrame(s.yaw, 0, right, u, fwd);
 			const float m[3][4] = {{right.x, 0, fwd.x, s.at.x}, {0, 1, 0, s.at.y}, {right.z, 0, fwd.z, s.at.z}};
-			draw(sleighMesh[s.kind], m);
+			// looked for over its own hidden solid shape, which holds the foot (the rays hit it from outside)
+			if (sleighMesh[s.kind] && !tooFar(s.at.x, s.at.z) && !unseen(s.at.x, s.at.y + 1150, s.at.z))
+				api().models->draw(sleighMesh[s.kind], SMS_FRAME_WORLD, 0, m);
 		}
 	}
 

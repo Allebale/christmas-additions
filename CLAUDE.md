@@ -50,7 +50,8 @@ Next, in order:
   Under the "santa" option. Christmas Mountain's stable has 6 (the generator's blocky ones gone).
 - **Elves, the sleigh, gnome talk** (Nov 28): NPCs named "Elf N" / "Sitting elf N" (seat at kElfSeat 46) drawn
   as Mario-sized elves (odd green, even red; body and head models), invisible coins "Sleigh" / "Tipped sleigh"
-  drawn as Santa's sleigh (tipped: on its side, sack and presents spilled); no collision. While a stage has "Gnome N"
+  drawn as Santa's sleigh (tipped: on its side, sack and presents spilled); no collision (the level's hidden ground holds it:
+  its unseen() check made 1150 over the foot, Dec 12, as the rays hit that from outside and it was not drawn). While a stage has "Gnome N"
   markers, Santa asks Mario to chase the gnomes off the roof, elves worry, NPCs named "Grumpy Pianta N" complain
   (their lines replaced). All under the "santa" option. Mesh has an optional frame (xf) for turned pieces.
   Christmas Mountain episode 1: tipped sleigh, Santa in the stable, elves and Piantas at the awnings,
@@ -141,7 +142,8 @@ Next, in order:
 
 - **Dec 11, later** (Allebale): sliding on snow (snowSlide: in a Snowy ground or Snowfall level, the belly slide (CATCH) on open
   snow, ground type 0 or 2, goes on, slowing gently (0.55 a second), faster downhill, steered by the stick; CATCH to
-  CATCH_LOST cancelled in SMS_EV_PLAYER_STATUS meanwhile. The game's snowy slopes (type 2) use SlipParam45's friction: no
+  CATCH_LOST cancelled in SMS_EV_PLAYER_STATUS meanwhile; Dec 12: a 2D velocity pulled down the snow's fall (snowFall, heights 50 round him
+  looked for from 220 over), so he slides down hills, gets up when held still 0.6 s (he was stuck on a hill). The game's snowy slopes (type 2) use SlipParam45's friction: no
   slide at all). Gnomes posed smoothly (gnomePose: gait eased, waddle, lean, breathing, a wound-up throw). Hockey sounds made
   in the mod (hkMake: whistle on the drop and goals, buzzer at a period's end, goal horn for the elves, organ "charge!" at
   periods' starts, the goalie's pads, a crack as the stick hits the puck; the skates' hiss and scrapes taken out again: "maracas").

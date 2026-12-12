@@ -11,9 +11,9 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Santa**: an NPC named Santa becomes Santa. He turns to Mario, waves, and says his lines in the game's text balloon.
 - **Reindeer**: NPCs named Reindeer Dasher, Dancer and the others are reindeer that breathe, look about, graze, flick their tails and turn to Mario.
 - **Elves**: NPCs named Elf N, Sitting elf N or Home elf N are Mario-sized elves, standing, sitting on a seat, or at home missing the castle.
-- **Santa's sleigh**: markers named Sleigh, or Tipped sleigh (on its side, presents spilled).
+- **Santa's sleigh**: markers named Sleigh, or Tipped sleigh (on its side, presents spilled). It no longer disappears where the level gives it collision.
 - **Gnomes**: markers named Gnome N are gnomes (walking, waddling and throwing smoothly) that throw snowballs at Mario from afar, run when he comes close, and once soaked half through grab him and throw him. While gnomes are about, Santa, the elves and Piantas named Grumpy Pianta N talk about them.
-- **Sliding on snow**: in snowy levels, Mario's belly slide after a dive goes on over the snow, faster downhill, and he can steer it a little.
+- **Sliding on snow**: in snowy levels, Mario's belly slide after a dive goes on over the snow, slides down hills by itself, and he can steer it a little.
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
 
 **Santa's Workshop** (Christmas Mountain's workshop has them)
