@@ -1,4 +1,4 @@
-## Christmas Additions 1.9.0
+## Christmas Additions 1.10.0
 
 Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowman-enemy game).
 

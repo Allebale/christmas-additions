@@ -20,7 +20,11 @@
 // Without api->parts the mod does nothing and says so in the log.
 #include <sms_mod.hpp>
 #include "teleports.h"
+#ifdef _MSC_VER
+#include <io.h>
+#else
 #include <dirent.h>
+#endif
 #include <map>
 #include "npc_draw_distance.h"
 #include "hazard_pictures.h"
@@ -5096,14 +5100,26 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		std::vector<std::string> out;
 		const std::string dir = std::string(api().core->mod_dir(handle())) + "/music";
+		const auto take = [&out](const std::string& n) {
+			if (n.size() > 4 && n.compare(n.size() - 4, 4, ".ogg") == 0 && n != "christmas.ogg")
+				out.push_back(n.substr(0, n.size() - 4));
+		};
+#ifdef _MSC_VER // (MSVC has no dirent.h)
+		_finddata_t fd;
+		const intptr_t h = _findfirst((dir + "/*.ogg").c_str(), &fd);
+		if (h != -1) {
+			do
+				take(fd.name);
+			while (_findnext(h, &fd) == 0);
+			_findclose(h);
+		}
+#else
 		if (DIR* d = opendir(dir.c_str())) {
-			while (dirent* e = readdir(d)) {
-				const std::string n = e->d_name;
-				if (n.size() > 4 && n.compare(n.size() - 4, 4, ".ogg") == 0 && n != "christmas.ogg")
-					out.push_back(n.substr(0, n.size() - 4));
-			}
+			while (dirent* e = readdir(d))
+				take(e->d_name);
 			closedir(d);
 		}
+#endif
 		return out;
 	}
 	void zonesLook()
