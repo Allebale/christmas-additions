@@ -17,6 +17,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Icy ground**: in a level with an object named Icy ground, the World editor's Ice ground is slippery and Mario glides on it.
 
 **Santa's Workshop** (Christmas Mountain's workshop has them)
+- **Fireplace fire**: markers named Fireplace fire N are fireplaces with a flickering, swaying fire, glowing embers and sparks.
 - **Magic trees** grow from their stumps tier by tier, then an elf with an axe chops them down: chips fly, the tree creaks and falls, and magic floats its log onto the belt.
 - **Candy machine**: markers named Candy machine N are candy machines that send candy canes, lollipops, wrapped sweets and gumdrops up a chute onto the belt they face.
 - **Workshop music**: a 1930s cartoon orchestra tune (made with AI) plays in Santa's Workshop, through the level's Music workshop markers.

@@ -153,6 +153,10 @@ Next, in order:
   have it; lunge-tackle the carrier (and now and then an elf or Mario near them) (h.lunge, lungeAt). Santa's Workshop's front door shut in episode 2 (its open
   leaves a piece of their own, eps 0,2-5; swung shut, ep 1; /tmp/sw/door.py on the level Allebale sent).
 
+- **Fireplace fire** (Dec 12): invisible coins "Fireplace fire N" (turned as the hearth faces) burn a fire of the mod's own
+  (hearthsTick, draw_triangles each frame: embers breathing, 7 flame tongues in two layers swaying and flickering, sparks),
+  600 wide, hurting as a campfire. Santa's bedroom has one (the level's still flame taken out).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

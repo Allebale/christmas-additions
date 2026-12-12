@@ -10233,6 +10233,106 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// A fireplace's fire (Allebale, Dec 12: Santa's bedroom): where a level puts an invisible coin named "Fireplace fire N",
+	// turned as the hearth faces (its front the coin's turn), a fire of the mod's own burns: a glowing bed of embers,
+	// flames licking up in two layers (orange round a yellow heart, red tips) that sway, flicker and grow and shrink
+	// each on its own, and sparks rising; 600 wide (the coin's scale x times), hurting Mario in it as a campfire does
+	struct Hearth { V at; float yaw, w; };
+	std::vector<Hearth> hearths;
+	int hearthLooks = 0;
+	std::vector<SmsCorner> hearthTris;
+	static void hearthTri(std::vector<SmsCorner>& out, V a, V b, V c, Rgb ca, Rgb cb, Rgb cc)
+	{
+		const V p[3] = {a, b, c};
+		const Rgb q[3] = {ca, cb, cc};
+		for (int i = 0; i < 3; i++) {
+			SmsCorner k;
+			k.x = p[i].x, k.y = p[i].y, k.z = p[i].z, k.r = q[i].r, k.g = q[i].g, k.b = q[i].b, k.a = 255;
+			out.push_back(k);
+		}
+	}
+	void hearthsTick(const SmsPlayer& p)
+	{
+		if (!game().find_object || !game().object_position)
+			return;
+		if (hearths.empty() && hearthLooks < 8) {
+			hearthLooks++;
+			for (int i = 1; i < 16; i++) {
+				char name[32];
+				snprintf(name, sizeof name, "Fireplace fire %d", i);
+				SmsObject o = game().find_object(name);
+				SmsVec3 at;
+				if (!o || !game().object_position(o, &at))
+					continue;
+				Hearth h;
+				h.at = v(at.x, at.y, at.z), h.yaw = objectYaw(h.at) * kPi / 180, h.w = 600;
+				hearths.push_back(h);
+			}
+			if (!hearths.empty())
+				hearthLooks = 99, info("%d fireplaces burn here", (int)hearths.size());
+		}
+		if (hearths.empty() || !SMS_API_HAS(&api(), models) || !api().models->draw_triangles)
+			return;
+		const double t = api().core->time();
+		hearthTris.clear();
+		for (size_t i = 0; i < hearths.size(); i++) {
+			const Hearth& h = hearths[i];
+			// in it: burnt (a point, and not again for a second)
+			const float rx = p.position.x - h.at.x, rz = p.position.z - h.at.z;
+			const float along = cosf(h.yaw) * rx - sinf(h.yaw) * rz, across = sinf(h.yaw) * rx + cosf(h.yaw) * rz;
+			if (fabsf(along) < h.w * 0.5f && fabsf(across) < 120 && p.position.y < h.at.y + 260 && p.position.y > h.at.y - 60 && t > fireHurt &&
+			    player().size >= offsetof(SmsPlayerApi, hurt) + sizeof(void*) && player().hurt && !p.invincible)
+				player().hurt(1), fireHurt = t + 1.0;
+			if (tooFar(h.at.x, h.at.z))
+				continue;
+			// its frame: x along the hearth, z out of it
+			const V ax = v(cosf(h.yaw), 0, -sinf(h.yaw)), az = v(sinf(h.yaw), 0, cosf(h.yaw));
+			auto at = [&](float x, float y, float z) { return add(h.at, add(add(mul(ax, x), v(0, y, 0)), mul(az, z))); };
+			// the embers: a low glowing bed, its glow breathing
+			const float glow = 0.8f + 0.2f * sinf((float)t * 3.1f) * sinf((float)t * 1.7f + 1);
+			const Rgb ember = {(uint8_t)(255 * glow), (uint8_t)(90 * glow), (uint8_t)(20 * glow)}, emberDark = {(uint8_t)(150 * glow), (uint8_t)(30 * glow), 10};
+			const float hw = h.w * 0.5f;
+			for (int k = 0; k < 6; k++) {
+				const float x0 = -hw + h.w * k / 6.0f, x1 = -hw + h.w * (k + 1) / 6.0f, top = 18 + 10 * sinf((float)t * 2.3f + k * 1.9f);
+				hearthTri(hearthTris, at(x0, 2, -70), at(x1, 2, -70), at((x0 + x1) / 2, top, 0), emberDark, emberDark, ember);
+				hearthTri(hearthTris, at(x1, 2, 70), at(x0, 2, 70), at((x0 + x1) / 2, top, 0), emberDark, emberDark, ember);
+				hearthTri(hearthTris, at(x0, 2, 70), at(x0, 2, -70), at((x0 + x1) / 2, top, 0), emberDark, emberDark, ember);
+				hearthTri(hearthTris, at(x1, 2, -70), at(x1, 2, 70), at((x0 + x1) / 2, top, 0), emberDark, emberDark, ember);
+			}
+			// the flames: each a tongue of four faces round its middle, swaying, its height flickering
+			const int n = 7;
+			for (int layer = 0; layer < 2; layer++) {
+				const float sc = layer ? 0.55f : 1.0f;
+				const Rgb base = layer ? Rgb{255, 240, 140} : Rgb{255, 150, 30}, tip = layer ? Rgb{255, 200, 60} : Rgb{220, 40, 10};
+				for (int k = 0; k < n; k++) {
+					const float ph = k * 2.39f + layer * 0.7f;
+					const float x = -hw * 0.8f + h.w * 0.8f * (k + 0.5f) / n + 18 * sinf((float)t * 1.3f + ph);
+					const float hgt = sc * (170 + 60 * sinf((float)t * 7.1f + ph) * sinf((float)t * 3.3f + ph * 1.7f) + 40 * sinf((float)t * 11.0f + ph * 2.3f)) *
+					                  (1.0f - 0.35f * fabsf((k + 0.5f) / n - 0.5f) * 2);
+					const float wid = sc * h.w * 0.8f / n * 0.75f, dep = sc * 45;
+					const float sx = 25 * sinf((float)t * 4.0f + ph), sz = 12 * sinf((float)t * 3.0f + ph * 0.5f);
+					const V tp = at(x + sx, 10 + hgt, sz);
+					const V c[4] = {at(x - wid, 10, 0), at(x, 10, dep), at(x + wid, 10, 0), at(x, 10, -dep)};
+					for (int e = 0; e < 4; e++) {
+						const V a = c[e], b = c[(e + 1) % 4];
+						hearthTri(hearthTris, a, b, tp, base, base, tip);
+						hearthTri(hearthTris, b, a, tp, base, base, tip); // (both sides)
+					}
+				}
+			}
+			// sparks: little bright flecks rising and going out
+			for (int k = 0; k < 6; k++) {
+				const float life = fmodf((float)t * 0.7f + k * 0.37f, 1.0f), x = -hw * 0.6f + h.w * 0.6f * fmodf(k * 0.618f, 1.0f) + 30 * sinf((float)t * 2 + k);
+				const V s0 = at(x, 60 + life * 380, 10 * sinf(k + (float)t)), up = v(0, 8, 0), side = mul(ax, 5);
+				const Rgb sp = {255, (uint8_t)(220 - 120 * life), (uint8_t)(80 - 60 * life)};
+				hearthTri(hearthTris, sub(s0, side), add(s0, side), add(s0, up), sp, sp, sp);
+				hearthTri(hearthTris, add(s0, side), sub(s0, side), add(s0, up), sp, sp, sp);
+			}
+		}
+		if (!hearthTris.empty())
+			api().models->draw_triangles(&hearthTris[0], (int)hearthTris.size());
+	}
+
 	// Mario gets up faster ("quick_get_up", On): knocked flat (on his back or front, however long the game's own lying
 	// there would be), he takes the game's short knock-down instead, a stagger to the ground and straight back up
 	void quickGetUp(const SmsPlayer& p)
@@ -10302,6 +10402,7 @@ struct ChristmasAdditions : sms::Mod {
 		quickGetUp(p);
 		floesTick(p);
 		firesTick(p);
+		hearthsTick(p);
 		hazardsTick(p);
 		bricksTick(p);
 		static SmsObject found[160];
