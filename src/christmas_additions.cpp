@@ -4489,18 +4489,18 @@ struct ChristmasAdditions : sms::Mod {
 				wrapped.push_back(w);
 				// its own model red: the box found by where it is
 				SmsVec3 mid = {oi.position.x, oi.position.y + 100, oi.position.z};
-				SmsObject near[8];
-				const int k = api().actor->near ? api().actor->near(&mid, 160, 0, near, 8) : 0;
+				SmsObject around[8];
+				const int k = api().actor->near ? api().actor->near(&mid, 160, 0, around, 8) : 0;
 				for (int j = 0; j < k && j < 8; j++) {
-					if (game().object_type && game().object_type(near[j]) != oi.type)
+					if (game().object_type && game().object_type(around[j]) != oi.type)
 						continue;
 					bool done = false;
 					for (size_t q = 0; q < tintedBoxes.size(); q++)
-						done |= tintedBoxes[q] == near[j];
+						done |= tintedBoxes[q] == around[j];
 					if (!done && parts && parts->tint) {
 						const SmsColor red = SMS_RGBA(205, 40, 50, 255);
-						parts->tint(near[j], "_mat1", red);
-						tintedBoxes.push_back(near[j]);
+						parts->tint(around[j], "_mat1", red);
+						tintedBoxes.push_back(around[j]);
 					}
 				}
 			}
@@ -7536,6 +7536,28 @@ struct ChristmasAdditions : sms::Mod {
 			if (!hkBtnX)
 				hkCharge = 0;
 			(void)shootNow;
+			// X with the puck: a pass (as NHL 94's), to the elf most the way he faces, led a little; held B as it reaches him
+			// and the elf shoots it first time near their goal (a one-timer)
+			if (hkPressTackle && live && hkOwner == -2 && marioOnIce) {
+				int best = -1;
+				float bestScore = -1e9f;
+				for (size_t i = 0; i < hp.size(); i++) {
+					if (hp[i].team != 0 || hp[i].goalie || hp[i].down > 0)
+						continue;
+					const V d = sub(hp[i].at, mario);
+					const float dd = sqrtf(d.x * d.x + d.z * d.z) + 0.01f, c = (d.x * mfwd.x + d.z * mfwd.z) / dd;
+					const float score = c * 1000 - dd * 0.15f;
+					if (score > bestScore)
+						bestScore = score, best = (int)i;
+				}
+				if (best >= 0) {
+					const HPlayer& t = hp[best];
+					const V aim = add(t.at, mul(t.vel, 0.3f)), d = sub(aim, hkPuck);
+					hkShootPuck(d, fminf(2800, 1500 + 0.5f * sqrtf(d.x * d.x + d.z * d.z)), -2), hkMarioCool = 0.35f;
+					hkSwing = 0.2f, hkSwingPower = 0.2f;
+				}
+				hkPressTackle = false;
+			}
 			// X: a tackle (back, Allebale, Dec 11): a lunge ahead; a soldier in front of him taken down, spinning round
 			if (hkPressTackle && live && hkTackleCool <= 0 && marioOnIce && hkMarioDown <= 0) {
 				hkLunge = 0.25f, hkTackleCool = 1.4f, sound(0x3867, mario);
@@ -7616,7 +7638,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (hkPause > 0) {
 				hkPause -= dt;
 				if (hkPause <= 0) // the faceoff: the puck drops after a moment no one knows
-					hkFo = 1, hkFoT = 2.4f, hkFoCount = 0, hkMsg = "Faceoff: press B on Go!", hkMsgT = 3;
+					hkFo = 1, hkFoT = 1.5f, hkFoCount = 0, hkMsg = "Faceoff: press B on Go!", hkMsgT = 3;
 			} else if (hkFo) {
 				// X as it drops wins it (near the dot); too early, or slower than their centre, it's theirs
 				const float dx = mario.x - hkC.x, dz = mario.z - hkC.z;
@@ -7624,7 +7646,7 @@ struct ChristmasAdditions : sms::Mod {
 				int win = 0; // 1 Mario, 2 the soldiers
 				hkFoT -= dt;
 				if (hkFo == 1) {
-					const int n = (int)ceilf(hkFoT / 0.8f); // 3, 2, 1 counted down to the drop
+					const int n = (int)ceilf(hkFoT / 0.5f); // 3, 2, 1 counted down to the drop (1.5 s: Allebale)
 					if (n != hkFoCount && n > 0 && n <= 3)
 						hkFoCount = n, snprintf(hkMsgBuf, sizeof hkMsgBuf, "Faceoff: press B on Go!  %d", n), hkMsg = hkMsgBuf, hkMsgT = 1, sound(kSndHurry, mario);
 					if (foPress && there)
@@ -7708,8 +7730,17 @@ struct ChristmasAdditions : sms::Mod {
 					// picked up: by Mario, or a player on his feet
 					if (hkFree <= 0 || hkLastTouch != -2) {
 						const float dx = hkPuck.x - mario.x, dz = hkPuck.z - mario.z;
-						if (marioOnIce && hkMarioCool <= 0 && hkMarioDown <= 0 && dx * dx + dz * dz < 120 * 120)
-							hkOwner = -2;
+						if (marioOnIce && hkMarioCool <= 0 && hkMarioDown <= 0 && dx * dx + dz * dz < 120 * 120) {
+							// a one-timer (NHL 94): B held as an elf's pass reaches him, it's shot on at once, hard
+							const bool pass = hkLastTouch >= 0 && hp[hkLastTouch].team == 0 && !hp[hkLastTouch].goalie;
+							if (pass && hkBtnX && !hkFoSwallow) {
+								const V goal = hkG[1];
+								hkShootPuck(v(goal.x + (frand(itemSeed) - 0.5f) * 2 * (kHkW - 100) - hkPuck.x, 0, goal.z - hkPuck.z), 3600 + 500 * hkCharge, -2);
+								hkMarioCool = 0.4f, hkCharge = 0, hkSwing = 0.32f, hkSwingPower = 0.8f, hkFoSwallow = true, addPuff(add(hkPuck, v(0, 30, 0)), 40);
+								hkMsg = "One-timer!", hkMsgT = 1.0f;
+							} else
+								hkOwner = -2;
+						}
 					}
 					for (size_t i = 0; i < hp.size() && hkOwner == -1; i++) {
 						if ((hkFree > 0 && hkLastTouch == (int)i) || hp[i].down > 0)
@@ -7718,6 +7749,19 @@ struct ChristmasAdditions : sms::Mod {
 						if (hp[i].cool <= 0 && dx * dx + dz * dz < (hp[i].goalie ? (hkGoalieObj[hp[i].team] ? 200 * 200 : 150 * 150) : 105 * 105)) {
 							if (hp[i].goalie && hkLastTouch != (int)i && dot(hkPuckVel, hkPuckVel) > 1100.0f * 1100.0f) // a save: the pads, and the crowd
 								hkSound(kHkPad, 0.8f), hkCrowd = fmaxf(hkCrowd, 1.2f), hkCrowdCheer = hp[i].team == 0;
+							// a one-timer: a team mate's pass reaching him near their goal, shot on at once
+							const int lt = hkLastTouch;
+							const bool mate = lt == -2 ? hp[i].team == 0 : lt >= 0 && lt != (int)i && hp[lt].team == hp[i].team && !hp[lt].goalie;
+							const V og = hkG[1 - hp[i].team];
+							const float gx = og.x - hp[i].at.x, gz = og.z - hp[i].at.z;
+							if (!hp[i].goalie && mate && dot(hkPuckVel, hkPuckVel) > 900.0f * 900.0f && gx * gx + gz * gz < 2000.0f * 2000.0f &&
+							    frand(itemSeed) < (hp[i].team == 0 ? 0.9f : 0.6f)) {
+								hkShootPuck(v(og.x + (frand(itemSeed) - 0.5f) * 2 * (kHkW - 100) - hkPuck.x, 0, og.z - hkPuck.z), 3400, (int)i);
+								hp[i].cool = 0.5f, hp[i].wind = 0, addPuff(add(hkPuck, v(0, 30, 0)), 35);
+								if (hp[i].team == 0)
+									hkMsg = "One-timer!", hkMsgT = 1.0f;
+								break;
+							}
 							hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.3f;
 						}
 					}
@@ -7828,6 +7872,11 @@ struct ChristmasAdditions : sms::Mod {
 				} else if (ownerTeam == h.team) { // a team mate has it: ahead of him, in my lane
 					const V lead = hkOwner == -2 ? mario : hp[hkOwner].at;
 					target = v(hkC.x + (h.lane - 1) * 900.0f, hkIce, lead.z - s * 700);
+					// in their half (NHL 94): one to the far side of their goal for a one-timer, the other high in the slot
+					if ((hkC.z - lead.z) * s > 0) {
+						const float across = lead.x > opp.x ? -1.0f : 1.0f;
+						target = h.lane == 0 ? v(opp.x + across * 520, hkIce, opp.z + s * 620) : v(opp.x - across * 150, hkIce, opp.z + s * 1300);
+					}
 				} else { // loose, or theirs: the nearest of us goes for it (and at whoever has it), the others back
 					float best = 1e9f;
 					int chaser = -1;
@@ -7869,19 +7918,19 @@ struct ChristmasAdditions : sms::Mod {
 						const float cx = carrier.x - h.at.x, cz = carrier.z - h.at.z, cd = sqrtf(cx * cx + cz * cz);
 						const float cyaw = marioHas ? p.yaw / 57.29578f : hkOwner >= 0 ? hp[hkOwner].yaw : 0;
 						if (cd < 300 && frand(itemSeed) < 2.2f * dt && hkTackleFrom(h.at, carrier, cyaw) != 0) // (not from behind: it never works)
-							h.lunge = 0.3f, h.tackleCool = 3.0f + 1.5f * frand(itemSeed), h.lungeAt = marioHas ? -2 : hkOwner;
+							h.lunge = 0.25f, h.tackleCool = 3.0f + 1.5f * frand(itemSeed), h.lungeAt = marioHas ? -2 : hkOwner;
 						else if (frand(itemSeed) < 0.35f * dt) {
 							for (size_t j = 0; j < hp.size(); j++)
 								if (hp[j].team == 0 && !hp[j].goalie && hp[j].down <= 0) {
 									const float ex = hp[j].at.x - h.at.x, ez = hp[j].at.z - h.at.z;
 									if (ex * ex + ez * ez < 260 * 260 && hkTackleFrom(h.at, hp[j].at, hp[j].yaw) != 0) {
-										h.lunge = 0.3f, h.tackleCool = 4.0f, h.lungeAt = (int)j;
+										h.lunge = 0.25f, h.tackleCool = 4.0f, h.lungeAt = (int)j;
 										break;
 									}
 								}
 							const float mx2 = mario.x - h.at.x, mz2 = mario.z - h.at.z;
 							if (h.lunge <= 0 && marioOnIce && hkMarioDown <= 0 && mx2 * mx2 + mz2 * mz2 < 260 * 260 && hkTackleFrom(h.at, mario, p.yaw / 57.29578f) != 0)
-								h.lunge = 0.3f, h.tackleCool = 4.0f, h.lungeAt = -2;
+								h.lunge = 0.25f, h.tackleCool = 4.0f, h.lungeAt = -2;
 						}
 					}
 					// a soldier near Mario goes at him for a check now and then
@@ -7930,7 +7979,7 @@ struct ChristmasAdditions : sms::Mod {
 				V want = sub(target, h.at);
 				want.y = 0;
 				const float wl = sqrtf(dot(want, want));
-				const float top = h.lunge > 0 ? 1700 : speed;
+				const float top = h.lunge > 0 ? speed + 1500 : speed; // (a lunge as Mario's: 1500 more, a quarter second)
 				const V wv = wl > 40 ? mul(want, fminf(top, wl * 3) / wl) : v(0, 0, 0);
 				h.vel = add(h.vel, mul(sub(wv, h.vel), fminf(1, dt * (h.lunge > 0 ? 8.0f : h.down > 0 ? 1.0f : 3.5f))));
 				h.at = hkClamp(add(h.at, mul(h.vel, dt)), 90), h.at.y = hkIce;
