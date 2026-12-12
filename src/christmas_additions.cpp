@@ -7346,7 +7346,7 @@ struct ChristmasAdditions : sms::Mod {
 			player().set_forward_speed(-30.0f);
 		if (player().set_velocity) {
 			SmsVec3 kb = p.velocity;
-			kb.y = 28.0f;
+			kb.y = 6.0f; // (low: thrown up he went over the boards and was stuck behind them, Allebale)
 			player().set_velocity(&kb);
 		}
 		hkMarioDown = 1.2f;
@@ -7495,10 +7495,16 @@ struct ChristmasAdditions : sms::Mod {
 		return true;
 	}
 	// the hockey difficulty setting: Easy (as the game was, Allebale won 10 - 4), Normal, Hard; a value for each
+	// (Dec 12: five now, Very easy to Very hard; Normal what Hard was, Very easy what Easy was; past Hard the same steps on)
 	float hkD(float easy, float normal, float hard) const
 	{
-		const int d = config().get_int(handle(), "hockey_difficulty", 1);
-		return d <= 0 ? easy : d == 1 ? normal : hard;
+		const int d = config().get_int(handle(), "hockey_difficulty", 2);
+		if (d <= 2)
+			return d <= 0 ? easy : d == 1 ? normal : hard;
+		const int k = d - 2; // Hard 1 step on, Very hard 2
+		if (normal > 0 && hard > 0) // (as much again each step: a ratio)
+			return hard * powf(hard / normal, (float)k);
+		return hard + (hard - normal) * k;
 	}
 	// the match over: won (the Shine to Mario) or lost
 	void hkEnd(bool won)
@@ -7573,6 +7579,12 @@ struct ChristmasAdditions : sms::Mod {
 		float m[3][4];
 		const V mario = v(p.position.x, p.position.y, p.position.z), mfwd = v(sinf(p.yaw / 57.29578f), 0, cosf(p.yaw / 57.29578f));
 		const bool marioOnIce = hkInside(mario, 0) && fabsf(p.position.y - hkIce) < 120;
+		// in a match, Mario just outside the boards (knocked over them, Allebale got stuck there): back onto the ice
+		if (hkState == 1 && !marioOnIce && hkInside(mario, -500) && fabsf(p.position.y - hkIce) < 400 && player().set_position) {
+			const V in = hkClamp(mario, 140);
+			const SmsVec3 to = {in.x, hkIce + 5, in.z};
+			player().set_position(&to);
+		}
 		{ // how fast he goes (for checks), from where he was
 			const float dx = mario.x - hkMarioLast.x, dz = mario.z - hkMarioLast.z;
 			if (dt > 0)
@@ -10385,7 +10397,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
-		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Easy", "Normal", "Hard"}, 1);
+		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 2);
 		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
 		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
 		optionBool("toys", "Toys come alive and the toy factory's machines run where a level puts them", true);
