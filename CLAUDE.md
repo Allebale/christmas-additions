@@ -171,6 +171,12 @@ Next, in order:
   thanks" (kThanks between kLines). Sitting elves: 1 s after found, ground probed 70 round the NPC from 5 over its feet;
   lower on 2+ sides = it stands on a solid seat, the elf drawn kElfSeat lower (perchWait).
 
+- **Red coin Shine, toy train** (Dec 16): SMS_EV_ITEM_COLLECTED of SMS_ITEM_RED_COIN counted a stage (redCoinsGot); the
+  eighth moves the Shine named "Red coin Shine" to "Red coin Shine spot" or 250 over Mario (custom levels have no stage
+  script for it). "Toy train N" corners: a loop (corners rounded by 600 quadratic curves), sampled every 40 (trainPath,
+  trainAt), its track drawn in 600 pieces (rails, sleepers; destroyed at STAGE_LOADED), an engine and 3 wagons at 480 a
+  second, 235 apart (trainEngine, trainWagon<K>). Level 130 puts it round the workshop's second floor (y 1800).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

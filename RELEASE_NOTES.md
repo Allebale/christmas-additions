@@ -1,4 +1,7 @@
-## Christmas Additions 1.10.0
+## Christmas Additions 1.11.0
+
+- **Red coins**: a Shine named Red coin Shine (kept out of reach) comes out when the eighth red coin of the stage is taken, at a marker named Red coin Shine spot if there is one, or just over Mario.
+- **Toy trains**: invisible coins named Toy train 1, Toy train 2... are the corners of a track on the floor (its corners rounded); an engine with three wagons of presents goes round it. Under the Toys setting.
 
 Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowman-enemy game).
 

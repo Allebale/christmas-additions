@@ -1773,6 +1773,59 @@ template <int K> void plasticParts(Mesh& m)
 }
 // a bottle of julmust (Allebale: the Swedish Christmas soda; no brand on it): dark brown through clear plastic, a red
 // cap, a red label with a white band and a little green tree; its foot at 0, as tall as Mario
+
+// A toy train (Santa's Workshop): an engine and its wagons, built along +z (forward), standing on the rails at y 0
+static void trainBox(Mesh& m, V lo, V hi, Rgb col)
+{
+	const V a = v(lo.x, lo.y, lo.z), b = v(hi.x, lo.y, lo.z), c = v(hi.x, lo.y, hi.z), d = v(lo.x, lo.y, hi.z);
+	const V e = v(lo.x, hi.y, lo.z), f = v(hi.x, hi.y, lo.z), g = v(hi.x, hi.y, hi.z), h = v(lo.x, hi.y, hi.z);
+	m.quad(e, h, g, f, col), m.quad(a, b, c, d, col), m.quad(a, e, f, b, col), m.quad(c, g, h, d, col), m.quad(b, f, g, c, col), m.quad(d, h, e, a, col);
+}
+static void trainWheels(Mesh& m, float z0, float z1)
+{
+	const Rgb black = {30, 30, 34}, gold = {232, 186, 60};
+	for (int k = 0; k < 2; k++)
+		for (int sgn = -1; sgn <= 1; sgn += 2) {
+			const float z = k ? z1 : z0;
+			m.cylinder(v(sgn * 52.0f, 26, z), v(sgn * 64.0f, 26, z), 26, 26, black, 12);
+			m.cylinder(v(sgn * 64.0f, 26, z), v(sgn * 66.0f, 26, z), 10, 10, gold, 8);
+		}
+}
+void trainEngine(Mesh& m)
+{
+	const Rgb red = {200, 30, 36}, black = {34, 34, 40}, gold = {232, 186, 60}, green = {30, 120, 60};
+	trainWheels(m, -60, 70);
+	trainBox(m, v(-55, 30, -110), v(55, 50, 130), black);                    // the frame
+	m.cylinder(v(0, 100, -10), v(0, 100, 125), 48, 48, red, 16);            // the boiler
+	m.cylinder(v(0, 100, 125), v(0, 100, 132), 50, 50, gold, 16);           // its front ring
+	m.cylinder(v(0, 140, 95), v(0, 210, 95), 16, 24, black, 10);            // the chimney
+	m.cylinder(v(0, 210, 95), v(0, 220, 95), 26, 26, gold, 10);
+	m.sphere(v(0, 150, 40), 18, gold, 8, 5);                                // the dome
+	trainBox(m, v(-58, 50, -110), v(58, 190, -20), green);                  // the cab
+	trainBox(m, v(-64, 190, -118), v(64, 202, -12), red);                   // its roof
+	trainBox(m, v(-59, 120, -100), v(59, 160, -30), Rgb{255, 236, 170});    // its windows, lit
+	m.sphere(v(0, 100, 136), 12, Rgb{255, 250, 210}, 8, 5);                 // the lamp
+	trainBox(m, v(-50, 30, 130), v(50, 44, 160), red);                      // the cowcatcher's plate
+}
+template <int K> void trainWagon(Mesh& m)
+{
+	const Rgb body[] = {{40, 110, 190}, {230, 180, 40}, {40, 150, 80}};
+	const Rgb trim = {200, 30, 36}, gold = {232, 186, 60};
+	trainWheels(m, -60, 60);
+	trainBox(m, v(-55, 30, -95), v(55, 50, 95), Rgb{34, 34, 40});
+	trainBox(m, v(-58, 50, -95), v(58, 120, -85), body[K]);  // its sides, open on top
+	trainBox(m, v(-58, 50, 85), v(58, 120, 95), body[K]);
+	trainBox(m, v(-58, 50, -85), v(-48, 120, 85), body[K]);
+	trainBox(m, v(48, 50, -85), v(58, 120, 85), body[K]);
+	trainBox(m, v(-60, 118, -97), v(60, 126, 97), trim);
+	// presents in it
+	const Rgb paper[] = {{220, 40, 50}, {60, 160, 90}, {250, 250, 245}};
+	for (int i = 0; i < 2; i++) {
+		const float z = i ? 35.0f : -40.0f, s = i ? 36.0f : 42.0f;
+		trainBox(m, v(-s, 50, z - s), v(s, 50 + 2 * s, z + s), paper[(K + i) % 3]);
+		trainBox(m, v(-s - 1, 50, z - 5), v(s + 1, 51 + 2 * s, z + 5), gold);
+	}
+}
 void julmustBottle(Mesh& m)
 {
 	const Rgb drink = {58, 26, 16}, label = {200, 30, 36}, band = {245, 238, 220}, cap = {214, 34, 40};
@@ -6743,6 +6796,138 @@ struct ChristmasAdditions : sms::Mod {
 			toyFrame(m, v(c.at.x + sx, y, c.at.z), 0, 0, v(0, 0, 0), 0, v(scale, scale, scale)), draw(mIcicle, m);
 		}
 	}
+	// Toy trains (Santa's Workshop, the "toys" option): invisible coins "Toy train 1", "Toy train 2"... are the corners of a
+	// track laid on the floor (a loop, its corners rounded), and an engine pulling three wagons of presents goes round it
+	std::vector<V> trainPath; // the track's middle, every 40 or so
+	std::vector<float> trainAt; // how far along each point is
+	struct TrainPiece {
+		SmsMesh mesh;
+		V at;
+	};
+	std::vector<TrainPiece> trainTrack;
+	int trainLooks = 0;
+	double trainClock = -1;
+	float trainS = 0;
+	SmsMesh mEngine = 0, mWagon[3] = {};
+	V trainPoint(float s, V* dir)
+	{
+		const float total = trainAt.back();
+		s = fmodf(s, total);
+		if (s < 0)
+			s += total;
+		size_t i = std::upper_bound(trainAt.begin(), trainAt.end(), s) - trainAt.begin();
+		i = i == 0 ? 1 : i >= trainAt.size() ? trainAt.size() - 1 : i;
+		const V a = trainPath[i - 1], b = trainPath[i];
+		const float t = (s - trainAt[i - 1]) / fmaxf(1e-3f, trainAt[i] - trainAt[i - 1]);
+		if (dir)
+			*dir = norm(sub(b, a));
+		return add(a, mul(sub(b, a), t));
+	}
+	void trainLook()
+	{
+		std::vector<V> corners;
+		for (int i = 1; i <= 32; i++) {
+			char name[24];
+			snprintf(name, sizeof name, "Toy train %d", i);
+			SmsObject o = game().find_object(name);
+			SmsVec3 a;
+			if (o && game().object_position(o, &a))
+				corners.push_back(v(a.x, a.y, a.z));
+		}
+		if (corners.size() < 3)
+			return;
+		// the loop, its corners rounded (a curve from 600 before each to 600 after, or half its sides)
+		std::vector<V> path;
+		const size_t n = corners.size();
+		for (size_t i = 0; i < n; i++) {
+			const V c = corners[i], a = corners[(i + n - 1) % n], b = corners[(i + 1) % n];
+			const V da = sub(a, c), db = sub(b, c);
+			const float la = sqrtf(da.x * da.x + da.z * da.z), lb = sqrtf(db.x * db.x + db.z * db.z);
+			const float r = fminf(600.0f, 0.5f * fminf(la, lb));
+			const V p0 = add(c, mul(da, r / fmaxf(la, 1))), p1 = add(c, mul(db, r / fmaxf(lb, 1)));
+			for (int k = 0; k <= 10; k++) { // (a quadratic curve with the corner as its pull)
+				const float t = k / 10.0f, u = 1 - t;
+				path.push_back(add(add(mul(p0, u * u), mul(c, 2 * u * t)), mul(p1, t * t)));
+			}
+		}
+		path.push_back(path[0]);
+		// evenly, every 40 or so
+		trainPath.clear(), trainAt.clear();
+		for (size_t i = 0; i + 1 < path.size(); i++) {
+			const V d = sub(path[i + 1], path[i]);
+			const float l = sqrtf(d.x * d.x + d.z * d.z);
+			const int steps = (int)fmaxf(1, ceilf(l / 40));
+			for (int k = 0; k < steps; k++)
+				trainPath.push_back(add(path[i], mul(d, (float)k / steps)));
+		}
+		trainPath.push_back(trainPath[0]);
+		trainAt.assign(1, 0);
+		for (size_t i = 1; i < trainPath.size(); i++) {
+			const V d = sub(trainPath[i], trainPath[i - 1]);
+			trainAt.push_back(trainAt.back() + sqrtf(d.x * d.x + d.z * d.z));
+		}
+		// the track, in pieces of 600 (each drawn where it is): two rails on sleepers
+		const Rgb rail = {150, 150, 160}, sleeper = {120, 78, 44};
+		const float total = trainAt.back();
+		for (float s0 = 0; s0 < total; s0 += 600) {
+			Mesh m;
+			V dir;
+			const V mid = trainPoint(s0 + 300, &dir);
+			for (float s = s0; s < fminf(total, s0 + 600); s += 20) {
+				V d0, d1;
+				const V a = trainPoint(s, &d0), b = trainPoint(fminf(s + 20, total), &d1);
+				const V sa = v(d0.z, 0, -d0.x), sb = v(d1.z, 0, -d1.x); // (across)
+				for (int sgn = -1; sgn <= 1; sgn += 2) {
+					const V a0 = sub(add(a, mul(sa, sgn * 50.0f - 5)), mid), a1 = sub(add(a, mul(sa, sgn * 50.0f + 5)), mid);
+					const V b0 = sub(add(b, mul(sb, sgn * 50.0f - 5)), mid), b1 = sub(add(b, mul(sb, sgn * 50.0f + 5)), mid);
+					const V up = v(0, 14, 0);
+					m.quad(add(a0, up), add(b0, up), add(b1, up), add(a1, up), rail);
+					m.quad(a0, b0, add(b0, up), add(a0, up), rail);
+					m.quad(add(a1, up), add(b1, up), b1, a1, rail);
+				}
+				if (fmodf(s, 80) < 20) { // a sleeper
+					const V c = sub(a, mid), f = mul(d0, 16.0f), side = mul(sa, 75.0f), up = v(0, 6, 0);
+					const V p0 = sub(sub(c, side), f), p1 = add(sub(c, side), f), p2 = add(add(c, side), f), p3 = sub(add(c, side), f);
+					m.quad(add(p0, up), add(p1, up), add(p2, up), add(p3, up), sleeper);
+					m.quad(p0, add(p0, up), add(p3, up), p3, sleeper);
+					m.quad(p2, add(p2, up), add(p1, up), p1, sleeper);
+				}
+			}
+			TrainPiece piece = {api().models->create(handle(), &m.corners[0], (int)m.corners.size()), mid};
+			trainTrack.push_back(piece);
+		}
+		if (!mEngine)
+			mEngine = make(trainEngine), mWagon[0] = make(trainWagon<0>), mWagon[1] = make(trainWagon<1>), mWagon[2] = make(trainWagon<2>);
+		trainLooks = 99, info("a toy train: a track of %.0f round", total);
+	}
+	void dropTrack()
+	{
+		for (size_t i = 0; i < trainTrack.size(); i++)
+			if (api().models->destroy && trainTrack[i].mesh)
+				api().models->destroy(handle(), trainTrack[i].mesh);
+		trainTrack.clear(), trainPath.clear(), trainAt.clear();
+	}
+	void trainTick()
+	{
+		if (!setting("toys", 1) || !api().models->create)
+			return;
+		if (trainPath.empty() && trainLooks < 8 && game().find_object && game().object_position)
+			trainLooks++, trainLook();
+		if (trainPath.empty())
+			return;
+		const float dt = trainClock < 0 ? 0.0f : fminf(0.1f, (float)(now - trainClock));
+		trainClock = now;
+		trainS += dt * 480;
+		float m[3][4];
+		for (size_t i = 0; i < trainTrack.size(); i++)
+			toyFrame(m, trainTrack[i].at, 0), draw(trainTrack[i].mesh, m);
+		for (int k = 0; k < 4; k++) {
+			V dir;
+			const V at = trainPoint(trainS - k * 235.0f, &dir);
+			const float bob = 1.5f * sinf((float)now * 14 + k);
+			toyFrame(m, add(at, v(0, 14 + bob, 0)), atan2f(dir.x, dir.z)), draw(k ? mWagon[(k - 1) % 3] : mEngine, m);
+		}
+	}
 	// julmust: where a level puts invisible coins named "Julmust N", a bottle standing there, turning; Mario touching it
 	// drinks it and runs faster for a minute (the "julmust_speed" setting: how much, in percent; pushed on along where
 	// he runs, kept out of walls), and another stands there a minute later
@@ -9511,6 +9696,7 @@ struct ChristmasAdditions : sms::Mod {
 	const char* lkMsg = "";
 	double lkClock = -1;
 	SmsObject lkShine = 0;
+	int redCoinsGot = 0; // red coins taken in this stage (the eighth brings their Shine)
 	SmsMesh mLkCloud = 0, mLkBody = 0, mSpiny = 0;
 	float lkTotal() const { return lkLen.empty() ? 0 : lkLen.back(); }
 	V lkPoint(float sp) const // the point a way `sp` round the loop (its ground's height not in it)
@@ -10693,6 +10879,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (setting("toys", 1)) // and its factory's machines, trees and pools
 			factoryTick(p);
 		julmustTick(p);
+		trainTick();
 		hockeyTick(p);
 		iciclesTick(p);
 		{ // the snowmobile race
@@ -11074,6 +11261,22 @@ struct ChristmasAdditions : sms::Mod {
 				shinesSeen.push_back(sh);
 			}
 		});
+		// The 8 red coins' Shine (a level has no stage script to bring it): a Shine named "Red coin Shine" (kept out of
+		// reach) comes to "Red coin Shine spot" when the stage has one, or just over Mario, as the eighth is taken
+		on<SmsEvItem>(SMS_EV_ITEM_COLLECTED, [this](SmsEvItem& e) {
+			if (e.kind != SMS_ITEM_RED_COIN || ++redCoinsGot != 8 || !game().find_object || !game().object_set_position)
+				return;
+			SmsObject sh = game().find_object("Red coin Shine");
+			if (!sh)
+				return;
+			SmsVec3 at = e.position;
+			at.y += 250;
+			SmsObject spot = game().find_object("Red coin Shine spot");
+			if (spot && game().object_position)
+				game().object_position(spot, &at);
+			game().object_set_position(sh, &at);
+			info("the 8 red coins: their Shine brought out");
+		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
 			if (!teleportMod()) // (left to the Teleport Markers mod when it's loaded)
 				teleports.coin(&api(), e.object, e.position);
@@ -11099,7 +11302,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
