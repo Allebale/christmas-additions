@@ -9696,7 +9696,7 @@ struct ChristmasAdditions : sms::Mod {
 	const char* lkMsg = "";
 	double lkClock = -1;
 	SmsObject lkShine = 0;
-	int redCoinsGot = 0; // red coins taken in this stage (the eighth brings their Shine)
+	int redCoinsGot = 0; // 1 once the 8 red coins' Shine was brought out in this stage
 	SmsMesh mLkCloud = 0, mLkBody = 0, mSpiny = 0;
 	float lkTotal() const { return lkLen.empty() ? 0 : lkLen.back(); }
 	V lkPoint(float sp) const // the point a way `sp` round the loop (its ground's height not in it)
@@ -11264,11 +11264,22 @@ struct ChristmasAdditions : sms::Mod {
 		// The 8 red coins' Shine (a level has no stage script to bring it): a Shine named "Red coin Shine" (kept out of
 		// reach) comes to "Red coin Shine spot" when the stage has one, or just over Mario, as the eighth is taken
 		on<SmsEvItem>(SMS_EV_ITEM_COLLECTED, [this](SmsEvItem& e) {
-			if (e.kind != SMS_ITEM_RED_COIN || ++redCoinsGot != 8 || !game().find_object || !game().object_set_position)
+			// counted by the game's own red coin count (flag 0x60000, raised before this): a save state loaded
+			// between red coins put a count of the mod's own past eight, and the Shine never came (Allebale)
+			if (e.kind != SMS_ITEM_RED_COIN || !game().find_object || !game().object_set_position || !game().flag_get)
+				return;
+			if (game().flag_get(0x60000) < 8) {
+				redCoinsGot = 0; // (brought before a save state from before then was loaded: again at the eighth)
+				return;
+			}
+			if (redCoinsGot)
 				return;
 			SmsObject sh = game().find_object("Red coin Shine");
-			if (!sh)
+			if (!sh) {
+				info("the 8 red coins: no Shine named Red coin Shine here");
 				return;
+			}
+			redCoinsGot = 1;
 			SmsVec3 at = e.position;
 			at.y += 250;
 			SmsObject spot = game().find_object("Red coin Shine spot");
