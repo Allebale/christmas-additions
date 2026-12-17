@@ -1,3 +1,9 @@
+## Christmas Additions 1.14.3
+
+- **Messages from FLUDD**: the mod's messages (hockey, the sled race, Lakitu Racer, Krampus, the wardrobe) come in FLUDD's speech bubble, even when Mario has no FLUDD. Needs the game from Dec 17 or newer; an older game shows them on the screen as before.
+- **Sliding on snow**: Mario lies along the slope while he slides, so his head no longer goes into the snow on a hill. Needs the game from Dec 17 or newer.
+- **Retro suit**: the 1985 suit has its two yellow buttons again.
+
 ## Christmas Additions 1.14.2
 
 - **Wardrobes**: an object named Wardrobe (Wardrobe ice: blue and frosted, Wardrobe retro: bricks in the 1985 colours) has a wardrobe standing there. Stand in front of it and press B to change Mario's suit: Santa, an elf, the retro suit in the 1985 colours, the retro suit of blocks, his own clothes. Christmas Mountain has one in every stage.

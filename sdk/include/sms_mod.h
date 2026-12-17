@@ -1230,6 +1230,13 @@ typedef struct SmsGameApi {
 	   kept, 0 not: no such actor or joint, the actor gone or hidden, the
 	   effect not in this stage, or no room for it. */
 	int (*object_particle)(SmsObject obj, uint32_t id, int joint);
+	/* (API 1.8; check size) FLUDD says `text` in his balloon on the HUD, as with the game's own hints (with his
+	   voice), whether Mario has FLUDD now or not: ASCII, '\n' starts a line (wrap it yourself: about 30
+	   letters a line, 3 lines), up to 1000 bytes (copied). It closes after `seconds` (0 or less: as long as the
+	   game's own would stay up). A mod's text up already is replaced at once (a count of 3, 2, 1 keeps
+	   up). A game message wanting the balloon takes it over. 1 shown, 0 not now (the game's own message is up,
+	   or no stage is being played): ask again later. */
+	int (*fludd_says)(const char* text, float seconds);
 } SmsGameApi;
 
 /* game->object_set_color's `which` (API 1.5) */
@@ -1329,6 +1336,11 @@ typedef struct SmsPlayerApi {
 	   reaching 0 loses a life. Under water it takes air instead. 0 when there
 	   is no Mario. */
 	int (*hurt)(int points);
+	/* (API 1.8; check size) Mario drawn laid along the ground under him (on=1), as in the game's own slides
+	   down a slope (his model turned to the ground's slant, and lifted onto it), whatever he is doing: a slide
+	   of a mod's own on a hill, so he is not drawn level, half in the slope. 0: as the game draws him. Each
+	   player's; a mod's goes when it unloads. 0 when there is no Mario. */
+	int (*set_ground_tilt)(int on);
 } SmsPlayerApi;
 
 /* player->set_hidden_parts (API 1.5) */

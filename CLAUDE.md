@@ -243,6 +243,15 @@ Next, in order:
   anywhere; a Retro Mario stage's look gives way once a wardrobe is used there (wardrobePicked). Level 155: main (middle gingerbread
   house), Workshop (Santa's bedroom), Ice Cave ("ice", by the start), Super Mario Bros ("retro", by the start).
 
+- **Dec 17, 1.14.3** (Allebale): two game APIs (asked first; game 3a738bf + 2a17081, SDK a2f5aaa + 9c2575a, Allebale/sms-mod-sdk-modtesting
+  snowman-enemy): player->set_ground_tilt (calcBaseMtx's slide pose, patch ext-33) while snowSlide runs (slideTilt), and
+  game->fludd_says (TGCConsole2's balloon with a mod's text, with or without FLUDD; a mod's next text written over at once):
+  hkMsg, raceText, lkMsg, kpMsg, wardMsg go there (viaFludd watches each timer; fluddSay wraps 28 x 3), drawn as before on an older
+  game. The 1985 suit's two yellow buttons drawn on jnt_chest (rest 14.19 70.59 14.53, the picture's button; per-corner colours
+  missed it). Level 156: snow on the Snow piles model's things (per-face colour: white and ice left out; green trees' tiers
+  flecked), castle stairs, awnings dusted (their 2 big top faces cut to a grid, noise patches); 154's caps off the plaza tree
+  and campfire logs (Not solid 10 by Not solid 9 stones); the rink tree's own part flecked (picture, colours, uv from above).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
