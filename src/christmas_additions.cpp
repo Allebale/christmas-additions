@@ -10935,7 +10935,9 @@ struct ChristmasAdditions : sms::Mod {
 		if (!horizonHere || !horizonMesh)
 			return;
 		const float id[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
-		draw(horizonMesh, id);
+		// (straight to the game: draw()'s distance and sight checks look at its frame's origin, the level's middle, and
+		// hid it from most of the level; Allebale saw none of it in the game)
+		api().models->draw(horizonMesh, SMS_FRAME_WORLD, 0, id);
 	}
 	void photoTick(const SmsPlayer& p)
 	{

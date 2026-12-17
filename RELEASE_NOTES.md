@@ -1,3 +1,7 @@
+## Christmas Additions 1.14.5
+
+- **Snowy plain to the horizon**: now shows in the game. It was only drawn when the middle of the level could be seen, so it was almost never there.
+
 ## Christmas Additions 1.14.4
 
 - **Toy train**: the track is now part of the level (Christmas Mountain 157), so the mod no longer draws it every frame and Santa's Workshop runs smoothly again. The train still goes round it.

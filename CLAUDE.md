@@ -256,6 +256,11 @@ Next, in order:
   same loop and pieces, 4680 triangles in the Workshop decorations' white unlit part 6, vertex colours); the mod only works out
   the path (trainLook) and draws the engine and wagons. A level with "Toy train N" markers must carry its own track now.
 
+- **Dec 17, 1.14.5**: the snow horizon drawn straight with models->draw (draw()'s tooFar/unseen looked at its frame's origin, the
+  level's middle, and hid it nearly always). Level 158 (tools/level158.py): cabins' hidden walls by each cabin's 28-face walls
+  piece, each rect 90 past the wall's ends so the walls meet round the corners (a gap at each corner 60 out let Mario through);
+  snow on Santa statue's pedestal round his feet (its top cut to a grid, the squares under him left bare).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
