@@ -2521,6 +2521,44 @@ void retroSleeve(Mesh& m, float side, const RestFrame& f)
 	});
 	intoFrame(m, f);
 }
+// (Dec 17, Allebale's picture: the brown shirt up his whole arm and showing above the bib, under his chin) the upper arm's
+// sleeve (jnt_arm_R1/L1: the shoulder at 15.9 to the elbow at 29.4) and a yoke round his chest's top (jnt_chest)
+const RestFrame kMarioUpperArmR = {{-15.9392f, 80.1058f, -3.3998f}, {-0.9875f, 0.0001f, -0.1577f}, {0.1577f, 0.0001f, -0.9875f}, {-0.0001f, -1, -0.0001f}};
+const RestFrame kMarioUpperArmL = {{15.9399f, 80.1058f, -3.3968f}, {0.9875f, 0.0001f, -0.1575f}, {-0.1575f, 0.0001f, -0.9875f}, {-0.0001f, 1, 0.0001f}};
+const RestFrame kMarioChest = {{0, 58, 0}, {0, 1, -0.0001f}, {-0.0001f, 0.0001f, 1}, {1, 0, 0.0001f}};
+void retroUpper(Mesh& m, float side, const RestFrame& f)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	voxels(m, v(side > 0 ? 14 : -32, 64, -20), v(side > 0 ? 32 : -14, 96, 12), 3.5f, [side](V p, Rgb& c) {
+		const float x = p.x * side;
+		if (x < 16 || x > 30.5f)
+			return false;
+		const float t = (x - 15.94f) / 13.49f, cy = 80.1f, cz = -3.4f - 2.15f * t; // along the bone
+		const float dy = p.y - cy, dz = p.z - cz;
+		if (dy * dy + dz * dz > 11.5f * 11.5f)
+			return false;
+		c = kRetroBrown;
+		return true;
+	});
+	intoFrame(m, f);
+}
+void retroUpperR(Mesh& m) { retroUpper(m, -1, kMarioUpperArmR); }
+void retroUpperL(Mesh& m) { retroUpper(m, 1, kMarioUpperArmL); }
+void retroYoke(Mesh& m)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	voxels(m, v(-22, 78, -25), v(22, 96, 25), 3.0f, [](V p, Rgb& c) {
+		if (p.y < 82 || p.y > 93)
+			return false;
+		const float ox = p.x / 19.0f, oy = (p.y - 79) / 15.5f, oz = (p.z + 1) / 20.5f;
+		const float ix = p.x / 15.0f, iy = (p.y - 79) / 11.5f, iz = (p.z + 1) / 16.5f;
+		if (ox * ox + oy * oy + oz * oz > 1 || ix * ix + iy * iy + iz * iz < 1)
+			return false;
+		c = kRetroBrown;
+		return true;
+	});
+	intoFrame(m, kMarioChest);
+}
 void retroSleeveR(Mesh& m) { retroSleeve(m, -1, kMarioArmR); }
 void retroSleeveL(Mesh& m) { retroSleeve(m, 1, kMarioArmL); }
 // The elf's: the same hat in green, a bell at its end
@@ -3066,7 +3104,7 @@ struct ChristmasAdditions : sms::Mod {
 	SmsMesh hat = 0, head = 0, buttons = 0, arms = 0;
 	SmsMesh antlers = 0, nose = 0, noseSnow = 0;
 	SmsMesh sHat = 0, sBelt = 0, sCuffR = 0, sCuffL = 0, sLegR = 0, sLegL = 0, sBeard = 0, sTache = 0, fluddDeco = 0;
-	SmsMesh rCap = 0, rSleeveR = 0, rSleeveL = 0; // the retro suit's (made when first worn)
+	SmsMesh rCap = 0, rSleeveR = 0, rSleeveL = 0, rUpperR = 0, rUpperL = 0, rYoke = 0; // the retro suit's (made when first worn)
 	int retroMarioLooks = 0;
 	bool retroMario = false; // this stage has an object named "Retro Mario"
 	SmsMesh sMouth = 0, ball = 0, eHat = 0, eEars = 0;
@@ -3928,7 +3966,8 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		const bool retro = retroMario && config().get_int(handle(), "retro_suit", 1) != 0;
 		if (retro && !rCap && SMS_API_HAS(&api(), models))
-			rCap = make(retroCap), rSleeveR = make(retroSleeveR), rSleeveL = make(retroSleeveL);
+			rCap = make(retroCap), rSleeveR = make(retroSleeveR), rSleeveL = make(retroSleeveL), rUpperR = make(retroUpperR),
+			rUpperL = make(retroUpperL), rYoke = make(retroYoke);
 		const int costume = retro ? 3 : config().get_int(handle(), "costume", 1); // 0 none, 1 Santa, 2 an elf, 3 retro
 		const bool suit   = costume == 1 || costume == 2 || costume == 3, elf = costume == 2;
 		const bool xf   = config().get_int(handle(), "christmas_fludd", 1) != 0;
@@ -3988,6 +4027,9 @@ struct ChristmasAdditions : sms::Mod {
 				drawOn(mario, kFaceJoint, rCap);
 			drawOn(mario, "jnt_arm_R2", rSleeveR);
 			drawOn(mario, "jnt_arm_L2", rSleeveL);
+			drawOn(mario, "jnt_arm_R1", rUpperR);
+			drawOn(mario, "jnt_arm_L1", rUpperL);
+			drawOn(mario, "jnt_chest", rYoke);
 		} else if (mario && suit) {
 			if (!firstPerson()) {
 				drawOn(mario, kFaceJoint, elf ? eHat : sHat);
@@ -11868,13 +11910,13 @@ int main(int argc, char** argv)
 {
 	const std::string dir = argc > 1 ? argv[1] : ".";
 	if (argc > 2 && std::string(argv[2]) == "retro") { // (the retro suit's pieces in their joints' frames, for checking: not shipped)
-		Mesh a, b, c;
-		retroCap(a), retroSleeveR(b), retroSleeveL(c);
+		Mesh a, b, c, d, e, f;
+		retroCap(a), retroSleeveR(b), retroSleeveL(c), retroUpperR(d), retroUpperL(e), retroYoke(f);
 		float t[3][4];
 		toyFrame(t, v(0, 0, 0), 0);
-		const char* names[3] = {"/retro_cap.obj", "/retro_sleeveR.obj", "/retro_sleeveL.obj"};
-		Mesh* all[3] = {&a, &b, &c};
-		for (int i = 0; i < 3; i++) {
+		const char* names[6] = {"/retro_cap.obj", "/retro_sleeveR.obj", "/retro_sleeveL.obj", "/retro_upperR.obj", "/retro_upperL.obj", "/retro_yoke.obj"};
+		Mesh* all[6] = {&a, &b, &c, &d, &e, &f};
+		for (int i = 0; i < 6; i++) {
 			Obj o = {fopen((dir + names[i]).c_str(), "w"), 0};
 			o.add(*all[i], t);
 			fclose(o.f);

@@ -153,7 +153,9 @@ Next, in order:
   facing Mario: no B from his side or back). "Snow horizon" / "... corner" markers: horizonBuild, a ring from the box between
   them out 200,000 (camera far 300,000), rising 2200 with hills, drawn each frame (level 151: corners -18000,3510,-24000 and
   18000,3510,24000, every main episode). "Retro Mario" marker (level 151: Super Mario Bros): costume 3, tints (NES red, brown
-  shoes, skin hands), voxel cap (retroCap: dome over the Santa hat's brim, 119; 1.13.1 a pale badge oval on its front, as Allebale drew it) and forearm sleeves (retroSleeve, jnt_arm_R2/L2).
+  shoes, skin hands), voxel cap (retroCap: dome over the Santa hat's brim, 119; 1.13.1 a pale badge oval on its front, as Allebale drew it) and forearm sleeves (retroSleeve, jnt_arm_R2/L2); 1.13.2 (Allebale's picture): upper-arm sleeves (retroUpper, jnt_arm_R1/L1,
+  kMarioUpperArmR/L) and a brown yoke round the chest's top under his chin (retroYoke, jnt_chest, kMarioChest; frames from
+  ma_mdl1's joints composed Rz Ry Rx, matching kMarioArmR).
   A true pixel texture on his clothes would need a game API (a model texture swap): not done (Chase's rule; ask).
   Episode 3 no FLUDD: a "No FLUDD" marker in level 151's episode 3 lists (main and workshop).
 - **Releases** (Allebale, Dec 17): don't push version bumps to GitHub (the workflow releases them and it takes long).
