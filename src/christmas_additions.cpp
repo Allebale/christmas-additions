@@ -4079,7 +4079,15 @@ struct ChristmasAdditions : sms::Mod {
 		// downhill pulls (the way the snow falls, Allebale, Dec 12: "stuck sliding" on a hill: only the slope along
 		// the way he went counted, none on a steep one), friction slows it gently
 		float gx = 0, gz = 0;
-		if (snowFall(at, gx, gz)) {
+		const bool hasFall = snowFall(at, gx, gz);
+		// (a game without set_slide_velocity: on flat ground the game's slide can't be kept going without him tipping
+		// over, so there he gets up as the game has him)
+		if (!(player().size >= offsetof(SmsPlayerApi, set_slide_velocity) + sizeof(void*) && player().set_slide_velocity)
+		    && (!hasFall || gx * gx + gz * gz < 0.05f * 0.05f)) {
+			slide.on = false, slide.was = at;
+			return;
+		}
+		if (hasFall) {
 			const float g = sqrtf(gx * gx + gz * gz);
 			const float sine = g / sqrtf(1 + g * g); // the slope's sine
 			if (g > 0.001f)
@@ -4137,6 +4145,13 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		}
 		slide.on = true;
+		// the game's own slide kept going at this speed (player->set_slide_velocity, the game from Dec 17): on flat ground
+		// its slide died away, it started him getting up (cancelled) and the slide's animation ran on past its end: he
+		// tipped over with his head in the snow (Allebale, Dec 17)
+		if (player().size >= offsetof(SmsPlayerApi, set_slide_velocity) + sizeof(void*) && player().set_slide_velocity) {
+			const SmsVec3 sv = {slide.vx / 30.0f, 0, slide.vz / 30.0f};
+			player().set_slide_velocity(&sv);
+		}
 		// where he should be now, kept out of walls (a wall stops it)
 		float x = at.x, z = at.z;
 		const float ux = slide.vx / sp, uz = slide.vz / sp;
@@ -4575,9 +4590,37 @@ struct ChristmasAdditions : sms::Mod {
 	}
 
 	// his own moustache folded away (gone) or put back
+	// (Dec 17, Allebale: no moustache without the beard. The folding is in the model's own data, which outlives the mod:
+	// the mod switched off or reloaded with it folded left it so, and the next one took the folded corners for a model
+	// not the game's own and never put it back. Now: folded corners are taken as folded (and put back), and the mod's
+	// end puts it back.)
+	SmsObject tacheMario = nullptr;
 	void shaveMoustache(SmsObject mario, bool gone)
 	{
-		if (gone == tacheGone || tacheLeft || !partsHave(offsetof(SmsPartsApi, set_vertex) + sizeof(void*)))
+		if (!partsHave(offsetof(SmsPartsApi, set_vertex) + sizeof(void*)))
+			return;
+		if (mario != tacheMario) { // (a Mario not looked at yet: is his moustache folded away already?)
+			tacheMario = mario, tacheLeft = false;
+			int folded = 0, own = 0;
+			for (int i = 0; i < kMoustacheCount; i++) {
+				float p[3];
+				if (!parts->vertex(mario, kMoustache[i].index, p))
+					break;
+				if (fabsf(p[0] - kInsideHead[0]) < 0.02f && fabsf(p[1] - kInsideHead[1]) < 0.02f && fabsf(p[2] - kInsideHead[2]) < 0.02f)
+					folded++;
+				else if (fabsf(p[0] - kMoustache[i].at[0]) < 0.02f && fabsf(p[1] - kMoustache[i].at[1]) < 0.02f && fabsf(p[2] - kMoustache[i].at[2]) < 0.02f)
+					own++;
+			}
+			if (folded == kMoustacheCount)
+				tacheGone = true, info("Mario's moustache was left folded away: it goes back when wanted");
+			else if (own == kMoustacheCount)
+				tacheGone = false;
+			else {
+				warn("Mario's model is not the game's own: his moustache is left as it is");
+				tacheLeft = true;
+			}
+		}
+		if (gone == tacheGone || tacheLeft)
 			return;
 		if (gone) {
 			for (int i = 0; i < kMoustacheCount; i++) { // the model as the file has it?
@@ -5018,6 +5061,10 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	~ChristmasAdditions() // the coins' own models back, the HUD's own coins again from the next stage
 	{
+		if (tacheGone && !tacheLeft && parts && partsHave(offsetof(SmsPartsApi, set_vertex) + sizeof(void*)))
+			if (SmsObject mario = parts->player_part(SMS_PARTS_MARIO)) // (his moustache back: it lives in the model, not the mod)
+				for (int i = 0; i < kMoustacheCount; i++)
+					parts->set_vertex(mario, kMoustache[i].index, kMoustache[i].at);
 		musicStop();
 		showCoinModels(true);
 		presentsHud(false);
@@ -8512,7 +8559,7 @@ struct ChristmasAdditions : sms::Mod {
 	std::vector<HPlayer> hp;
 	bool hockeyHere = false, hkFluddOff = false, hkShoot = false, hkHeldB = false;
 	// the buttons in a game (B shoots, held for a harder shot; A held skates a little faster for a while)
-	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false;
+	bool hkBtnX = false, hkBtnA = false, hkPressB = false, hkWasX = false, hkByGoalie = false;
 	// teleports a level places (teleports.h; the same as the Teleport Markers mod's, which does them when it's loaded)
 	Teleports teleports;
 	// the game's own characters and small enemies left undrawn far from the camera (npc_draw_distance.h; the same as the NPC Draw
@@ -9031,6 +9078,18 @@ struct ChristmasAdditions : sms::Mod {
 		if (SmsObject mo = parts->player_part(SMS_PARTS_MARIO))
 			drawOn(mo, "jnt_leg_R2", mMarioSkate[0]), drawOn(mo, "jnt_leg_L2", mMarioSkate[1]);
 		if (hkState == 1) {
+			// talked to a goalie mid match (B by one, facing it, without the puck): the match ends (Allebale, Dec 17)
+			hkByGoalie = false;
+			if (hkOwner != -2 && hkMarioSpeed < 400)
+				for (const HPlayer& h : hp) {
+					const float gx = h.at.x - mario.x, gz = h.at.z - mario.z, gd = sqrtf(gx * gx + gz * gz);
+					if (h.goalie && gd < 230 && gd > 1 && fabsf(h.at.y - mario.y) < 200 && (gx * sinf(hkMarioYaw) + gz * cosf(hkMarioYaw)) / gd > 0.5f)
+						hkByGoalie = true;
+				}
+			if (hkByGoalie && hkPressB) {
+				hkState = 0, hkMsg = "Match over. Talk to the referee to play again", hkMsgT = 4, hkSound(kHkBuzzer, 0.75f);
+				hkPressB = false, hkByGoalie = false;
+			}
 			if (hkBtnX && live && !hkFoSwallow)
 				hkCharge = fminf(1.0f, hkCharge + dt);
 			const bool release = hkWasX && !hkBtnX;
@@ -9711,6 +9770,8 @@ struct ChristmasAdditions : sms::Mod {
 				dr->rect(bx, by, bw * fmaxf(0, fminf(1, f)), 8, hkBoostCool > 0 ? SMS_RGBA(150, 150, 150, 220) : SMS_RGBA(90, 200, 255, 240));
 			}
 			hkPuckArrow(dr, cw, ch);
+			if (hkByGoalie)
+				dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, "B   End the match");
 		}
 		if (hkMsgT > 0 && !viaFludd(hkMsg, hkMsgT, hkSaidT))
 			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, hkMsg);

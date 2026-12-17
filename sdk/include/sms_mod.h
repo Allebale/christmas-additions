@@ -1341,6 +1341,11 @@ typedef struct SmsPlayerApi {
 	   of a mod's own on a hill, so he is not drawn level, half in the slope. 0: as the game draws him. Each
 	   player's; a mod's goes when it unloads. 0 when there is no Mario. */
 	int (*set_ground_tilt)(int on);
+	/* (API 1.8; check size) The game's own slide motion (mSlideVel, units a frame, x and z; y unused) while
+	   Mario slides on his belly or slips: it moves him on, and the game takes him as still sliding (on flat
+	   ground its slide stops, and he gets up, once that motion has died away), so a mod keeping a slide going
+	   sets it each frame. 0 when there is no Mario. */
+	int (*set_slide_velocity)(const SmsVec3* vel);
 } SmsPlayerApi;
 
 /* player->set_hidden_parts (API 1.5) */

@@ -271,6 +271,13 @@ Next, in order:
   models each made if not yet. Wardrobes: their back to the wall within 220 (game->wall_at), else the marker's turn
   (objectYaw now the nearest object, height too).
 
+- **Dec 17, 1.14.7**: snow sliding on flat ground: player->set_slide_velocity (game a30e489, SDK e00f604) keeps the game's own
+  slide (mSlideVel) at the mod's speed, so catching() doesn't stop it, cancel CATCH_LOST, and run the 0x88 motion past its end
+  (he tipped over); an older game ends the slide on flat ground. The moustache's vertices are checked on each new Mario (folded
+  ones left in the model data from an earlier mod instance), and put back when the mod unloads. Hockey: B by a goalie, facing
+  him, without the puck, ends the match ("B   End the match"). Level 160: episode 4 "The Ice Cave (Beta)", 10 more enemies in
+  every Ice Cave version (tools/level160.py).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

@@ -1,3 +1,9 @@
+## Christmas Additions 1.14.7
+
+- **Sliding on snow**: Mario no longer tips over with his head in the snow when he slides from a hill onto flat ground. Needs the game from Dec 17 (evening) or newer; with an older game he gets up on flat ground instead.
+- **Moustache**: Mario has his moustache again without the Santa beard (it stayed folded away after the mod was switched off and on, or the game reloaded mods).
+- **Hockey**: talk to a goalie during a match (stand by him facing him, without the puck, B) to end the match.
+
 ## Christmas Additions 1.14.6
 
 - **Wardrobes** stand with their backs to the wall they are by, so Super Mario Bros' one faces the room.
