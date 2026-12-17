@@ -4299,7 +4299,11 @@ struct ChristmasAdditions : sms::Mod {
 		build(m);
 		if (look)
 			m.smooth();
-		return api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+		const SmsMesh made = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+		static bool told = false;
+		if (!made && !told)
+			told = true, warn("the game has no room for more models: some things are left out (a newer game has room for more)");
+		return made;
 	}
 	// the mod's people and creatures (enemies and NPCs), shaded smoothly (Mesh::smooth)
 	static bool smoothLook(void (*b)(Mesh&))
@@ -5367,15 +5371,22 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	float objectYaw(const V& at)
 	{
+		// (the nearest object there, height too: the first within 30 across was another object over or under it at times,
+		// turned its own way; Allebale, Dec 17: Super Mario Bros' wardrobe faced along its wall)
 		SmsObjectInfo oi;
-		for (int i = 0;; i++) {
+		float best = 1e30f, yaw = 0;
+		for (int i = 0; game().object_info; i++) {
 			memset(&oi, 0, sizeof oi);
 			oi.size = sizeof oi;
-			if (!game().object_info || !game().object_info(0, 0xFFFFFFFFu, "", i, &oi))
-				return 0;
-			if (fabsf(oi.position.x - at.x) < 30 && fabsf(oi.position.z - at.z) < 30)
-				return oi.rotation.y;
+			if (!game().object_info(0, 0xFFFFFFFFu, "", i, &oi))
+				break;
+			if (fabsf(oi.position.x - at.x) < 30 && fabsf(oi.position.z - at.z) < 30) {
+				const float d = fabsf(oi.position.y - at.y) + fabsf(oi.position.x - at.x) + fabsf(oi.position.z - at.z);
+				if (d < best)
+					best = d, yaw = oi.rotation.y;
+			}
 		}
+		return yaw;
 	}
 	bool isDeer(SmsObject o) const
 	{
@@ -8974,14 +8985,14 @@ struct ChristmasAdditions : sms::Mod {
 						h.at = hkC, h.vel = v(0, 0, 0), h.yaw = 0, h.lastMark = hkC, h.tackleCool = 2 + k;
 						hp.push_back(h);
 					}
-				if (!mStick) {
-					mSkates = make(skatesPair), mMarioSkate[0] = make(marioSkateR), mMarioSkate[1] = make(marioSkateL), mStickMario = make(marioStick);
-					mStick = make(hockeyStick), mPuck = make(hockeyPuck), mHkAim = make(hockeyAim), mHkPassMark = make(hockeyPassMark), mHkElf[0] = make(elfWorker<0>), mHkElf[1] = make(elfWorker<1>);
-					mHkElfHead[0] = make(elfWorkerHead<0>), mHkElfHead[1] = make(elfWorkerHead<1>);
-					mGoalieHat[0] = make(piantaElfHat), mGoalieHat[1] = make(piantaBearskin);
-					if (!tsHat)
-						tsHat = make(soldierHat), tsHead = make(soldierHead), tsBody = make(soldierBody), tsLeg[0] = make(soldierLegL), tsLeg[1] = make(soldierLegR),
-						tsArm[0] = make(soldierArmL), tsArm[1] = make(soldierArmR);
+				{ // (each made if it is not yet: one the game had no room for is asked for again; Allebale, Dec 17: no heads)
+					auto mk = [this](SmsMesh& m, void (*build)(Mesh&)) { if (!m) m = make(build); };
+					mk(mSkates, skatesPair), mk(mMarioSkate[0], marioSkateR), mk(mMarioSkate[1], marioSkateL), mk(mStickMario, marioStick);
+					mk(mStick, hockeyStick), mk(mPuck, hockeyPuck), mk(mHkAim, hockeyAim), mk(mHkPassMark, hockeyPassMark);
+					mk(mHkElf[0], elfWorker<0>), mk(mHkElf[1], elfWorker<1>), mk(mHkElfHead[0], elfWorkerHead<0>), mk(mHkElfHead[1], elfWorkerHead<1>);
+					mk(mGoalieHat[0], piantaElfHat), mk(mGoalieHat[1], piantaBearskin);
+					mk(tsHat, soldierHat), mk(tsHead, soldierHead), mk(tsBody, soldierBody), mk(tsLeg[0], soldierLegL), mk(tsLeg[1], soldierLegR);
+					mk(tsArm[0], soldierArmL), mk(tsArm[1], soldierArmR);
 				}
 				hkFaceoff(false), hkPause = 0, hkMsgT = 0; // (Mario left where he is till a game starts)
 				hkFludd(0);
@@ -11522,10 +11533,19 @@ struct ChristmasAdditions : sms::Mod {
 				V a;
 				if (!marker(kNames[look], a))
 					continue;
+				float yawHere = objectYaw(a) * kPi / 180;
+				// against a wall (within 220 of it): its back to the wall, whatever its turn says
+				if (game().size >= offsetof(SmsGameApi, wall_at) + sizeof(void*) && game().wall_at) {
+					const SmsVec3 mid = {a.x, a.y + 160, a.z};
+					SmsVec3 wn;
+					if (game().wall_at(&mid, 220.0f, &wn) && (wn.x * wn.x + wn.z * wn.z) > 0.25f)
+						yawHere = atan2f(wn.x, wn.z);
+				}
 				float fl;
 				if (groundAt(v(a.x, a.y + 300, a.z), fl) && fl < a.y + 300 && fl > a.y - 400)
 					a.y = fl;
-				Wardrobe w = {a, objectYaw(a) * kPi / 180, look, 0, 0};
+				Wardrobe w = {a, yawHere, look, 0, 0};
+				info("a wardrobe at %.0f %.0f %.0f, turned %.0f", a.x, a.y, a.z, yawHere * 180 / kPi);
 				if (bodies) {
 					bool spareOk = true;
 					for (size_t i = 0; i < wardSpare.size() && spareOk; i++)

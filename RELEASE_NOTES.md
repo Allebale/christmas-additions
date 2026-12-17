@@ -1,3 +1,8 @@
+## Christmas Additions 1.14.6
+
+- **Wardrobes** stand with their backs to the wall they are by, so Super Mario Bros' one faces the room.
+- **Hockey**: the elves' heads and the goalies' hats are there again (the game had run out of room for the mod's models; a game from Dec 17 or newer has four times the room).
+
 ## Christmas Additions 1.14.5
 
 - **Snowy plain to the horizon**: now shows in the game. It was only drawn when the middle of the level could be seen, so it was almost never there.

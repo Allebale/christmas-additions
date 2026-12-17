@@ -265,6 +265,12 @@ Next, in order:
   not) both capped where nothing rests on them (under 8% of 66 points with anything 3 or more over), else both bare (picnic
   tables with food, a board under a crate); the rink bench's seat capped in its own model's white part 6.
 
+- **Dec 17, 1.14.6**: Allebale plays the snowman-enemy-eclipse build (4b0bee5): the game APIs are cherry-picked there too
+  (both branches pushed). api->models has room for 1024 models (from 256, game eb3403f/6f3f7a8): the mod's ran out and the
+  hockey elves' heads and goalies' hats (made last) were missing; make() warns once when the game has no room; hockey's
+  models each made if not yet. Wardrobes: their back to the wall within 220 (game->wall_at), else the marker's turn
+  (objectYaw now the nearest object, height too).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
