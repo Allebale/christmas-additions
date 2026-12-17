@@ -31,6 +31,7 @@
 #include "hazard_pictures.h"
 #include "photo_picture.h"
 #include "retro_coin_pictures.h"
+#include "retro_cap_cells.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -2486,25 +2487,23 @@ void voxels(Mesh& m, V lo, V hi, float step, Inside inside)
 				if (!filled(i, j, k - 1)) m.quad(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0), col);
 			}
 }
-// his cap: a dome of blocks over his head (a little bigger than his own cap, which is left out) and a peak in front
+// his cap: his own cap made of blocks (retro_cap_cells.h, from the game's model of it), with a pale badge on its
+// front (Allebale, Dec 17: "take the original cap and make it blockier"); his own is left out under it
 void retroCap(Mesh& m)
 {
 	m.light = norm(v(0.2f, 0.9f, 0.4f));
-	voxels(m, v(-36, 112, -42), v(36, 176, 50), 4.5f, [](V p, Rgb& c) {
-		const float dx = p.x / 33.5f, dy = (p.y - 119) / 52.0f, dz = (p.z + 5.5f) / 34.0f;
-		const float r2 = dx * dx + dy * dy + dz * dz;
-		if (p.y >= 117 && r2 <= 1) {
-			// the cap's badge: a pale oval on its front, over his forehead (Allebale's picture of it, Dec 17)
-			const float ex = p.x / 12.5f, ey = (p.y - 139) / 11.5f;
-			c = r2 > 0.62f && dz > 0.45f && ex * ex + ey * ey <= 1 ? kRetroBadge : kRetroRed;
-			return true;
-		}
-		// the peak, out over his eyes at the brim's height (the Santa hat's brim: 119, round 30.5 at z -5.5)
-		if (p.y >= 117 && p.y < 126 && p.z > 18 && p.z < 46 && fabsf(p.x) < 27 - 0.35f * fmaxf(0.0f, p.z - 26)) {
-			c = kRetroRedDark;
-			return true;
-		}
-		return false;
+	const V lo = v(kCapLo[0], kCapLo[1], kCapLo[2]);
+	const V hi = v(kCapLo[0] + kCapN[0] * kCapStep, kCapLo[1] + kCapN[1] * kCapStep, kCapLo[2] + kCapN[2] * kCapStep);
+	voxels(m, lo, hi, kCapStep, [](V p, Rgb& c) {
+		const int i = (int)floorf((p.x - kCapLo[0]) / kCapStep), j = (int)floorf((p.y - kCapLo[1]) / kCapStep),
+		          k = (int)floorf((p.z - kCapLo[2]) / kCapStep);
+		if (i < 0 || j < 0 || k < 0 || i >= kCapN[0] || j >= kCapN[1] || k >= kCapN[2])
+			return false;
+		const char cell = kCapCells[(i * kCapN[1] + j) * kCapN[2] + k];
+		if (cell == '0')
+			return false;
+		c = cell == '2' ? kRetroBadge : kRetroRed;
+		return true;
 	});
 	intoFrame(m, kMarioHead);
 }
@@ -4542,7 +4541,7 @@ struct ChristmasAdditions : sms::Mod {
 	bool santaHere = false;
 	int santaLooks = 0;
 	double santaLookedAt = -10;
-	V santaAt = v(0, 0, 0);
+	V santaAt = v(0, 0, 0), santaHome = v(0, 0, 0); // where he is drawn; where the level put him
 	float santaYaw = 0, santaWave = 0, santaTalk = -1, santaClock = -1;
 	float santaSize = 1; // the NPC's scale in the level (Allebale, Dec 12: 3 made only his collision bigger)
 	int santaLine = -1; // the line said last (the first talk says line 0)
@@ -4561,7 +4560,7 @@ struct ChristmasAdditions : sms::Mod {
 			SmsObject o = game().find_object("Santa");
 			SmsVec3 at;
 			if (o && game().object_position(o, &at)) {
-				santaHere = true, santaObj = o, santaAt = v(at.x, at.y, at.z), santaLooks = 99, santaHidden = false;
+				santaHere = true, santaObj = o, santaAt = santaHome = v(at.x, at.y, at.z), santaLooks = 99, santaHidden = false;
 				santaLying = lyingAt(santaAt), santaYaw = objectYaw(santaAt) * kPi / 180;
 				santaSize = objectScale(santaAt);
 				info("Santa is here (size %.2f)", santaSize);
@@ -4570,7 +4569,12 @@ struct ChristmasAdditions : sms::Mod {
 		if (!santaHere)
 			return;
 		SmsVec3 now;
-		if (game().object_position(santaObj, &now))
+		// a big Santa stays where the level put him: his NPC is moved out to his front (below); a Santa of Mario's size
+		// goes where his NPC walks
+		const bool bigSanta = santaSize > 1.3f && !santaLying;
+		if (bigSanta)
+			santaAt = santaHome;
+		else if (game().object_position(santaObj, &now))
 			santaAt = v(now.x, now.y, now.z); // an NPC may walk
 		// every frame: his Pianta came back full size beside him in the stable (Allebale)
 		if (api().actor->set_model_scale && api().actor->set_model_scale(santaObj, 0.001f) && !santaHidden) {
@@ -4601,6 +4605,14 @@ struct ChristmasAdditions : sms::Mod {
 			// left looking where the level turned it, gave no B (Allebale, Dec 17)
 			if (SMS_API_HAS(&api(), actor) && api().actor->size >= offsetof(SmsActorApi, set_yaw) + sizeof(void*) && api().actor->set_yaw)
 				api().actor->set_yaw(santaObj, santaYaw * 180 / kPi);
+		}
+		// a big Santa's NPC out at the front of his coat, the way he faces Mario (Allebale, Dec 17: the spot to talk to him
+		// was hard to find, and the B showed inside him): Mario can talk from further, and the B is out in front of him
+		if (bigSanta && SMS_API_HAS(&api(), actor) && api().actor->size >= offsetof(SmsActorApi, set_position) + sizeof(void*) &&
+		    api().actor->set_position) {
+			const float out = 62 * santaSize;
+			const SmsVec3 front = {santaHome.x + sinf(santaYaw) * out, santaHome.y, santaHome.z + cosf(santaYaw) * out};
+			api().actor->set_position(santaObj, &front);
 		}
 		santaWave = level && d < 900 && !santaLying ? fminf(santaWave + dt * 3, 1) : fmaxf(santaWave - dt * 2, 0);
 		// drawn: a breath in and out, the right arm waving (lying: on his back, rocking, an arm reaching up now and then)

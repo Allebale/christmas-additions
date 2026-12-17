@@ -156,6 +156,9 @@ Next, in order:
   shoes, skin hands), voxel cap (retroCap: dome over the Santa hat's brim, 119; 1.13.1 a pale badge oval on its front, as Allebale drew it) and forearm sleeves (retroSleeve, jnt_arm_R2/L2); 1.13.2 (Allebale's picture): upper-arm sleeves (retroUpper, jnt_arm_R1/L1,
   kMarioUpperArmR/L) and a brown yoke round the chest's top under his chin (retroYoke, jnt_chest, kMarioChest; frames from
   ma_mdl1's joints composed Rz Ry Rx, matching kMarioArmR).
+  1.13.3: the cap is his own (ma_mdl1 _mat_head(7) at rest) voxelized by a script into src/retro_cap_cells.h (3.4 blocks,
+  '2' the badge). A big Santa (size > 1.3, not lying) is drawn where the level put him (santaHome) and his NPC is set 62 x size
+  out in front, the way he faces Mario (actor->set_position): talk from further, the B in front of him.
   A true pixel texture on his clothes would need a game API (a model texture swap): not done (Chase's rule; ask).
   Episode 3 no FLUDD: a "No FLUDD" marker in level 151's episode 3 lists (main and workshop).
 - **Releases** (Allebale, Dec 17): don't push version bumps to GitHub (the workflow releases them and it takes long).
