@@ -2461,7 +2461,7 @@ void santaHatMario(Mesh& m) { costumeHat(m, kSanta, false); }
 // The retro suit (Super Mario Bros' Mario, where a level has an object named "Retro Mario"): made of blocks like
 // pixels, in the 1985 game's colours (a red cap and overalls, a brown shirt). `inside` says which cells of a grid
 // `step` wide over the box lo..hi are filled; only a block's faces with no block beside them are made.
-const Rgb kRetroRed = {181, 49, 32}, kRetroBrown = {107, 76, 18}, kRetroRedDark = {150, 36, 24};
+const Rgb kRetroRed = {181, 49, 32}, kRetroBrown = {107, 76, 18}, kRetroRedDark = {150, 36, 24}, kRetroBadge = {240, 176, 112};
 template <class Inside>
 void voxels(Mesh& m, V lo, V hi, float step, Inside inside)
 {
@@ -2492,8 +2492,11 @@ void retroCap(Mesh& m)
 	m.light = norm(v(0.2f, 0.9f, 0.4f));
 	voxels(m, v(-36, 112, -42), v(36, 176, 50), 4.5f, [](V p, Rgb& c) {
 		const float dx = p.x / 33.5f, dy = (p.y - 119) / 52.0f, dz = (p.z + 5.5f) / 34.0f;
-		if (p.y >= 117 && dx * dx + dy * dy + dz * dz <= 1) {
-			c = kRetroRed;
+		const float r2 = dx * dx + dy * dy + dz * dz;
+		if (p.y >= 117 && r2 <= 1) {
+			// the cap's badge: a pale oval on its front, over his forehead (Allebale's picture of it, Dec 17)
+			const float ex = p.x / 12.5f, ey = (p.y - 139) / 11.5f;
+			c = r2 > 0.62f && dz > 0.45f && ex * ex + ey * ey <= 1 ? kRetroBadge : kRetroRed;
 			return true;
 		}
 		// the peak, out over his eyes at the brim's height (the Santa hat's brim: 119, round 30.5 at z -5.5)
