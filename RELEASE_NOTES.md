@@ -1,3 +1,10 @@
+## Christmas Additions 1.14.1
+
+- **Chimney smoke**: much bigger and thicker, dark by the chimney and rising high, bending over in the wind (the castle is a factory).
+- **Sliding on snow**: sliding down a steep snowy hill (head first, or sitting) is now the belly slide, so Mario no longer tips over with his head in the snow or sits stuck against a wall; he gets up when he stops.
+- **Water slide**: FLUDD sprays while Mario slides on the snow (R), and pushes him on faster without slowing.
+- **The Yule goat**: an object named Yule goat has the mod's straw goat standing there in every episode (Christmas Mountain's by the rink, in place of the level's own); with Krampus there too (episode 8) it is the one he sets on fire.
+
 ## Christmas Additions 1.14.0
 
 - **Krampus and the Yule goat**: a level with objects named Yule goat and Krampus (and optionally Krampus perch, and a Shine named Krampus Shine) has a giant straw Yule goat, and Shadow Mario dressed as Krampus (horns, shaggy fur, chains, a birch rod and a long tongue) lurking by it. Come near and he sets the goat on fire with his torch; it thinks Mario did it and charges him and bucks, a ring going out through the ground. Put out its 7 fires with FLUDD, and it goes after Krampus: it butts him, and Mario sprays him or jumps on him while he is down. Three hits and he melts away, and the Shine comes to Mario. Christmas Mountain's new episode 8 has it.

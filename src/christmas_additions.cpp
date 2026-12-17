@@ -3680,21 +3680,22 @@ struct ChristmasAdditions : sms::Mod {
 		V up    = norm(v(cam.view[1][0], cam.view[1][1], cam.view[1][2]));
 		static std::vector<SmsTexCorner> c;
 		c.clear();
-		const int kPuffs = 14;
-		const float life = 6.0f, rise = 1900;
+		const int kPuffs = 30; // (a factory's smoke: thick, big and tall; Allebale, Dec 17: "way bigger and more intense")
+		const float life = 9.0f, rise = 4200;
 		for (size_t i = 0; i < chimneys.size(); i++) {
 			const V& b = chimneys[i]; // (drawn however far: the castle's are 8,000 to 15,000 from in front of it, past the
 			                         // draw distance, and its smoke was never seen; Allebale, Dec 17. A few quads each.)
 			for (int k = 0; k < kPuffs; k++) { // each puff on its own clock, spread evenly round its life
 				float t = fmodf(now / life + (float)k / kPuffs + i * 0.37f, 1.0f);
 				const float wob = sinf(now * 0.7f + k * 1.9f + i) * 40 * t;
-				V m = add(b, v(0.22f * rise * t + wob, rise * t, -0.36f * rise * t + wob * 0.5f));
-				float size = 70 + 300 * t;
-				float a = (t < 0.12f ? t / 0.12f : 1.0f) * (1 - t) * (1 - t);
-				const uint8_t g = (uint8_t)(150 + 70 * t); // darker by the chimney, paler as it thins
+				const float wob2 = wob * 3;
+				V m = add(b, v(0.22f * rise * t * t + wob2, rise * t, -0.36f * rise * t * t + wob2 * 0.5f)); // (bending over in the wind as it rises)
+				float size = 180 + 1100 * t;
+				float a = (t < 0.08f ? t / 0.08f : 1.0f) * (1 - t);
+				const uint8_t g = (uint8_t)(95 + 110 * t); // dark by the chimney, paler as it thins
 				V hr = mul(right, size), hu = mul(up, size);
 				quad(c, add(sub(m, hr), hu), add(add(m, hr), hu), sub(add(m, hr), hu), sub(sub(m, hr), hu), g, g, (uint8_t)(g + 6 > 255 ? 255 : g + 6),
-				     (uint8_t)(210 * a));
+				     (uint8_t)(245 * a));
 			}
 		}
 		if (!c.empty())
@@ -3933,7 +3934,8 @@ struct ChristmasAdditions : sms::Mod {
 	// after a dive (CATCH) goes on over open snow as on wet ground, slowing gently, faster down a slope, steered a
 	// little with the stick. The game stops it at once (its snowy slopes' friction); while it goes on here, the game
 	// asking to end it (CATCH to CATCH_LOST) is turned down (SMS_EV_PLAYER_STATUS) and he is moved by the mod.
-	static const uint32_t kCatch = 0x800456, kCatchLost = 0x386;
+	static const uint32_t kCatch = 0x800456, kCatchLost = 0x386, kSlipFore = 0x840452, kSlipBack = 0x840453;
+	double gameEmitAt = -10, slideEmitAt = -10; // when FLUDD's own water last came out (SMS_EV_WATER_EMIT), and the slide's
 	struct SnowSlide { bool on = false, started = false; float vx = 0, vz = 0, dir = 0, still = 0; V was = {0, 0, 0}, last = {0, 0, 0}; } slide;
 	bool snowUnder(const SmsVec3& at, float* floorY, float over = 60)
 	{
@@ -3968,8 +3970,16 @@ struct ChristmasAdditions : sms::Mod {
 		SmsPlayer m;
 		memset(&m, 0, sizeof m);
 		m.size = sizeof m;
-		if (!(snowyGround || snowfall) || !player().get || !player().get(&m) || !m.valid || !player().set_position || dt <= 0 || m.status != kCatch ||
-		    !snowUnder(m.position, nullptr)) {
+		if (!(snowyGround || snowfall) || !player().get || !player().get(&m) || !m.valid || !player().set_position || dt <= 0)
+			return;
+		// the game's own slips down a steep snowy slope (head first, or sitting) made this belly slide (Allebale, Dec 17: he
+		// tipped over with his head in the snow, and sitting he was stuck against a wall): it slides him down the hill
+		// itself, gets him up when he stops, and FLUDD works in it
+		if ((m.status == kSlipFore || m.status == kSlipBack) && player().set_status && snowUnder(m.position, nullptr)) {
+			player().set_status(kCatch, 0);
+			player().get(&m);
+		}
+		if (m.status != kCatch || !snowUnder(m.position, nullptr)) {
 			slide.on = slide.started = false;
 			return;
 		}
@@ -3980,7 +3990,12 @@ struct ChristmasAdditions : sms::Mod {
 			if (sp < fabsf(m.forward_speed) * 30.0f)
 				sp = fabsf(m.forward_speed) * 30.0f;
 			slide.dir = m.yaw / 57.29578f;
+			const float vs = sqrtf(m.velocity.x * m.velocity.x + m.velocity.z * m.velocity.z);
+			if (vs > 2) // (going the way he moves: a slip down a hill goes backwards when he sits)
+				slide.dir = atan2f(m.velocity.x, m.velocity.z);
 			slide.vx = sinf(slide.dir) * sp, slide.vz = cosf(slide.dir) * sp;
+			if (player().set_yaw)
+				player().set_yaw(slide.dir * 57.29578f);
 			return;
 		}
 		// downhill pulls (the way the snow falls, Allebale, Dec 12: "stuck sliding" on a hill: only the slope along
@@ -3993,10 +4008,35 @@ struct ChristmasAdditions : sms::Mod {
 				slide.vx += 2600.0f * sine * gx / g * dt, slide.vz += 2600.0f * sine * gz / g * dt;
 		}
 		float sp = sqrtf(slide.vx * slide.vx + slide.vz * slide.vz);
-		const float slow = fmaxf(0.0f, 1.0f - 0.55f * dt);
-		slide.vx *= slow, slide.vz *= slow, sp *= slow;
-		if (sp > 2400)
-			slide.vx *= 2400 / sp, slide.vz *= 2400 / sp, sp = 2400;
+		// FLUDD while sliding (a water slide; Allebale, Dec 17): R sprays ahead (the game's own spray, or the mod's where the
+		// game gives none on his belly) and it pushes him on, faster, with nothing slowing him
+		bool spraying = false;
+		if (SMS_API_HAS(&api(), input) && api().input->pad && m.has_fludd && m.water > 0) {
+			SmsPad pad;
+			memset(&pad, 0, sizeof pad);
+			pad.size = sizeof pad;
+			spraying = api().input->pad(0, &pad) && pad.connected && (pad.trigger_r > 0.25f || (pad.held & SMS_PAD_R));
+		}
+		if (spraying) {
+			const double tn = api().core->time();
+			if (tn - gameEmitAt > 0.2 && tn - slideEmitAt > 0.05 && SMS_API_HAS(&api(), water)) {
+				SmsWaterDrop d;
+				memset(&d, 0, sizeof d);
+				d.size = sizeof d;
+				if (api().water->nozzle_drop(0, &d) && api().water->emit(&d) >= 0)
+					api().water->use(0, 1);
+				slideEmitAt = tn;
+			}
+			const float fx = sp > 1 ? slide.vx / sp : sinf(slide.dir), fz = sp > 1 ? slide.vz / sp : cosf(slide.dir);
+			slide.vx += fx * 1700 * dt, slide.vz += fz * 1700 * dt;
+			sp = sqrtf(slide.vx * slide.vx + slide.vz * slide.vz);
+		} else {
+			const float slow = fmaxf(0.0f, 1.0f - 0.55f * dt);
+			slide.vx *= slow, slide.vz *= slow, sp *= slow;
+		}
+		const float top = spraying ? 3000.0f : 2400.0f;
+		if (sp > top)
+			slide.vx *= top / sp, slide.vz *= top / sp, sp = top;
 		// the stick turns it a little
 		if (sp > 1 && m.intended_speed > 0.2f && m.size >= offsetof(SmsPlayer, intended_speed) + sizeof(float)) {
 			const float dir = atan2f(slide.vx, slide.vz);
@@ -4563,6 +4603,8 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	int onWaterEmit(SmsEvWaterEmit& e)
 	{
+		if (e.player == 0)
+			gameEmitAt = api().core->time();
 		if (!snowballsOn() || e.player < 0 || e.player > 1)
 			return SMS_CONTINUE;
 		SmsPlayer p;
@@ -11054,7 +11096,10 @@ struct ChristmasAdditions : sms::Mod {
 		return n;
 	}
 	// the goat's body frame (and where a point of it is in the world)
-	void goatFrame(float m[3][4]) const { toyFrame(m, goatAt, goatYaw, -goatRear, v(0, 0, -300)); }
+	// (the goat is drawn 1.25 times the size it is made at: the size of the level's own straw goat it stands in for)
+	static constexpr float kGoatSize = 1.25f;
+	void goatFrame(float m[3][4]) const { toyFrame(m, goatAt, goatYaw, -goatRear, v(0, 0, -300 * kGoatSize), 0, v(kGoatSize, kGoatSize, kGoatSize)); }
+	bool krHere = false; // ("Krampus" there too: episode 8's story; without him the goat just stands there)
 	// a step of something on the ground towards `to`, kept out of walls: false when a wall (or a drop) stopped it
 	bool kpStep(V& at, V to, float speed, float radius, float dt)
 	{
@@ -11077,7 +11122,10 @@ struct ChristmasAdditions : sms::Mod {
 		if (kpLooks < 60 && !kpHere && game().find_object) {
 			kpLooks++;
 			V g, k;
-			if (marker("Yule goat", g) && marker("Krampus", k)) {
+			if (marker("Yule goat", g)) {
+				krHere = marker("Krampus", k);
+				if (!krHere)
+					k = g;
 				// (the markers may be a little under the ground, out of Mario's way: they are coins)
 				float fl;
 				if (groundAt(v(g.x, g.y + 400, g.z), fl)) g.y = fl;
@@ -11093,7 +11141,7 @@ struct ChristmasAdditions : sms::Mod {
 				const V spots[kKpFires] = {v(0, 840, 240), v(0, 850, -20), v(0, 820, -300), v(210, 640, 140), v(-210, 640, -160), v(0, 760, -500), v(0, 900, 470)};
 				for (int i = 0; i < kKpFires; i++)
 					kFires[i].at = spots[i], kFires[i].hp = 0;
-				info("Krampus and the Yule goat are here");
+				info(krHere ? "Krampus and the Yule goat are here" : "the Yule goat is here");
 			}
 		}
 		if (!kpHere || !SMS_API_HAS(&api(), models) || !api().models->draw_triangles)
@@ -11123,10 +11171,10 @@ struct ChristmasAdditions : sms::Mod {
 		krAnim = 0;
 		// ---- what happens
 		if (kpState == 0) { // waiting: the goat standing, Krampus lurking by it
-			if (flat(mario, goatHome) < 3200 && fabsf(mario.y - goatHome.y) < 1500)
+			if (krHere && flat(mario, goatHome) < 3200 && fabsf(mario.y - goatHome.y) < 1500)
 				kpState = 1, kpT = 0, kpSay("Krampus!", 2.5f), sound(0x89AC, krAt);
 		} else if (kpState == 1) { // he creeps up and sets it alight, and runs off laughing
-			const V side = add(goatAt, v(cosf(goatYaw) * 330, 0, -sinf(goatYaw) * 330));
+			const V side = add(goatAt, v(cosf(goatYaw) * 330 * kGoatSize, 0, -sinf(goatYaw) * 330 * kGoatSize));
 			if (kpT < 2.0f) {
 				kpStep(krAt, side, 380, 40, dt), krAnim = 1, krGait += dt * 5;
 				toward(krYaw, atan2f(side.x - krAt.x, side.z - krAt.z), dt * 5);
@@ -11166,7 +11214,7 @@ struct ChristmasAdditions : sms::Mod {
 				toward(goatYaw, wantYaw, dt * 0.55f);
 				goatDir = v(sinf(goatYaw), 0, cosf(goatYaw));
 				goatSpeed = fminf(1900, goatSpeed + dt * 3800), goatGait += dt * goatSpeed * 0.012f;
-				const bool ok = kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 300, dt);
+				const bool ok = kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 360, dt);
 				if (!ok || goatT > 2.3f || flat(goatAt, goatHome) > 4200) {
 					kpSub = 2, goatT = ok ? 0 : -0.8f; // (into a wall: stunned a while longer)
 					if (!ok) addPuff(add(goatAt, add(mul(goatDir, 500), v(0, 500, 0))), 120), sound(0x89A6, goatAt);
@@ -11174,7 +11222,7 @@ struct ChristmasAdditions : sms::Mod {
 			} else if (kpSub == 2) { // slowing, its head coming up
 				goatSpeed = fmaxf(0, goatSpeed - dt * 4000), goatHeadDown = fmaxf(0, goatHeadDown - dt * 0.8f);
 				if (goatSpeed > 0)
-					kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 300, dt), goatGait += dt * goatSpeed * 0.012f;
+					kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 360, dt), goatGait += dt * goatSpeed * 0.012f;
 				if (goatT > 0.9f)
 					kpSub = 0, goatT = 0;
 			} else if (kpSub == 3) { // bucking: rearing up and slamming down, a ring going out through the ground
@@ -11203,7 +11251,7 @@ struct ChristmasAdditions : sms::Mod {
 			{
 				const float dx = mario.x - goatAt.x, dz = mario.z - goatAt.z, c = cosf(goatYaw), s = sinf(goatYaw);
 				const float ax = c * dx - s * dz, az = s * dx + c * dz;
-				if (fabsf(ax) < 280 && az > -620 && az < 760 && mario.y < goatAt.y + 1150)
+				if (fabsf(ax) < 280 * kGoatSize && az > -620 * kGoatSize && az < 760 * kGoatSize && mario.y < goatAt.y + 1150 * kGoatSize)
 					hazardHit(p, goatAt);
 			}
 			// its fires: growing back slowly; all out, it calms
@@ -11244,8 +11292,8 @@ struct ChristmasAdditions : sms::Mod {
 				toward(goatYaw, atan2f(krAt.x - goatAt.x, krAt.z - goatAt.z), dt * 2.4f);
 				goatDir = v(sinf(goatYaw), 0, cosf(goatYaw));
 				goatSpeed = fminf(1300, goatSpeed + dt * 2000), goatHeadDown = fminf(0.5f, goatHeadDown + dt);
-				kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 300, dt);
-				if (flat(goatAt, krAt) < 560) // butted: flying
+				kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 360, dt);
+				if (flat(goatAt, krAt) < 560 * kGoatSize) // butted: flying
 					kpState = 4, krHits++, krVel = add(mul(goatDir, 900), v(0, 1300, 0)), krAt.y += 5, krAir = 1, krSoak = 0, sound(0x89A6, krAt), krHitSay();
 			}
 			if (goatSpeed > 0)
@@ -11293,7 +11341,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (kpState == 2)
 					for (int f = 0; f < kKpFires && !used; f++) {
 						const V q = sub(w, fireAt[f]);
-						if (kFires[f].hp > 0 && dot(q, q) < 260.0f * 260.0f) {
+						if (kFires[f].hp > 0 && dot(q, q) < 320.0f * 320.0f) {
 							kFires[f].hp -= 0.03f, used = true;
 							if (kFires[f].hp <= 0)
 								kFires[f].hp = 0, addPuff(fireAt[f], 140), sound(0x3857, fireAt[f]);
@@ -11335,8 +11383,8 @@ struct ChristmasAdditions : sms::Mod {
 		kpTris.clear();
 		for (int i = 0; i < kKpFires; i++)
 			if (kFires[i].hp > 0)
-				flameClump(kpTris, fireAt[i], 160 + 260 * kFires[i].hp, t, i * 0.37f);
-		if (kpState < 5 || krMelt < 1) {
+				flameClump(kpTris, fireAt[i], (160 + 260 * kFires[i].hp) * kGoatSize, t, i * 0.37f);
+		if (krHere && (kpState < 5 || krMelt < 1)) {
 			ShPose sp;
 			krampusPose(krAnim, t, krGait, sp);
 			float root[3][4], W[kShJointCount][3][4], S[kShJointCount][3][4];

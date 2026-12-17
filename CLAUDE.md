@@ -226,6 +226,17 @@ Next, in order:
   put it out 0.03 a drop, killed; regrow 0.04/s), 3 it turns on Krampus, 4 he is down (sprayed 14 drops down, 26 up, or stomped:
   3 hits with the goat's butts), 5 he melts, the Shine to Mario.
 
+- **Dec 17, 1.14.1** (Allebale): chimney smoke 30 puffs, 9 s, 4200 up, 180 to 1280 wide, dark at the chimney. Snow sliding: the game's
+  SLIP_FORE / SLIP_BACK (0x840452/3) on snow made CATCH (snowSlide's), dir from his velocity; R held (input->pad) sprays (the mod's
+  drop from water->nozzle_drop when the game made none in 0.2 s, gameEmitAt from SMS_EV_WATER_EMIT) and pushes 1700/s, no friction,
+  top 3000. The goat: "Yule goat" alone draws it (goatFrame 1.25 size); "Krampus" makes episode 8's story. Level 154: the level's goat
+  (village & ramps part 14, decorations 1, 7, 23 at x 9400-10750, z 6450-7120) taken out, the marker in every episode (10100, -136,
+  6790, turned -90); Krampus 10950,7300, perch 8100,7700. Cabins' hidden walls (/tmp/l154/build154.py): each of 9 Home elf cabins'
+  walls (the most face per way out) a rectangle up to the eaves, door open, 60 out facing out and 60 in facing in, in the hidden
+  model at 0 and +100000 (the ground was 31,288 of 32,767: no third place for it). Snow on tops: up faces (ny > 0.55) of the
+  all-episode models, nothing over them, 4 up in decorations part 8; the plain green trees (decorations 15) flecked like the
+  snowy ones (part 24). Not on the rink's tree and bench (an episode model in the stage model: no corners left in episode 7).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
