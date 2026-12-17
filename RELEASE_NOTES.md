@@ -1,8 +1,9 @@
-## Christmas Additions 1.12.3
+## Christmas Additions 1.12.4
 
 - **Santa's sled**: in the snowmobile race, Mario sits in a little Santa's sled pulled by two galloping reindeer. In place of the engine you hear the sled sliding through the snow, louder the faster it goes, and a whip cracking now and then.
 - **A snowmobile instead**: the setting "What Mario rides in the snowmobile race" still gives the snowmobile with its engine.
-- **No Blooper**: the Blooper Mario rides is hidden in both.
+- **No Blooper**: the Blooper Mario rides is hidden in both, now also while he rides it.
+- **Sled volume**: the setting "Santa's sled sound volume (percent)" makes the sled's sliding sound louder or quieter.
 
 Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowman-enemy game).
 

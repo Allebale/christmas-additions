@@ -8989,10 +8989,11 @@ struct ChristmasAdditions : sms::Mod {
 			if (sledHop > 0 || !sledLoad())
 				return;
 			const int n = (int)(0.30f * kSfxRate), hop = (int)(0.18f * kSfxRate), fade = n - hop;
-			if (sledLoud > 0.03f) {
+			const float vol = setting("sled_volume", 100) / 100.0f; // the setting's slider
+			if (sledLoud > 0.03f && vol > 0) {
 				std::vector<float> f(n);
 				for (int i = 0; i < n; i++)
-					f[i] = sledPcm[(sledAt + i) % sledPcm.size()] / 32768.0f;
+					f[i] = sledPcm[(sledAt + i) % sledPcm.size()] / 32768.0f * vol;
 				toClip(f, sledClip, fade, fade);
 				api().audio->play_clip(&sledClip[0], n, kSfxRate, 0.9f * sledLoud);
 			}
@@ -9128,11 +9129,19 @@ struct ChristmasAdditions : sms::Mod {
 		sledSound(p, dt, riding && sledObj);
 		// the Blooper's own look hidden, every frame (riding it, the game put it back: Allebale saw it in both): the
 		// snowmobile or Santa's sled drawn in its place, or under Mario riding it
-		if (sledObj && SMS_API_HAS(&api(), actor) && api().actor->set_model_scale && api().actor->set_model_scale(sledObj, 0.001f) && !sledHidden) {
-			sledHidden = true;
-			if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
-				for (int k = 0; k < 4; k++)
-					parts->hide_worn(sledObj, k, 1);
+		if (sledObj && SMS_API_HAS(&api(), actor) && api().actor->set_model_scale)
+			api().actor->set_model_scale(sledObj, 0.001f);
+		// (Dec 17: Allebale still saw it ridden, the scale not holding then) every part of its model left out of drawing too,
+		// every frame
+		if (sledObj && partsHave(offsetof(SmsPartsApi, hide) + sizeof(void*))) {
+			const int hid = parts->hide(sledObj, "", 1);
+			if (!sledHidden) {
+				sledHidden = true;
+				info("the race's Blooper hidden: %d parts of its model", hid);
+				if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
+					for (int k = 0; k < 12; k++)
+						parts->hide_worn(sledObj, k, 1);
+			}
 		}
 		const bool reindeer = setting("race_ride", 0) == 0;
 		if (reindeer && !miniSleigh) {
@@ -11176,6 +11185,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
 		optionChoice("race_ride", "What Mario rides in the snowmobile race", {"Santa's sled and reindeer", "A snowmobile"}, 0);
+		optionNumber("sled_volume", "Santa's sled sound volume (percent)", 100, 0, 200, 5);
 		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 4); // (Very hard the default: Allebale)
 		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
 		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
