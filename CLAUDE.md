@@ -261,6 +261,10 @@ Next, in order:
   piece, each rect 90 past the wall's ends so the walls meet round the corners (a gap at each corner 60 out let Mario through);
   snow on Santa statue's pedestal round his feet (its top cut to a grid, the squares under him left bare).
 
+- **Level 159** (Dec 17, tools/level159.py): quads left half capped by the snow pass (one face's middle clear, its twin's
+  not) both capped where nothing rests on them (under 8% of 66 points with anything 3 or more over), else both bare (picnic
+  tables with food, a board under a crate); the rink bench's seat capped in its own model's white part 6.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
