@@ -133,6 +133,9 @@ Next, in order:
   in that box instead of the stage's music. smb-overworld, -underground, -castle, -water, -arena, -kart (the short Winners room and Bob-omb field keep the music before them, Allebale) (no underscores: the editor keeps only letters, digits, spaces and . , - ( ) ' in names):
   original 8-bit loops made with /tmp/chip/chip.py-style synthesis (pulse, triangle, noise), one a Super Mario Bros section.
 
+- **Santa's sled** (Dec 17, 1.12.0, episode 3): setting race_ride (0 sled, 1 snowmobile). sledPose: miniSleigh (kS 0.2) under Mario
+  and two galloping deer (deerBare + deerFront/deerHind legs about the hips, kD 0.3) with traces; whip (sledWhip) and grunts
+  (sledDeer) in place of the engine. The Blooper hidden in both (set_model_scale 0.001, hide_worn).
 - **The snowmobile's sound and race music** (Dec 11, episode 3): while Mario rides it the Blooper's surf sounds
   (MSD_SE_MA_SURF_*) are cancelled in SMS_EV_SOUND; a two-stroke engine is made in the mod (engineSound: 0.30 s clips every
   0.18 s through audio->play_clip, crossfaded, revs by forward_speed, snow hiss), a rev getting on, a crunch landing.

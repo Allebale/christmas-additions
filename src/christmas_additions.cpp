@@ -1221,7 +1221,15 @@ void ellipsoid(Mesh& m, V c, float rx, float ry, float rz, Rgb col, int seg = 14
 	}
 }
 const float kDeerShoulderY = 340, kDeerShoulderZ = 150, kDeerNeckY = 130, kDeerNeckZ = 105, kDeerTailY = 335, kDeerTailZ = -232;
-void deerBody(Mesh& m)
+// a leg on its own about its hip (0 0 0), for the reindeer pulling the sled (their legs run): front or hind
+const float kDeerFrontHipY = 290, kDeerHindHipY = 300, kDeerHipZ = 150, kDeerHipX = 48;
+void deerLeg(Mesh& m, bool front);
+void deerLegFront(Mesh& m) { deerLeg(m, true); }
+void deerLegHind(Mesh& m) { deerLeg(m, false); }
+void deerBodyLegs(Mesh& m, bool legs);
+void deerBody(Mesh& m) { deerBodyLegs(m, true); }
+void deerBodyBare(Mesh& m) { deerBodyLegs(m, false); }
+void deerBodyLegs(Mesh& m, bool legs)
 {
 	ellipsoid(m, v(0, 305, 0), 92, 100, 205, kDeerFur, 18, 11);      // the barrel
 	ellipsoid(m, v(0, 318, 130), 90, 112, 105, kDeerFur, 16, 10);    // the chest, deep
@@ -1231,7 +1239,7 @@ void deerBody(Mesh& m)
 	std::vector<V> c;
 	std::vector<float> r;
 	// legs: a thick upper leg, a slim shank, a knobbly joint, a hoof split in two
-	for (int k = 0; k < 4; k++) {
+	for (int k = 0; k < 4 && legs; k++) {
 		const float sx = (k & 1) ? 1.0f : -1.0f, front = k < 2 ? 1.0f : 0.0f;
 		const float x = 48 * sx, z = front ? 150.0f : -150.0f;
 		c.clear(), r.clear();
@@ -1263,6 +1271,97 @@ void deerBody(Mesh& m)
 		}
 		ellipsoid(m, add(foot, v(0, 18, -2)), 16, 14, 16, kDeerPale, 10, 6); // a pale band above the hoof
 	}
+}
+void deerLeg(Mesh& m, bool front)
+{
+	// the body's leg (its right one), moved so its hip is at 0 0 0
+	const float hipY = front ? kDeerFrontHipY : kDeerHindHipY, z = front ? kDeerHipZ : -kDeerHipZ;
+	const float t[3][4] = {{1, 0, 0, -kDeerHipX}, {0, 1, 0, -hipY}, {0, 0, 1, -z}};
+	const float (*was)[4] = m.xf;
+	m.xf = t;
+	std::vector<V> c;
+	std::vector<float> r;
+	const float x = kDeerHipX;
+	if (front) {
+		c.push_back(v(x, 290, z - 5)), r.push_back(38);
+		c.push_back(v(x, 200, z + 5)), r.push_back(26);
+		c.push_back(v(x * 0.95f, 140, z + 8)), r.push_back(17);
+		c.push_back(v(x * 0.95f, 125, z + 8)), r.push_back(19);
+		c.push_back(v(x * 0.92f, 60, z + 6)), r.push_back(12);
+		c.push_back(v(x * 0.92f, 26, z + 12)), r.push_back(13);
+	}
+	else {
+		c.push_back(v(x, 300, z + 10)), r.push_back(48);
+		c.push_back(v(x, 220, z - 20)), r.push_back(32);
+		c.push_back(v(x * 0.95f, 160, z - 45)), r.push_back(17);
+		c.push_back(v(x * 0.95f, 145, z - 48)), r.push_back(18);
+		c.push_back(v(x * 0.92f, 70, z - 22)), r.push_back(12);
+		c.push_back(v(x * 0.92f, 26, z - 10)), r.push_back(13);
+	}
+	std::vector<V> up(c.begin(), c.begin() + 3), low(c.begin() + 2, c.end());
+	std::vector<float> ru(r.begin(), r.begin() + 3), rl(r.begin() + 2, r.end());
+	m.tube(up, ru, kDeerFur, 12);
+	m.tube(low, rl, kDeerLeg, 10);
+	const V foot = c.back();
+	for (int h = -1; h <= 1; h += 2) {
+		const V at = add(foot, v(h * 6.0f, 0, 6));
+		m.cylinder(v(at.x, 0, at.z), v(at.x, 26, at.z - 4), 10, 8, kDeerHoof, 8);
+		m.sphere(v(at.x, 4, at.z + 6), 9, kDeerHoof, 8, 5);
+	}
+	ellipsoid(m, add(foot, v(0, 18, -2)), 16, 14, 16, kDeerPale, 10, 6);
+	m.xf = was;
+}
+// a leather strap 1 long along z (scaled where drawn), for the reindeer's harness, with a gold bell on it
+void harnessStrap(Mesh& m)
+{
+	sledBox(m, v(0, 0, 0.5f), v(1, 1, 0.5f), Rgb{110, 30, 24});
+}
+// Santa's little sled at `at` (its runners' foot), looking `yaw`: a sleigh a fifth of Santa's, two reindeer a
+// third of the stable's before it in harness, galloping (`running`) or standing breathing
+template <class Put>
+void sledPose(V at, float yaw, bool running, float gallop, Put put) // put(which, frame): 0 the sleigh, 1 a deer's body, 2 its front leg, 3 its hind leg, 4 neck, 5 head, 6 tail, 7 a strap
+{
+	const float kS = 0.2f, kD = 0.3f;
+	float m[3][4];
+	const V fwd = v(sinf(yaw), 0, cosf(yaw)), right = v(cosf(yaw), 0, -sinf(yaw));
+	at = add(at, mul(fwd, 560 * kS)); // (its seat under Mario)
+	toyFrame(m, at, yaw, 0, v(0, 0, 0), 0, v(kS, kS, kS)), put(0, m);
+	const float t = (float)gallop;
+	for (int side = -1; side <= 1; side += 2) {
+		const float ph = t + (side > 0 ? 0.6f : 0.0f);
+		const float bob = running ? 14 * fabsf(sinf(ph)) : 2 * sinf(ph * 0.25f);
+		const V deer = add(add(at, mul(fwd, 1080 * kS + 560 * kD)), mul(right, side * 58.0f));
+		const V body = add(deer, v(0, bob, 0));
+		const float tilt = running ? 0.06f * sinf(ph) : 0;
+		toyFrame(m, body, yaw, tilt, v(0, 300, 0), 0, v(kD, kD, kD)), put(1, m);
+		// the legs: a gallop (the front pair together, then the hind), or standing still
+		for (int leg = 0; leg < 4; leg++) {
+			const bool front = leg < 2;
+			const float sx = (leg & 1) ? 1.0f : -1.0f;
+			const float swing = running ? (front ? 0.55f : 0.6f) * sinf(ph + (front ? 0.0f : kPi) + (sx > 0 ? 0.35f : 0.0f)) : 0;
+			const V hip = add(add(body, mul(right, sx * kDeerHipX * kD)), add(mul(fwd, (front ? kDeerHipZ : -kDeerHipZ) * kD), v(0, (front ? kDeerFrontHipY : kDeerHindHipY) * kD, 0)));
+			toyFrame(m, hip, yaw, -swing, v(0, 0, 0), 0, v(sx * kD, kD, kD));
+			put(front ? 2 : 3, m);
+		}
+		// the neck and head up and forward, nodding with the stride; the tail
+		const V shoulder = add(body, add(v(0, kDeerShoulderY * kD, 0), mul(fwd, kDeerShoulderZ * kD)));
+		const float nod = running ? 0.12f * sinf(ph * 2) : 0.04f * sinf(t * 0.3f);
+		toyFrame(m, shoulder, yaw, -0.25f + nod, v(0, 0, 0), 0, v(kD, kD, kD)), put(4, m);
+		const float cn = cosf(-0.25f + nod), sn = sinf(-0.25f + nod);
+		const V head = add(shoulder, add(v(0, (kDeerNeckY * cn + kDeerNeckZ * -sn) * kD, 0), mul(fwd, (kDeerNeckZ * cn + kDeerNeckY * sn) * kD)));
+		toyFrame(m, head, yaw, -0.1f + nod, v(0, 0, 0), 0, v(kD, kD, kD)), put(5, m);
+		toyFrame(m, add(body, add(v(0, kDeerTailY * kD, 0), mul(fwd, kDeerTailZ * kD))), yaw, running ? 0.4f : 0, v(0, 0, 0), 0, v(kD, kD, kD)), put(6, m);
+		// the traces: from the sleigh's front to the deer's chest
+		const V from = add(add(at, mul(fwd, 1000 * kS)), add(mul(right, side * 60.0f), v(0, 110, 0)));
+		const V to = add(shoulder, v(0, -20, 0));
+		const V d = sub(to, from);
+		const float len = sqrtf(dot(d, d));
+		const float ty = atan2f(d.x, d.z), tp = asinf(fmaxf(-1.0f, fminf(1.0f, d.y / fmaxf(len, 1))));
+		toyFrame(m, from, ty, -tp, v(0, 0, 0), 0, v(4, 4, len)), put(7, m);
+	}
+	// the yoke across them
+	const V yoke = add(add(at, mul(fwd, 1080 * kS + 560 * kD + kDeerShoulderZ * kD)), v(0, kDeerShoulderY * kD - 30, 0));
+	toyFrame(m, add(yoke, mul(right, -60.0f)), yaw + kPi / 2, 0, v(0, 0, 0), 0, v(5, 5, 120)), put(7, m);
 }
 // The neck, about the shoulder (0 0 0), up and forward to the head's joint (kDeerNeckY, kDeerNeckZ); the pale
 // ruff hanging under it
@@ -2177,6 +2276,13 @@ void nozzleWrap(Mesh& m)
 	}
 	for (int k = 0; k < 3; k++)
 		m.sphere(v(-30.0f + k * 9, 216, -30.0f + (k % 2) * 8), 6, Rgb{210, 30, 40}, 6, 4);
+}
+// the little sleigh Mario rides in the race: Santa's, empty for him to sit in, two presents up at its front
+void sleighMini(Mesh& m)
+{
+	sleighBody(m);
+	bigPresent(m, v(-180, 440, 450), 120, 0.3f, 0, 0);
+	bigPresent(m, v(190, 440, 480), 100, -0.5f, 0, 1);
 }
 void sleighUpright(Mesh& m)
 {
@@ -4360,14 +4466,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (deer.empty())
 			return;
-		if (!deerMesh[0]) {
-			Mesh m[4];
-			deerBody(m[0]), deerNeck(m[1]), deerHead(m[2], false), deerTail(m[3]);
-			for (int k = 0; k < 4; k++)
-				deerMesh[k] = api().models->create(handle(), &m[k].corners[0], (int)m[k].corners.size());
-			if (!deerMesh[3])
-				warn("too few models left for the reindeer (the game keeps 64 for all mods)");
-		}
+		deerMeshes();
 		const double t = api().core->time();
 		float dt = deerClock < 0 ? 0.0f : (float)(t - deerClock);
 		deerClock = (float)t;
@@ -4427,6 +4526,17 @@ struct ChristmasAdditions : sms::Mod {
 			const float tm[3][4] = {{tr.x, tu.x, fwd.x, tail.x}, {tr.y, tu.y, fwd.y, tail.y}, {tr.z, tu.z, fwd.z, tail.z}};
 			draw(deerMesh[3], tm);
 		}
+	}
+	void deerMeshes() // (the stable's reindeer and the sled's)
+	{
+		if (deerMesh[0])
+			return;
+		Mesh m[4];
+		deerBody(m[0]), deerNeck(m[1]), deerHead(m[2], false), deerTail(m[3]);
+		for (int k = 0; k < 4; k++)
+			deerMesh[k] = api().models->create(handle(), &m[k].corners[0], (int)m[k].corners.size());
+		if (!deerMesh[3])
+			warn("too few models left for the reindeer (the game keeps 64 for all mods)");
 	}
 	// a frame turned `yaw` about y (0 looks along +z) and then `pitch` up about its own right
 	static void deerFrame(float yaw, float pitch, V& right, V& up, V& fwd)
@@ -8695,6 +8805,10 @@ struct ChristmasAdditions : sms::Mod {
 	const char* raceText = "";
 	bool sledHidden = false;
 	SmsMesh sledMesh = 0, gatePole = 0, gateBanner = 0, gateLit = 0;
+	// the race's ride as Santa's sled (setting "race_ride": 0 the sled and two reindeer, 1 the snowmobile): a little
+	// sleigh Mario sits in, two reindeer before it in harness, their legs galloping as he goes
+	SmsMesh miniSleigh = 0, deerBare = 0, deerFront = 0, deerHind = 0, strap = 0;
+	float gallop = 0, sledSpeed = 0;
 	static const uint32_t kSurf = 0x810446;
 	float sideOf(const Gate& g, V p) const { return sinf(g.yaw) * (p.x - g.at.x) + cosf(g.yaw) * (p.z - g.at.z); }
 	// the elf who starts the race: an NPC standing within 1500 of the start line
@@ -8792,8 +8906,95 @@ struct ChristmasAdditions : sms::Mod {
 			out[i] = (int16_t)(v_ > 32767 ? 32767 : v_ < -32768 ? -32768 : v_);
 		}
 	}
+	// Santa's sled's sounds (Allebale, Dec 17: no engine): the whip cracking as Mario sets off and now and then as
+	// he goes fast, the reindeer grunting and snorting
+	std::vector<int16_t> whipClip, deerClip;
+	float whipT = 0, deerT = 0;
+	unsigned sledSeed = 31;
+	void sledWhip()
+	{
+		if (!canClip())
+			return;
+		// a swish through the air rising, and the crack: a sharp broad snap with a short ring
+		const int n = (int)(0.42f * kSfxRate);
+		std::vector<float> f(n);
+		float lp = 0, hp = 0, hin = 0, lp2 = 0;
+		for (int i = 0; i < n; i++) {
+			sledSeed = sledSeed * 1664525u + 1013904223u;
+			const float noise = ((sledSeed >> 9) & 0xFFFF) / 32768.0f - 1.0f;
+			const float k = (float)i / n, crackAt = 0.55f;
+			float x = 0;
+			if (k < crackAt) { // the swish: band noise growing and rising
+				const float g = k / crackAt;
+				lp += (noise - lp) * (0.05f + 0.35f * g);
+				lp2 += (lp - lp2) * 0.5f;
+				x = (lp - lp2) * g * g * 1.4f;
+			} else { // the crack
+				const float c = (k - crackAt) * n / kSfxRate; // seconds since
+				hp = 0.6f * (hp + noise - hin), hin = noise;
+				x = hp * expf(-c * 55.0f) * 2.2f + noise * expf(-c * 160.0f) * 0.9f + 0.25f * sinf(c * 2 * kPi * 1800) * expf(-c * 40.0f);
+			}
+			f[i] = x * 0.55f;
+		}
+		toClip(f, whipClip, 100, 800);
+		api().audio->play_clip(&whipClip[0], n, kSfxRate, 0.9f);
+	}
+	void sledDeer()
+	{
+		if (!canClip())
+			return;
+		// a reindeer's grunt (a low rough voice, a few pulses) or a snort (air through the nose)
+		sledSeed = sledSeed * 1664525u + 1013904223u;
+		const bool snort = (sledSeed >> 12) & 1;
+		const int n = (int)((snort ? 0.35f : 0.55f) * kSfxRate);
+		std::vector<float> f(n);
+		double ph = 0;
+		float lp = 0, bp = 0, bp2 = 0;
+		const float pitch = 70 + ((sledSeed >> 16) & 31);
+		for (int i = 0; i < n; i++) {
+			sledSeed = sledSeed * 1664525u + 1013904223u;
+			const float noise = ((sledSeed >> 9) & 0xFFFF) / 32768.0f - 1.0f;
+			const float k = (float)i / n;
+			float x;
+			if (snort) {
+				const float env = k < 0.08f ? k / 0.08f : expf(-(k - 0.08f) * 6.0f);
+				bp += (noise - bp) * 0.3f, bp2 += (bp - bp2) * 0.08f;
+				x = (bp - bp2) * env * 1.6f;
+			} else {
+				const float pulses = 0.5f + 0.5f * sinf(k * 2 * kPi * 3.0f - kPi / 2); // three heaves
+				const float env = (k < 0.1f ? k / 0.1f : 1) * (k > 0.8f ? (1 - k) / 0.2f : 1) * pulses;
+				ph += (pitch * (1.0f - 0.25f * k)) / kSfxRate;
+				const float fr = (float)(ph - floor(ph));
+				const float saw = 2 * fr - 1 + 0.35f * noise;
+				lp += (saw - lp) * 0.12f; // dark, throaty
+				x = lp * env * 1.1f;
+			}
+			f[i] = x * 0.5f;
+		}
+		toClip(f, deerClip, 200, 1200);
+		api().audio->play_clip(&deerClip[0], n, kSfxRate, 0.8f);
+	}
 	void sledSound(const SmsPlayer& p, float dt, bool riding)
 	{
+		if (setting("race_ride", 0) == 0) {
+			sledFx -= dt, whipT -= dt, deerT -= dt;
+			if (riding && !sledRiding)
+				sledWhip(), whipT = 3.5f, deerT = 1.2f;
+			sledRiding = riding;
+			if (!riding)
+				return;
+			if (whipT <= 0 && p.forward_speed > 20) { // gee up
+				sledWhip();
+				sledSeed = sledSeed * 1664525u + 1013904223u;
+				whipT = 4.0f + ((sledSeed >> 10) % 100) / 25.0f;
+			}
+			if (deerT <= 0) {
+				sledDeer();
+				sledSeed = sledSeed * 1664525u + 1013904223u;
+				deerT = 2.5f + ((sledSeed >> 10) % 100) / 30.0f;
+			}
+			return;
+		}
 		sledFx -= dt;
 		if (riding && !sledRiding) // on it: the engine coughs into life
 			engine.rpm = 0.15f, engineHop = 0, sledRev();
@@ -8879,6 +9080,11 @@ struct ChristmasAdditions : sms::Mod {
 				musicStart();
 		}
 	}
+	void drawSled(V at, float yaw, bool running)
+	{
+		const SmsMesh meshes[] = {miniSleigh, deerBare, deerFront, deerHind, deerMesh[1], deerMesh[2], deerMesh[3], strap};
+		sledPose(at, yaw, running, gallop, [&](int k, float m[3][4]) { draw(meshes[k], m); });
+	}
 	void raceTick(const SmsPlayer& p, float dt)
 	{
 		if (raceLooks < 8 && gates.empty() && game().find_object && game().object_position) {
@@ -8913,10 +9119,40 @@ struct ChristmasAdditions : sms::Mod {
 		float m[3][4];
 		const bool riding = p.status == kSurf;
 		sledSound(p, dt, riding && sledObj);
-		// the Blooper's own look hidden: the snowmobile drawn in its place, or under Mario riding it
-		if (sledObj && !sledHidden && SMS_API_HAS(&api(), actor) && api().actor->set_model_scale && api().actor->set_model_scale(sledObj, 0.001f))
+		// the Blooper's own look hidden, every frame (riding it, the game put it back: Allebale saw it in both): the
+		// snowmobile or Santa's sled drawn in its place, or under Mario riding it
+		if (sledObj && SMS_API_HAS(&api(), actor) && api().actor->set_model_scale && api().actor->set_model_scale(sledObj, 0.001f) && !sledHidden) {
 			sledHidden = true;
-		if (riding) {
+			if (partsHave(offsetof(SmsPartsApi, hide_worn) + sizeof(void*)))
+				for (int k = 0; k < 4; k++)
+					parts->hide_worn(sledObj, k, 1);
+		}
+		const bool reindeer = setting("race_ride", 0) == 0;
+		if (reindeer && !miniSleigh) {
+			deerMeshes();
+			miniSleigh = make(sleighMini), deerBare = make(deerBodyBare), deerFront = make(deerLegFront), deerHind = make(deerLegHind), strap = make(harnessStrap);
+			if (!strap)
+				warn("too few models left for Santa's sled (the game keeps 64 for all mods)");
+		}
+		sledSpeed = riding ? p.forward_speed : 0;
+		gallop += dt * (riding ? 1.2f + fminf(p.forward_speed, 40.0f) * 0.11f : 0) * 2 * kPi;
+		if (reindeer && strap && deerMesh[3]) {
+			SmsVec3 a = p.position;
+			float yaw = p.yaw / 57.29578f;
+			if (!riding && sledObj && game().object_position(sledObj, &a))
+				yaw = objectYaw(sledHome) * kPi / 180;
+			if (riding || sledObj)
+				drawSled(v(a.x, a.y + (riding ? -50.0f : 0.0f), a.z), yaw, riding && p.forward_speed > 2);
+		}
+		if (riding && reindeer) {
+			if (p.forward_speed > 8 && player().set_position && game().out_of_walls) {
+				const float extra = fminf(p.forward_speed, 30.0f) * 0.45f;
+				SmsVec3 want = {p.position.x + sinf(p.yaw / 57.29578f) * extra, p.position.y, p.position.z + cosf(p.yaw / 57.29578f) * extra}, out = want;
+				game().out_of_walls(&want, 60.0f, &out, nullptr);
+				if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
+					player().set_position(&want);
+			}
+		} else if (riding) {
 			toyFrame(m, v(p.position.x, p.position.y + 60, p.position.z), p.yaw / 57.29578f), draw(sledMesh, m);
 			// a little faster on snow than the game's Blooper on land: a nudge along his facing, kept out of walls
 			if (p.forward_speed > 8 && player().set_position && game().out_of_walls) {
@@ -8926,7 +9162,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (fabsf(out.x - want.x) < 0.5f && fabsf(out.z - want.z) < 0.5f)
 					player().set_position(&want);
 			}
-		} else if (sledObj) {
+		} else if (sledObj && !reindeer) {
 			SmsVec3 a;
 			if (game().object_position(sledObj, &a))
 				toyFrame(m, v(a.x, a.y + 60, a.z), objectYaw(sledHome) * kPi / 180), draw(sledMesh, m);
@@ -10932,6 +11168,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
+		optionChoice("race_ride", "What Mario rides in the snowmobile race", {"Santa's sled and reindeer", "A snowmobile"}, 0);
 		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 4); // (Very hard the default: Allebale)
 		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
 		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
@@ -11363,6 +11600,16 @@ void frameAt(float t[3][4], V cx, V cy, V cz, V at)
 int main(int argc, char** argv)
 {
 	const std::string dir = argc > 1 ? argv[1] : ".";
+	if (argc > 2 && std::string(argv[2]) == "sled") { // (a look at Santa's sled, running, for checking it: not shipped)
+		Mesh mm[8];
+		sleighMini(mm[0]), deerBodyBare(mm[1]), deerLegFront(mm[2]), deerLegHind(mm[3]), deerNeck(mm[4]), deerHead(mm[5], false), deerTail(mm[6]), harnessStrap(mm[7]);
+		for (int run = 0; run < 2; run++) {
+			Obj o = {fopen((dir + (run ? "/sled_run.obj" : "/sled_stand.obj")).c_str(), "w"), 0};
+			sledPose(v(0, 0, 0), 0, run != 0, 1.3f, [&](int k, float m[3][4]) { o.add(mm[k], m); });
+			fclose(o.f);
+		}
+		return 0;
+	}
 	{ // a gingerbread man standing, x his right, y up, z forward; a cookie's thickness (0.62) front to back
 		Obj o = {fopen((dir + "/gingerbread.obj").c_str(), "w"), 0};
 		if (!o.f)
