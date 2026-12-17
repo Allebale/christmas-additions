@@ -26,6 +26,7 @@
 #include <dirent.h>
 #endif
 #include <map>
+#include <tuple>
 #include "npc_draw_distance.h"
 #include "hazard_pictures.h"
 #include "photo_picture.h"
@@ -83,11 +84,16 @@ static Rgb evilOf(Rgb c)
 	return Rgb{(uint8_t)(lum * 0.45f + 28), (uint8_t)(lum * 0.12f + 6), (uint8_t)(lum * 0.42f + 30)}; // the rest dark purple
 }
 
+// how finely round things are made (spheres, tubes, rings): more for the mod's people and creatures (Allebale, Dec 17:
+// they looked blocky), set while they are built (Detailed)
+float gMeshDetail = 1;
 struct Mesh {
 	std::vector<SmsCorner> corners;
 	V light;
 	const float (*xf)[4]; // a frame every corner goes through first (rows x, y, z; the last column a move), or none
-	Mesh() : light(norm(v(0.75f, 0.5f, 0.3f))), xf(0) {}
+	float detail;
+	Mesh() : light(norm(v(0.75f, 0.5f, 0.3f))), xf(0), detail(gMeshDetail) {}
+	int more(int n) const { return detail > 1 ? (int)lroundf(n * detail) : n; }
 	static V through(const float (*t)[4], V p)
 	{
 		return v(t[0][0] * p.x + t[0][1] * p.y + t[0][2] * p.z + t[0][3], t[1][0] * p.x + t[1][1] * p.y + t[1][2] * p.z + t[1][3],
@@ -110,9 +116,54 @@ struct Mesh {
 		}
 		k.r = (uint8_t)(col.r * s), k.g = (uint8_t)(col.g * s), k.b = (uint8_t)(col.b * s), k.a = 255;
 		const V p[3] = {a, b, c};
+		const V wn = cross(sub(b, a), sub(c, a)); // (its area in its length, for smooth())
 		for (int i = 0; i < 3; i++) {
 			k.x = p[i].x, k.y = p[i].y, k.z = p[i].z;
 			corners.push_back(k);
+			base.push_back(col), faceN.push_back(wn);
+		}
+	}
+	// each corner's colour and its face's normal (area-weighted), as tri() made them, for smooth()
+	std::vector<Rgb> base;
+	std::vector<V> faceN;
+	// Shaded smoothly (Allebale, Dec 17: the mod's people and creatures looked blocky): each corner lit by the normals of
+	// the faces meeting there, of its own colour and bent less than `crease` degrees from its own face, so round things
+	// (heads, bodies, limbs) are lit round while edges sharper than that (a box's, a hat's brim) stay sharp
+	void smooth(float crease = 50)
+	{
+		const size_t n = corners.size();
+		if (n == 0 || base.size() != n || faceN.size() != n)
+			return;
+		float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+		for (size_t i = 0; i < n; i++) {
+			const float q[3] = {corners[i].x, corners[i].y, corners[i].z};
+			for (int j = 0; j < 3; j++)
+				lo[j] = fminf(lo[j], q[j]), hi[j] = fmaxf(hi[j], q[j]);
+		}
+		const float size = fmaxf(fmaxf(hi[0] - lo[0], hi[1] - lo[1]), fmaxf(hi[2] - lo[2], 1e-6f));
+		const float step = size * 1e-4f;
+		// corners at one place (to a ten-thousandth of the mesh) and of one colour together
+		std::map<std::tuple<long, long, long, uint32_t>, std::vector<size_t> > at;
+		for (size_t i = 0; i < n; i++) {
+			const uint32_t c = (uint32_t)base[i].r << 16 | (uint32_t)base[i].g << 8 | base[i].b;
+			at[std::make_tuple(lroundf(corners[i].x / step), lroundf(corners[i].y / step), lroundf(corners[i].z / step), c)].push_back(i);
+		}
+		const float cosCrease = cosf(crease * kPi / 180);
+		for (auto& kv : at) {
+			const std::vector<size_t>& g = kv.second;
+			for (size_t a : g) {
+				if (dot(faceN[a], faceN[a]) < 1e-20f)
+					continue; // (no area: as it was)
+				const V own = norm(faceN[a]);
+				V sum = v(0, 0, 0);
+				for (size_t b : g)
+					if (dot(faceN[b], faceN[b]) >= 1e-20f && dot(norm(faceN[b]), own) >= cosCrease)
+						sum = add(sum, faceN[b]);
+				const V nn = dot(sum, sum) > 1e-12f ? norm(sum) : own;
+				const float lit = dot(nn, light), sh = 0.55f + 0.45f * (lit > 0 ? lit : 0.0f);
+				const Rgb col = base[a];
+				corners[a].r = (uint8_t)(col.r * sh), corners[a].g = (uint8_t)(col.g * sh), corners[a].b = (uint8_t)(col.b * sh);
+			}
 		}
 	}
 	void quad(V a, V b, V c, V d, Rgb col) { tri(a, b, c, col), tri(a, c, d, col); }
@@ -138,6 +189,7 @@ struct Mesh {
 	// a tube along points `c` with radii `r` (a cone, a bent hat), capped at each end
 	void tube(const std::vector<V>& c, const std::vector<float>& r, Rgb col, int seg = 16, bool caps = true)
 	{
+		seg = more(seg);
 		// each ring turned on from the one before (not picked afresh), so a bending tube never twists
 		std::vector<std::vector<V> > rings(c.size());
 		V u = v(1, 0, 0);
@@ -177,6 +229,7 @@ struct Mesh {
 	}
 	void sphere(V c, float r, Rgb col, int seg = 12, int rings = 8)
 	{
+		seg = more(seg), rings = more(rings);
 		for (int i = 0; i < rings; i++) {
 			float a0 = kPi * i / rings - kPi / 2, a1 = kPi * (i + 1) / rings - kPi / 2;
 			for (int k = 0; k < seg; k++) {
@@ -192,6 +245,7 @@ struct Mesh {
 	// a ring of fur or a scarf: round the x axis at height x, radius R, thickness r
 	void torus(float x, float R, float r, Rgb col, int seg = 24, int side = 8)
 	{
+		seg = more(seg), side = more(side);
 		for (int i = 0; i < seg; i++)
 			for (int k = 0; k < side; k++) {
 				V p[2][2];
@@ -204,6 +258,12 @@ struct Mesh {
 				quad(p[0][0], p[1][0], p[1][1], p[0][1], col);
 			}
 	}
+};
+
+struct Detailed { // (while it lives, meshes are made finer)
+	float was;
+	Detailed() : was(gMeshDetail) { gMeshDetail = 1.5f; }
+	~Detailed() { gMeshDetail = was; }
 };
 
 // A point on a ball (centre c, radius r): `up` and `side` degrees from straight ahead
@@ -1237,6 +1297,7 @@ const Rgb kDeerFur = {128, 92, 62}, kDeerLeg = {78, 58, 42}, kDeerHoof = {40, 32
 // a ball stretched to radii (rx, ry, rz)
 void ellipsoid(Mesh& m, V c, float rx, float ry, float rz, Rgb col, int seg = 14, int rings = 9)
 {
+	seg = m.more(seg), rings = m.more(rings);
 	for (int i = 0; i < rings; i++) {
 		float a0 = kPi * i / rings - kPi / 2, a1 = kPi * (i + 1) / rings - kPi / 2;
 		for (int k = 0; k < seg; k++) {
@@ -3578,8 +3639,32 @@ struct ChristmasAdditions : sms::Mod {
 
 	SmsMesh make(void (*build)(Mesh&))
 	{
+		const bool look = smoothLook(build);
+		const float was = gMeshDetail;
+		if (look)
+			gMeshDetail = 1.5f;
 		Mesh m;
+		gMeshDetail = was;
 		build(m);
+		if (look)
+			m.smooth();
+		return api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+	}
+	// the mod's people and creatures (enemies and NPCs), shaded smoothly (Mesh::smooth)
+	static bool smoothLook(void (*b)(Mesh&))
+	{
+		static void (*const kLooks[])(Mesh&) = {snowmanHead, gingerBody, gnomeBody, gnomeWorker, gnomeLumberjack, elfWorker<0>, elfWorker<1>,
+		                                         elfWorkerHead<0>, elfWorkerHead<1>, soldierHat, soldierHead, soldierBody, soldierLegL, soldierLegR,
+		                                         soldierArmL, soldierArmR, rockingHorse, jackBox, jackSpring, jackHead, piantaElfHat, piantaBearskin,
+		                                         deerBodyBare, deerLegFront, deerLegHind, lakituCloud, lakituBody, spinyMesh};
+		for (auto k : kLooks)
+			if (k == b)
+				return true;
+		return false;
+	}
+	SmsMesh makeSmooth(Mesh& m)
+	{
+		m.smooth();
 		return api().models->create(handle(), &m.corners[0], (int)m.corners.size());
 	}
 
@@ -4363,11 +4448,10 @@ struct ChristmasAdditions : sms::Mod {
 					parts->hide_worn(santaObj, i, 1); // a Pianta's hat
 		}
 		if (!santaMesh) {
+			Detailed fine;
 			Mesh b, a0, a1;
 			santaBody(b), santaArm(a0, -1), santaArm(a1, 1);
-			santaMesh    = api().models->create(handle(), &b.corners[0], (int)b.corners.size());
-			santaArms[0] = api().models->create(handle(), &a0.corners[0], (int)a0.corners.size());
-			santaArms[1] = api().models->create(handle(), &a1.corners[0], (int)a1.corners.size());
+			santaMesh = makeSmooth(b), santaArms[0] = makeSmooth(a0), santaArms[1] = makeSmooth(a1);
 		}
 		const double t = api().core->time();
 		float dt = santaClock < 0 ? 0.0f : (float)(t - santaClock);
@@ -4573,10 +4657,11 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (deerMesh[0])
 			return;
+		Detailed fine;
 		Mesh m[4];
 		deerBody(m[0]), deerNeck(m[1]), deerHead(m[2], false), deerTail(m[3]);
 		for (int k = 0; k < 4; k++)
-			deerMesh[k] = api().models->create(handle(), &m[k].corners[0], (int)m[k].corners.size());
+			deerMesh[k] = makeSmooth(m[k]);
 		if (!deerMesh[3])
 			warn("too few models left for the reindeer (the game keeps 64 for all mods)");
 	}
@@ -4737,12 +4822,13 @@ struct ChristmasAdditions : sms::Mod {
 			Elf& e = elves[i];
 			const int s = e.sitting && !e.lying ? 1 : 0, k = e.look;
 			if (!elfMesh[s][k]) {
+				Detailed fine;
 				Mesh b, h;
 				s ? elfSitting(b, k) : elfStanding(b, k);
-				elfMesh[s][k] = api().models->create(handle(), &b.corners[0], (int)b.corners.size());
+				elfMesh[s][k] = makeSmooth(b);
 				if (!elfHeadMesh[k]) {
 					elfHead(h, k);
-					elfHeadMesh[k] = api().models->create(handle(), &h.corners[0], (int)h.corners.size());
+					elfHeadMesh[k] = makeSmooth(h);
 				}
 				if (!elfMesh[s][k] || !elfHeadMesh[k])
 					warn("too few models left for the elves (the game keeps 64 for all mods)");
@@ -6633,6 +6719,7 @@ struct ChristmasAdditions : sms::Mod {
 		mGnomeWorker = make(gnomeWorker), mGnomeLumber = make(gnomeLumberjack);
 		static const Rgb dark = {96, 62, 44};
 		void (*const soldier[7])(Mesh&) = {soldierLegL, soldierLegR, soldierBody, soldierArmL, soldierArmR, soldierHead, soldierHat};
+		Detailed fine;
 		for (int painted = 0; painted < 2; painted++) {
 			gMeshPlain = painted ? 0 : &dark, gMeshEvil = painted != 0;
 			for (int k = 0; k < 7; k++) {
@@ -6640,12 +6727,13 @@ struct ChristmasAdditions : sms::Mod {
 				soldier[k](a);
 				if (k == 5)
 					gMeshPlain = 0, gMeshEvil = false, evilSoldierFace(a), gMeshPlain = painted ? 0 : &dark, gMeshEvil = painted != 0;
-				mEvilSoldier[painted][k] = api().models->create(handle(), &a.corners[0], (int)a.corners.size());
+				mEvilSoldier[painted][k] = makeSmooth(a);
 			}
 			Mesh h;
 			rockingHorse(h);
 			gMeshPlain = 0, gMeshEvil = false;
 			evilHorseFace(h);
+			h.smooth();
 			const size_t n = h.corners.size() / 3;
 			for (int k = 0; k < 5; k++)
 				mEvilHorse[painted][k] = makeRange(h, n * k / 5 * 3, n * (k + 1) / 5 * 3);
@@ -6656,7 +6744,7 @@ struct ChristmasAdditions : sms::Mod {
 				jack[k](a);
 				if (k == 2)
 					gMeshPlain = 0, gMeshEvil = false, evilJackFace(a);
-				mEvilJack[painted][k] = api().models->create(handle(), &a.corners[0], (int)a.corners.size());
+				mEvilJack[painted][k] = makeSmooth(a);
 				gMeshPlain = painted ? 0 : &dark, gMeshEvil = painted != 0;
 			}
 		}
@@ -10475,10 +10563,11 @@ struct ChristmasAdditions : sms::Mod {
 		if (dt > 0.1f)
 			dt = 0.1f;
 		if (!bowserMesh[0] && api().models->create) {
+			Detailed fine;
 			Mesh m[2];
 			bowserBody(m[0]), bowserHead(m[1]);
 			for (int k = 0; k < 2; k++)
-				bowserMesh[k] = api().models->create(handle(), &m[k].corners[0], (int)m[k].corners.size());
+				bowserMesh[k] = makeSmooth(m[k]);
 			if (!bowserMesh[1])
 				warn("too few models left for Bowser (the game keeps 64 for all mods)");
 		}
@@ -11326,21 +11415,17 @@ struct ChristmasAdditions : sms::Mod {
 		head    = make(snowmanHead);
 		gBody   = make(gingerBody);
 		{
+			Detailed fine;
 			Mesh a0, a1, l0, l1;
 			gingerArm(a0, -1), gingerArm(a1, 1), gingerLeg(l0, -1), gingerLeg(l1, 1);
-			gArm[0] = api().models->create(handle(), &a0.corners[0], (int)a0.corners.size());
-			gArm[1] = api().models->create(handle(), &a1.corners[0], (int)a1.corners.size());
-			gLeg[0] = api().models->create(handle(), &l0.corners[0], (int)l0.corners.size());
-			gLeg[1] = api().models->create(handle(), &l1.corners[0], (int)l1.corners.size());
+			gArm[0] = makeSmooth(a0), gArm[1] = makeSmooth(a1), gLeg[0] = makeSmooth(l0), gLeg[1] = makeSmooth(l1);
 		}
 		nBody = make(gnomeBody);
 		{
+			Detailed fine;
 			Mesh a0, a1, l0, l1;
 			gnomeArm(a0, -1), gnomeArm(a1, 1), gnomeLeg(l0, -1), gnomeLeg(l1, 1);
-			nArm[0] = api().models->create(handle(), &a0.corners[0], (int)a0.corners.size());
-			nArm[1] = api().models->create(handle(), &a1.corners[0], (int)a1.corners.size());
-			nLeg[0] = api().models->create(handle(), &l0.corners[0], (int)l0.corners.size());
-			nLeg[1] = api().models->create(handle(), &l1.corners[0], (int)l1.corners.size());
+			nArm[0] = makeSmooth(a0), nArm[1] = makeSmooth(a1), nLeg[0] = makeSmooth(l0), nLeg[1] = makeSmooth(l1);
 		}
 		buttons = make(snowmanButtons); // (the snowmen's first: the game keeps 64 models for all mods together)
 		arms    = make(snowmanArms);
@@ -11355,7 +11440,7 @@ struct ChristmasAdditions : sms::Mod {
 				baublePattern(lm, k % 5, kA[(k * 3) % 4], kB[(k * 3) % 4]);
 				baubleCap(lm);
 				bombFace(lm);
-				bombLook[k] = api().models->create(handle(), &lm.corners[0], (int)lm.corners.size());
+				bombLook[k] = makeSmooth(lm);
 				Mesh pm;
 				bombPiece(pm, kBaubleBody[k]);
 				bombPieces[k] = api().models->create(handle(), &pm.corners[0], (int)pm.corners.size());
@@ -11364,9 +11449,7 @@ struct ChristmasAdditions : sms::Mod {
 			wm.sphere(v(0, 0, 0), 1.02f, kBaubleBody[8], 16, 12);
 			baubleCap(wm);
 			bombFoot(ft), bombKey(ky);
-			bombFlash     = api().models->create(handle(), &wm.corners[0], (int)wm.corners.size());
-			bombFootMesh  = api().models->create(handle(), &ft.corners[0], (int)ft.corners.size());
-			bombKeyMesh   = api().models->create(handle(), &ky.corners[0], (int)ky.corners.size());
+			bombFlash = makeSmooth(wm), bombFootMesh = makeSmooth(ft), bombKeyMesh = makeSmooth(ky);
 			if (!bombLook[7] || !bombKeyMesh)
 				warn("too few models left for the bauble Bob-ombs (the game keeps 64 for all mods)");
 		}
@@ -11624,6 +11707,28 @@ void frameAt(float t[3][4], V cx, V cy, V cz, V at)
 int main(int argc, char** argv)
 {
 	const std::string dir = argc > 1 ? argv[1] : ".";
+	if (argc > 2 && std::string(argv[2]) == "smoothlook") { // (flat and smooth shading side by side, for checking: not shipped)
+		for (int sm = 0; sm < 2; sm++) {
+			gMeshDetail = sm ? 1.5f : 1;
+			Mesh a, b, c, d, e, f, g;
+			gMeshDetail = 1;
+			elfStanding(a, 0), elfHead(b, 0), santaBody(c), deerHead(d, false), gnomeBody(e), gingerBody(f), deerBody(g);
+			Mesh* all[] = {&a, &b, &c, &d, &e, &f, &g};
+			if (sm)
+				for (Mesh* m : all)
+					m->smooth();
+			Obj o = {fopen((dir + (sm ? "/look_smooth.obj" : "/look_flat.obj")).c_str(), "w"), 0};
+			float t[3][4];
+			toyFrame(t, v(0, 0, 0), 0), o.add(a, t), o.add(b, t);
+			toyFrame(t, v(300, 0, 0), 0, 0, v(0, 0, 0), 0, v(0.45f, 0.45f, 0.45f)), o.add(c, t);
+			toyFrame(t, v(600, 50, 0), 0, 0, v(0, 0, 0), 0, v(0.6f, 0.6f, 0.6f)), o.add(d, t);
+			toyFrame(t, v(800, 0, 0), 0, 0, v(0, 0, 0), 0, v(1.4f, 1.4f, 1.4f)), o.add(e, t);
+			toyFrame(t, v(1000, 0, 0), 0), o.add(f, t);
+			toyFrame(t, v(1300, 0, 0), 0, 0, v(0, 0, 0), 0, v(0.4f, 0.4f, 0.4f)), o.add(g, t);
+			fclose(o.f);
+		}
+		return 0;
+	}
 	if (argc > 2 && std::string(argv[2]) == "sled") { // (a look at Santa's sled, running, for checking it: not shipped)
 		Mesh mm[8];
 		sleighMini(mm[0]), deerBodyBare(mm[1]), deerLegFront(mm[2]), deerLegHind(mm[3]), deerNeck(mm[4]), deerHead(mm[5], false), deerTail(mm[6]), harnessStrap(mm[7]);

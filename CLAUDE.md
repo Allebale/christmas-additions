@@ -145,6 +145,10 @@ Next, in order:
   sits low) at the ground (riding at p.y, not -50: the runners were under the snow). Gates Christmassy (raceGatePole: candy
   cane, wreath, bows, star; raceGarland 900 wide, unscaled: red ribbon, gold lit at the next gate). Level 149 names episode 3
   "The Sled Race".
+- **Smooth people and creatures** (Dec 17, 1.12.8, Allebale: "less blocky, most noticeable in their skin"): Mesh::smooth()
+  (each corner lit by the normals of the faces meeting there, same colour, under 50 degrees apart) and Detailed / gMeshDetail
+  1.5 (spheres, tubes, rings, ellipsoids made finer) for the enemies and NPCs only: make() for smoothLook()'s builders,
+  makeSmooth() at the other sites (Santa, deer, elves, evil toys, Bowser, gingerbread and gnome limbs, Bob-ombs).
 - **Releases** (Allebale, Dec 17): don't push version bumps to GitHub (the workflow releases them and it takes long).
   Commit locally, send the zip; he pushes and releases later.
 - **The snowmobile's sound and race music** (Dec 11, episode 3): while Mario rides it the Blooper's surf sounds

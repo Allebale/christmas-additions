@@ -1,5 +1,6 @@
-## Christmas Additions 1.12.7
+## Christmas Additions 1.12.8
 
+- **Smoother people and creatures**: Santa, the elves, reindeer, gnomes, gingerbread men, toy soldiers, toys, bauble Bob-ombs, snowmen, Bowser, Lakitu and the Spinies are rounder and shaded smoothly instead of in flat facets.
 - **Santa's sled**: in the sled race, Mario sits in a little Santa's sled pulled by two galloping reindeer. In place of the engine you hear the sled sliding through the snow, louder the faster it goes.
 - **A snowmobile instead**: the setting "What Mario rides in the sled race" still gives the snowmobile with its engine.
 - **No Blooper**: the Blooper Mario rides is hidden in both, now also while he rides it.
