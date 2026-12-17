@@ -149,6 +149,13 @@ Next, in order:
   (each corner lit by the normals of the faces meeting there, same colour, under 50 degrees apart) and Detailed / gMeshDetail
   1.5 (spheres, tubes, rings, ellipsoids made finer) for the enemies and NPCs only: make() for smoothLook()'s builders,
   makeSmooth() at the other sites (Santa, deer, elves, evil toys, Bowser, gingerbread and gnome limbs, Bob-ombs).
+- **Dec 17, 1.13.0** (Allebale): Santa's NPC turned with the drawn Santa (actor->set_yaw; the game's talk needs the NPC
+  facing Mario: no B from his side or back). "Snow horizon" / "... corner" markers: horizonBuild, a ring from the box between
+  them out 200,000 (camera far 300,000), rising 2200 with hills, drawn each frame (level 151: corners -18000,3510,-24000 and
+  18000,3510,24000, every main episode). "Retro Mario" marker (level 151: Super Mario Bros): costume 3, tints (NES red, brown
+  shoes, skin hands), voxel cap (retroCap: dome over the Santa hat's brim, 119) and forearm sleeves (retroSleeve, jnt_arm_R2/L2).
+  A true pixel texture on his clothes would need a game API (a model texture swap): not done (Chase's rule; ask).
+  Episode 3 no FLUDD: a "No FLUDD" marker in level 151's episode 3 lists (main and workshop).
 - **Releases** (Allebale, Dec 17): don't push version bumps to GitHub (the workflow releases them and it takes long).
   Commit locally, send the zip; he pushes and releases later.
 - **The snowmobile's sound and race music** (Dec 11, episode 3): while Mario rides it the Blooper's surf sounds

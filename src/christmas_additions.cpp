@@ -2458,6 +2458,68 @@ void costumeHat(Mesh& m, Rgb body, bool bell)
 	intoFrame(m, kMarioHead);
 }
 void santaHatMario(Mesh& m) { costumeHat(m, kSanta, false); }
+// The retro suit (Super Mario Bros' Mario, where a level has an object named "Retro Mario"): made of blocks like
+// pixels, in the 1985 game's colours (a red cap and overalls, a brown shirt). `inside` says which cells of a grid
+// `step` wide over the box lo..hi are filled; only a block's faces with no block beside them are made.
+const Rgb kRetroRed = {181, 49, 32}, kRetroBrown = {107, 76, 18}, kRetroRedDark = {150, 36, 24};
+template <class Inside>
+void voxels(Mesh& m, V lo, V hi, float step, Inside inside)
+{
+	const int nx = (int)ceilf((hi.x - lo.x) / step), ny = (int)ceilf((hi.y - lo.y) / step), nz = (int)ceilf((hi.z - lo.z) / step);
+	auto cellAt = [&](int i, int j, int k) { return v(lo.x + (i + 0.5f) * step, lo.y + (j + 0.5f) * step, lo.z + (k + 0.5f) * step); };
+	Rgb col;
+	auto filled = [&](int i, int j, int k) {
+		Rgb c;
+		return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && inside(cellAt(i, j, k), c);
+	};
+	for (int i = 0; i < nx; i++)
+		for (int j = 0; j < ny; j++)
+			for (int k = 0; k < nz; k++) {
+				if (!inside(cellAt(i, j, k), col))
+					continue;
+				const float x0 = lo.x + i * step, x1 = x0 + step, y0 = lo.y + j * step, y1 = y0 + step, z0 = lo.z + k * step, z1 = z0 + step;
+				if (!filled(i + 1, j, k)) m.quad(v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1), v(x1, y0, z1), col);
+				if (!filled(i - 1, j, k)) m.quad(v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0), v(x0, y0, z0), col);
+				if (!filled(i, j + 1, k)) m.quad(v(x0, y1, z0), v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0), col);
+				if (!filled(i, j - 1, k)) m.quad(v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1), col);
+				if (!filled(i, j, k + 1)) m.quad(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1), col);
+				if (!filled(i, j, k - 1)) m.quad(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0), col);
+			}
+}
+// his cap: a dome of blocks over his head (a little bigger than his own cap, which is left out) and a peak in front
+void retroCap(Mesh& m)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	voxels(m, v(-36, 112, -42), v(36, 176, 50), 4.5f, [](V p, Rgb& c) {
+		const float dx = p.x / 33.5f, dy = (p.y - 119) / 52.0f, dz = (p.z + 5.5f) / 34.0f;
+		if (p.y >= 117 && dx * dx + dy * dy + dz * dz <= 1) {
+			c = kRetroRed;
+			return true;
+		}
+		// the peak, out over his eyes at the brim's height (the Santa hat's brim: 119, round 30.5 at z -5.5)
+		if (p.y >= 117 && p.y < 126 && p.z > 18 && p.z < 46 && fabsf(p.x) < 27 - 0.35f * fmaxf(0.0f, p.z - 26)) {
+			c = kRetroRedDark;
+			return true;
+		}
+		return false;
+	});
+	intoFrame(m, kMarioHead);
+}
+// a brown shirt sleeve of blocks round each forearm, from the elbow to the wrist (where the Santa cuff goes)
+void retroSleeve(Mesh& m, float side, const RestFrame& f)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	voxels(m, v(side > 0 ? 26 : -40, 68, -15), v(side > 0 ? 40 : -26, 92, 9), 3.5f, [side](V p, Rgb& c) {
+		const float x = p.x * side, dy = p.y - 80, dz = p.z + 3.3f;
+		if (x < 27.5f || x > 38 || dy * dy + dz * dz > 10.5f * 10.5f)
+			return false;
+		c = kRetroBrown;
+		return true;
+	});
+	intoFrame(m, f);
+}
+void retroSleeveR(Mesh& m) { retroSleeve(m, -1, kMarioArmR); }
+void retroSleeveL(Mesh& m) { retroSleeve(m, 1, kMarioArmL); }
 // The elf's: the same hat in green, a bell at its end
 const Rgb kElf = {30, 130, 56};
 void elfHatMario(Mesh& m) { costumeHat(m, kElf, true); }
@@ -3001,6 +3063,9 @@ struct ChristmasAdditions : sms::Mod {
 	SmsMesh hat = 0, head = 0, buttons = 0, arms = 0;
 	SmsMesh antlers = 0, nose = 0, noseSnow = 0;
 	SmsMesh sHat = 0, sBelt = 0, sCuffR = 0, sCuffL = 0, sLegR = 0, sLegL = 0, sBeard = 0, sTache = 0, fluddDeco = 0;
+	SmsMesh rCap = 0, rSleeveR = 0, rSleeveL = 0; // the retro suit's (made when first worn)
+	int retroMarioLooks = 0;
+	bool retroMario = false; // this stage has an object named "Retro Mario"
 	SmsMesh sMouth = 0, ball = 0, eHat = 0, eEars = 0;
 	int suitWorn = 0; // the costume whose colours are on him: 0 none, 1 Santa, 2 elf
 	float lastSnowball[2] = {-9, -9}; // when each player last threw one
@@ -3852,8 +3917,17 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (!partsHave(offsetof(SmsPartsApi, yoshi_color) + sizeof(void*)))
 			return;
-		const int costume = config().get_int(handle(), "costume", 1); // 0 none, 1 Santa, 2 an elf
-		const bool suit   = costume == 1 || costume == 2, elf = costume == 2;
+		// a stage with an object named "Retro Mario" (Super Mario Bros): the retro suit, whatever his costume
+		if (retroMarioLooks < 60 && game().find_object) {
+			retroMarioLooks++;
+			if (game().find_object("Retro Mario"))
+				retroMario = true, retroMarioLooks = 99, info("Mario wears the retro suit here");
+		}
+		const bool retro = retroMario && config().get_int(handle(), "retro_suit", 1) != 0;
+		if (retro && !rCap && SMS_API_HAS(&api(), models))
+			rCap = make(retroCap), rSleeveR = make(retroSleeveR), rSleeveL = make(retroSleeveL);
+		const int costume = retro ? 3 : config().get_int(handle(), "costume", 1); // 0 none, 1 Santa, 2 an elf, 3 retro
+		const bool suit   = costume == 1 || costume == 2 || costume == 3, elf = costume == 2;
 		const bool xf   = config().get_int(handle(), "christmas_fludd", 1) != 0;
 		SmsObject mario = parts->player_part(SMS_PARTS_MARIO);
 		SmsObject fludd = parts->player_part(SMS_PARTS_FLUDD);
@@ -3869,7 +3943,15 @@ struct ChristmasAdditions : sms::Mod {
 				parts->hide(mario, "_mat_head(7)", suit ? 1 : 0);
 				capOff = suit;
 			}
-			if (suit) {
+			if (costume == 3) { // the retro suit: red overalls (his shirt and trousers are one), brown shoes, bare hands
+				parts->tint(mario, "_mat_head", 0xB53120F8u);
+				parts->tint(mario, "_mat_head(", 0);
+				parts->tint(mario, "_mat_head(2)", 0xB53120F8u);
+				parts->tint(mario, "_mat_head(3)", 0x6B4C12F0u);
+				parts->tint(mario, "_mat_head(4)", 0x6B4C12F0u);
+				parts->tint(mario, "_mat_head(5)", 0xEA9E5AE0u);
+				parts->tint(mario, "_mat_head(6)", 0xEA9E5AE0u);
+			} else if (suit) {
 				const SmsColor cloth = elf ? 0x1E8238F0u : 0xB8121CF0u; // an elf's green, Santa's red
 				parts->tint(mario, "_mat_head", cloth);
 				parts->tint(mario, "_mat_head(", 0);
@@ -3894,11 +3976,16 @@ struct ChristmasAdditions : sms::Mod {
 		// his own moustache: gone with "No Mario moustache", and under Santa's beard (a white one over it)
 		const bool noTache = config().get_int(handle(), "no_moustache", 0) != 0;
 		if (mario)
-			shaveMoustache(mario, noTache || (suit && config().get_int(handle(), "santa_beard", 0) != 0));
+			shaveMoustache(mario, noTache || (suit && costume != 3 && config().get_int(handle(), "santa_beard", 0) != 0));
 		// with his moustache gone (and his model the game's own), a mouth where it was
 		if (mario && tacheGone && !tacheLeft && !firstPerson())
 			drawOn(mario, kFaceJoint, sMouth);
-		if (mario && suit) {
+		if (mario && costume == 3) {
+			if (!firstPerson())
+				drawOn(mario, kFaceJoint, rCap);
+			drawOn(mario, "jnt_arm_R2", rSleeveR);
+			drawOn(mario, "jnt_arm_L2", rSleeveL);
+		} else if (mario && suit) {
 			if (!firstPerson()) {
 				drawOn(mario, kFaceJoint, elf ? eHat : sHat);
 				if (elf)
@@ -4465,6 +4552,10 @@ struct ChristmasAdditions : sms::Mod {
 			while (dy > kPi) dy -= 2 * kPi;
 			while (dy < -kPi) dy += 2 * kPi;
 			santaYaw += dy * fminf(dt * 3, 1);
+			// his NPC turned with him: the game lets Mario talk only to an NPC facing him, and a big Santa's NPC,
+			// left looking where the level turned it, gave no B (Allebale, Dec 17)
+			if (SMS_API_HAS(&api(), actor) && api().actor->size >= offsetof(SmsActorApi, set_yaw) + sizeof(void*) && api().actor->set_yaw)
+				api().actor->set_yaw(santaObj, santaYaw * 180 / kPi);
 		}
 		santaWave = level && d < 900 && !santaLying ? fminf(santaWave + dt * 3, 1) : fmaxf(santaWave - dt * 2, 0);
 		// drawn: a breath in and out, the right arm waving (lying: on his back, rocking, an arm reaching up now and then)
@@ -10087,6 +10178,70 @@ struct ChristmasAdditions : sms::Mod {
 	bool photoBox = false;
 	float photoYaw = 0;
 	double photoClock = -1;
+	// A snowy plain out to the horizon round a level (Allebale, Dec 17: Santa's Village's edge was a wall ending
+	// sharp against the sky): objects named "Snow horizon" and "Snow horizon corner" at two opposite corners of the
+	// level's edge, at the height of its edge wall's top. Drawn by the mod (not solid): from the edge it rises gently
+	// into low rolling hills, out to 200,000 (the game draws to 300,000), paler and bluer far off.
+	int horizonLooks = 0;
+	bool horizonHere = false;
+	SmsMesh horizonMesh = 0;
+	V horizonLo, horizonHi;
+	static void horizonBuild(Mesh& m, V lo, V hi)
+	{
+		const V c = v((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
+		const float hx = fmaxf(1.0f, (hi.x - lo.x) / 2), hz = fmaxf(1.0f, (hi.z - lo.z) / 2);
+		const int na = 128, nr = 28;
+		const float reach = 200000;
+		std::vector<V> grid((na + 1) * (nr + 1));
+		std::vector<float> haze((nr + 1));
+		for (int i = 0; i <= na; i++) {
+			const float a = 2 * kPi * i / na, ca = cosf(a), sa = sinf(a);
+			// where the ray from the middle leaves the level's box
+			const float t = fminf(fabsf(ca) > 1e-6f ? hx / fabsf(ca) : 1e9f, fabsf(sa) > 1e-6f ? hz / fabsf(sa) : 1e9f);
+			const V edge = v(c.x + ca * t, c.y, c.z + sa * t);
+			for (int j = 0; j <= nr; j++) {
+				const float k = (float)j / nr, d = reach * k * k * k + 300 * k; // (rings closer near the edge)
+				const float rise = 2200 * (1 - expf(-d / 18000));
+				const float hill = (1 - expf(-d / 25000)) *
+				                   (520 * sinf(a * 5 + d / 21000) + 330 * sinf(a * 11 - d / 9000 + 1.3f) + 180 * sinf(a * 23 + d / 5000 + 0.4f));
+				grid[i * (nr + 1) + j] = v(edge.x + ca * d, c.y - 10 + rise + hill, edge.z + sa * d);
+				haze[j] = fminf(1.0f, d / 160000);
+			}
+		}
+		m.light = norm(v(0.3f, 0.9f, 0.3f));
+		for (int i = 0; i < na; i++)
+			for (int j = 0; j < nr; j++) {
+				const float f = haze[j];
+				const Rgb col = {(uint8_t)(246 - 26 * f), (uint8_t)(249 - 18 * f), (uint8_t)(252 - 8 * f)};
+				const V a = grid[i * (nr + 1) + j], b = grid[(i + 1) * (nr + 1) + j], cc = grid[(i + 1) * (nr + 1) + j + 1], d = grid[i * (nr + 1) + j + 1];
+				m.quad(a, b, cc, d, col); // facing up
+			}
+		m.smooth(70);
+	}
+	void horizonTick()
+	{
+		if (!horizonHere && horizonLooks < 60 && game().find_object) {
+			horizonLooks++;
+			V a, b;
+			if (marker("Snow horizon", a) && marker("Snow horizon corner", b)) {
+				horizonHere = true, horizonLooks = 99;
+				const V lo = v(fminf(a.x, b.x), (a.y + b.y) / 2, fminf(a.z, b.z)), hi = v(fmaxf(a.x, b.x), (a.y + b.y) / 2, fmaxf(a.z, b.z));
+				if (!horizonMesh || lo.x != horizonLo.x || lo.y != horizonLo.y || lo.z != horizonLo.z || hi.x != horizonHi.x || hi.z != horizonHi.z) {
+					if (horizonMesh && api().models->destroy)
+						api().models->destroy(handle(), horizonMesh), horizonMesh = 0;
+					Mesh m;
+					horizonBuild(m, lo, hi);
+					horizonMesh = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+					horizonLo = lo, horizonHi = hi;
+				}
+				info("a snowy plain to the horizon here");
+			}
+		}
+		if (!horizonHere || !horizonMesh)
+			return;
+		const float id[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+		draw(horizonMesh, id);
+	}
 	void photoTick(const SmsPlayer& p)
 	{
 		if (!photoHere && photoLooks < 8 && game().find_object) {
@@ -11106,6 +11261,7 @@ struct ChristmasAdditions : sms::Mod {
 		floesTick(p);
 		firesTick(p);
 		hearthsTick(p);
+		horizonTick();
 		hazardsTick(p);
 		bricksTick(p);
 		static SmsObject found[160];
@@ -11275,6 +11431,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("rudolph", "Yoshi is Rudolph the red-nosed reindeer", true);
 		optionBool("rudolph_nose_snow", "A little snow on Rudolph's nose", false);
 		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf"}, 1);
+		optionBool("retro_suit", "Mario wears a retro pixel suit where a level asks for it", true);
 		optionBool("santa_beard", "A white beard with Mario's costume", false);
 		optionBool("no_moustache", "No Mario moustache", false);
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
@@ -11657,7 +11814,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
@@ -11707,6 +11864,20 @@ void frameAt(float t[3][4], V cx, V cy, V cz, V at)
 int main(int argc, char** argv)
 {
 	const std::string dir = argc > 1 ? argv[1] : ".";
+	if (argc > 2 && std::string(argv[2]) == "retro") { // (the retro suit's pieces in their joints' frames, for checking: not shipped)
+		Mesh a, b, c;
+		retroCap(a), retroSleeveR(b), retroSleeveL(c);
+		float t[3][4];
+		toyFrame(t, v(0, 0, 0), 0);
+		const char* names[3] = {"/retro_cap.obj", "/retro_sleeveR.obj", "/retro_sleeveL.obj"};
+		Mesh* all[3] = {&a, &b, &c};
+		for (int i = 0; i < 3; i++) {
+			Obj o = {fopen((dir + names[i]).c_str(), "w"), 0};
+			o.add(*all[i], t);
+			fclose(o.f);
+		}
+		return 0;
+	}
 	if (argc > 2 && std::string(argv[2]) == "smoothlook") { // (flat and smooth shading side by side, for checking: not shipped)
 		for (int sm = 0; sm < 2; sm++) {
 			gMeshDetail = sm ? 1.5f : 1;
