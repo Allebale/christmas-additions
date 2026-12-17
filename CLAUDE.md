@@ -159,6 +159,9 @@ Next, in order:
   1.13.3: the cap is his own (ma_mdl1 _mat_head(7) at rest) voxelized by a script into src/retro_cap_cells.h (3.4 blocks,
   '2' the badge). A big Santa (size > 1.3, not lying) is drawn where the level put him (santaHome) and his NPC is set 62 x size
   out in front, the way he faces Mario (actor->set_position): talk from further, the B in front of him.
+  1.13.4: his shirt/trousers, bib and shoes are blocks too (src/retro_clothes_cells.h, RetroPiece: one grid a joint the cloth
+  hangs on most, in that joint's frame, 3.0 blocks; made by tools/retro/clothes.js + vox.py from mario.szs), his own left out
+  (parts->hide all "_mat_head", then (5), (6), (8) back). The old sleeves and yoke gone. The Sprayer's paint harmless (Allebale).
   A true pixel texture on his clothes would need a game API (a model texture swap): not done (Chase's rule; ask).
   Episode 3 no FLUDD: a "No FLUDD" marker in level 151's episode 3 lists (main and workshop).
 - **Releases** (Allebale, Dec 17): don't push version bumps to GitHub (the workflow releases them and it takes long).

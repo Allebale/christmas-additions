@@ -1,8 +1,9 @@
-## Christmas Additions 1.13.3
+## Christmas Additions 1.13.4
 
 - **A snowy plain to the horizon**: a level with objects named Snow horizon and Snow horizon corner (two opposite corners of its edge, at the height of its edge wall) has a white plain all round it, rising into low hills out to the horizon (not solid). Santa's Village has it.
-- **Retro suit**: in a level with an object named Retro Mario (Christmas Mountain's Super Mario Bros), Mario wears the 1985 game's colours, red with brown shoes and bare hands, his own cap made of blocks (with a pale badge on its front), a brown shirt up both arms and showing above his overalls, all made of blocks like pixels. The setting "Mario wears a retro pixel suit where a level asks for it" turns it off.
+- **Retro suit**: in a level with an object named Retro Mario (Christmas Mountain's Super Mario Bros), Mario wears the 1985 game's colours, red with brown shoes and bare hands, his own cap, shirt, overalls and shoes made of blocks like pixels, the size of his own clothes (a pale badge on the cap's front, the brown shirt at his shoulders and under his chin). The setting "Mario wears a retro pixel suit where a level asks for it" turns it off.
 - **Talking to a big Santa**: B shows from any side and from further off, out in front of him instead of inside him.
+- **Harmless paint**: the toy factory's paint sprayers no longer hurt Mario or knock him back.
 
 - **Smoother people and creatures**: Santa, the elves, reindeer, gnomes, gingerbread men, toy soldiers, toys, bauble Bob-ombs, snowmen, Bowser, Lakitu and the Spinies are rounder and shaded smoothly instead of in flat facets.
 - **Santa's sled**: in the sled race, Mario sits in a little Santa's sled pulled by two galloping reindeer. In place of the engine you hear the sled sliding through the snow, louder the faster it goes.

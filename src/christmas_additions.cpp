@@ -32,6 +32,7 @@
 #include "photo_picture.h"
 #include "retro_coin_pictures.h"
 #include "retro_cap_cells.h"
+#include "retro_clothes_cells.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -2507,59 +2508,28 @@ void retroCap(Mesh& m)
 	});
 	intoFrame(m, kMarioHead);
 }
-// a brown shirt sleeve of blocks round each forearm, from the elbow to the wrist (where the Santa cuff goes)
-void retroSleeve(Mesh& m, float side, const RestFrame& f)
+// the rest of his clothes made of blocks too (Allebale, Dec 17): his own shirt and trousers, overalls' bib and shoes
+// (retro_clothes_cells.h, made from the game's model at rest), one piece a joint, so each moves as that part of him
+void retroPiece(Mesh& m, const RetroPiece& r)
 {
 	m.light = norm(v(0.2f, 0.9f, 0.4f));
-	voxels(m, v(side > 0 ? 26 : -40, 68, -15), v(side > 0 ? 40 : -26, 92, 9), 3.5f, [side](V p, Rgb& c) {
-		const float x = p.x * side, dy = p.y - 80, dz = p.z + 3.3f;
-		if (x < 27.5f || x > 38 || dy * dy + dz * dz > 10.5f * 10.5f)
+	const V lo = v(r.lo[0], r.lo[1], r.lo[2]);
+	const V hi = v(r.lo[0] + r.n[0] * kRetroStep, r.lo[1] + r.n[1] * kRetroStep, r.lo[2] + r.n[2] * kRetroStep);
+	voxels(m, lo, hi, kRetroStep, [&r](V p, Rgb& c) {
+		const int i = (int)floorf((p.x - r.lo[0]) / kRetroStep), j = (int)floorf((p.y - r.lo[1]) / kRetroStep),
+		          k = (int)floorf((p.z - r.lo[2]) / kRetroStep);
+		if (i < 0 || j < 0 || k < 0 || i >= r.n[0] || j >= r.n[1] || k >= r.n[2])
 			return false;
-		c = kRetroBrown;
+		static const Rgb kCol[5] = {{0, 0, 0}, kRetroRed, kRetroBrown, {84, 56, 18}, {240, 200, 160}};
+		const char cell = r.cells[(i * r.n[1] + j) * r.n[2] + k];
+		if (cell < '1' || cell > '4')
+			return false;
+		c = kCol[cell - '0'];
 		return true;
 	});
+	const RestFrame f = {v(r.at[0], r.at[1], r.at[2]), v(r.x[0], r.x[1], r.x[2]), v(r.y[0], r.y[1], r.y[2]), v(r.z[0], r.z[1], r.z[2])};
 	intoFrame(m, f);
 }
-// (Dec 17, Allebale's picture: the brown shirt up his whole arm and showing above the bib, under his chin) the upper arm's
-// sleeve (jnt_arm_R1/L1: the shoulder at 15.9 to the elbow at 29.4) and a yoke round his chest's top (jnt_chest)
-const RestFrame kMarioUpperArmR = {{-15.9392f, 80.1058f, -3.3998f}, {-0.9875f, 0.0001f, -0.1577f}, {0.1577f, 0.0001f, -0.9875f}, {-0.0001f, -1, -0.0001f}};
-const RestFrame kMarioUpperArmL = {{15.9399f, 80.1058f, -3.3968f}, {0.9875f, 0.0001f, -0.1575f}, {-0.1575f, 0.0001f, -0.9875f}, {-0.0001f, 1, 0.0001f}};
-const RestFrame kMarioChest = {{0, 58, 0}, {0, 1, -0.0001f}, {-0.0001f, 0.0001f, 1}, {1, 0, 0.0001f}};
-void retroUpper(Mesh& m, float side, const RestFrame& f)
-{
-	m.light = norm(v(0.2f, 0.9f, 0.4f));
-	voxels(m, v(side > 0 ? 14 : -32, 64, -20), v(side > 0 ? 32 : -14, 96, 12), 3.5f, [side](V p, Rgb& c) {
-		const float x = p.x * side;
-		if (x < 16 || x > 30.5f)
-			return false;
-		const float t = (x - 15.94f) / 13.49f, cy = 80.1f, cz = -3.4f - 2.15f * t; // along the bone
-		const float dy = p.y - cy, dz = p.z - cz;
-		if (dy * dy + dz * dz > 11.5f * 11.5f)
-			return false;
-		c = kRetroBrown;
-		return true;
-	});
-	intoFrame(m, f);
-}
-void retroUpperR(Mesh& m) { retroUpper(m, -1, kMarioUpperArmR); }
-void retroUpperL(Mesh& m) { retroUpper(m, 1, kMarioUpperArmL); }
-void retroYoke(Mesh& m)
-{
-	m.light = norm(v(0.2f, 0.9f, 0.4f));
-	voxels(m, v(-22, 78, -25), v(22, 96, 25), 3.0f, [](V p, Rgb& c) {
-		if (p.y < 82 || p.y > 93)
-			return false;
-		const float ox = p.x / 19.0f, oy = (p.y - 79) / 15.5f, oz = (p.z + 1) / 20.5f;
-		const float ix = p.x / 15.0f, iy = (p.y - 79) / 11.5f, iz = (p.z + 1) / 16.5f;
-		if (ox * ox + oy * oy + oz * oz > 1 || ix * ix + iy * iy + iz * iz < 1)
-			return false;
-		c = kRetroBrown;
-		return true;
-	});
-	intoFrame(m, kMarioChest);
-}
-void retroSleeveR(Mesh& m) { retroSleeve(m, -1, kMarioArmR); }
-void retroSleeveL(Mesh& m) { retroSleeve(m, 1, kMarioArmL); }
 // The elf's: the same hat in green, a bell at its end
 const Rgb kElf = {30, 130, 56};
 void elfHatMario(Mesh& m) { costumeHat(m, kElf, true); }
@@ -3103,7 +3073,9 @@ struct ChristmasAdditions : sms::Mod {
 	SmsMesh hat = 0, head = 0, buttons = 0, arms = 0;
 	SmsMesh antlers = 0, nose = 0, noseSnow = 0;
 	SmsMesh sHat = 0, sBelt = 0, sCuffR = 0, sCuffL = 0, sLegR = 0, sLegL = 0, sBeard = 0, sTache = 0, fluddDeco = 0;
-	SmsMesh rCap = 0, rSleeveR = 0, rSleeveL = 0, rUpperR = 0, rUpperL = 0, rYoke = 0; // the retro suit's (made when first worn)
+	SmsMesh rCap = 0; // the retro suit's (made when first worn)
+	SmsMesh rPiece[sizeof(kRetroPieces) / sizeof(kRetroPieces[0])] = {};
+	bool clothesHidden = false; // his own shirt, trousers, bib and shoes left out (the retro suit's blocks in their place)
 	int retroMarioLooks = 0;
 	bool retroMario = false; // this stage has an object named "Retro Mario"
 	SmsMesh sMouth = 0, ball = 0, eHat = 0, eEars = 0;
@@ -3965,8 +3937,14 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		const bool retro = retroMario && config().get_int(handle(), "retro_suit", 1) != 0;
 		if (retro && !rCap && SMS_API_HAS(&api(), models))
-			rCap = make(retroCap), rSleeveR = make(retroSleeveR), rSleeveL = make(retroSleeveL), rUpperR = make(retroUpperR),
-			rUpperL = make(retroUpperL), rYoke = make(retroYoke);
+		{
+			rCap = make(retroCap);
+			for (size_t i = 0; i < sizeof(kRetroPieces) / sizeof(kRetroPieces[0]); i++) {
+				Mesh m;
+				retroPiece(m, kRetroPieces[i]);
+				rPiece[i] = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+			}
+		}
 		const int costume = retro ? 3 : config().get_int(handle(), "costume", 1); // 0 none, 1 Santa, 2 an elf, 3 retro
 		const bool suit   = costume == 1 || costume == 2 || costume == 3, elf = costume == 2;
 		const bool xf   = config().get_int(handle(), "christmas_fludd", 1) != 0;
@@ -3983,6 +3961,20 @@ struct ChristmasAdditions : sms::Mod {
 				player().set_hidden_parts(suit ? SMS_PLAYER_PART_CAP : 0);
 				parts->hide(mario, "_mat_head(7)", suit ? 1 : 0);
 				capOff = suit;
+			}
+			// the retro suit's blocks in place of his own shirt, trousers, bib and shoes: those left out (all "_mat_head"
+			// parts, then his gloves and face back; his cap stays out under the retro cap)
+			const bool blockClothes = costume == 3 && rPiece[0];
+			if (blockClothes != clothesHidden && partsHave(offsetof(SmsPartsApi, hide) + sizeof(void*))) {
+				if (blockClothes) {
+					parts->hide(mario, "_mat_head", 1);
+					parts->hide(mario, "_mat_head(5)", 0), parts->hide(mario, "_mat_head(6)", 0), parts->hide(mario, "_mat_head(8)", 0);
+				} else {
+					parts->hide(mario, "_mat_head", 0);
+					if (capOff)
+						parts->hide(mario, "_mat_head(7)", 1);
+				}
+				clothesHidden = blockClothes;
 			}
 			if (costume == 3) { // the retro suit: red overalls (his shirt and trousers are one), brown shoes, bare hands
 				parts->tint(mario, "_mat_head", 0xB53120F8u);
@@ -4024,11 +4016,8 @@ struct ChristmasAdditions : sms::Mod {
 		if (mario && costume == 3) {
 			if (!firstPerson())
 				drawOn(mario, kFaceJoint, rCap);
-			drawOn(mario, "jnt_arm_R2", rSleeveR);
-			drawOn(mario, "jnt_arm_L2", rSleeveL);
-			drawOn(mario, "jnt_arm_R1", rUpperR);
-			drawOn(mario, "jnt_arm_L1", rUpperL);
-			drawOn(mario, "jnt_chest", rYoke);
+			for (size_t i = 0; i < sizeof(kRetroPieces) / sizeof(kRetroPieces[0]); i++)
+				drawOn(mario, kRetroPieces[i].joint, rPiece[i]);
 		} else if (mario && suit) {
 			if (!firstPerson()) {
 				drawOn(mario, kFaceJoint, elf ? eHat : sHat);
@@ -7558,8 +7547,7 @@ struct ChristmasAdditions : sms::Mod {
 				const float tt = fmodf(t + mc.phase, 2.8f);
 				const bool on = tt < 1.1f;
 				const int col = (int)((t + mc.phase) / 2.8f) & 3;
-				if (canHurt && !down && on && tt > 0.1f && fabsf(l.z) < 140 && l.x > -640 && l.x < 680 && l.y < 280 && l.y > -60)
-					beltHit(p, worldOf(mc, v(0, l.y, l.z)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
+				// (its paint harmless since Dec 17, Allebale: no hurt, no knocking Mario back)
 				if (seen) {
 					toyFrame(m, mc.at, mc.yaw), draw(mSprayPost, m);
 					if (on)
@@ -11922,17 +11910,13 @@ int main(int argc, char** argv)
 {
 	const std::string dir = argc > 1 ? argv[1] : ".";
 	if (argc > 2 && std::string(argv[2]) == "retro") { // (the retro suit's pieces in their joints' frames, for checking: not shipped)
-		Mesh a, b, c, d, e, f;
-		retroCap(a), retroSleeveR(b), retroSleeveL(c), retroUpperR(d), retroUpperL(e), retroYoke(f);
+		Mesh a;
+		retroCap(a);
 		float t[3][4];
 		toyFrame(t, v(0, 0, 0), 0);
-		const char* names[6] = {"/retro_cap.obj", "/retro_sleeveR.obj", "/retro_sleeveL.obj", "/retro_upperR.obj", "/retro_upperL.obj", "/retro_yoke.obj"};
-		Mesh* all[6] = {&a, &b, &c, &d, &e, &f};
-		for (int i = 0; i < 6; i++) {
-			Obj o = {fopen((dir + names[i]).c_str(), "w"), 0};
-			o.add(*all[i], t);
-			fclose(o.f);
-		}
+		Obj o = {fopen((dir + "/retro_cap.obj").c_str(), "w"), 0};
+		o.add(a, t);
+		fclose(o.f);
 		return 0;
 	}
 	if (argc > 2 && std::string(argv[2]) == "smoothlook") { // (flat and smooth shading side by side, for checking: not shipped)
