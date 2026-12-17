@@ -136,8 +136,9 @@ Next, in order:
 - **Santa's sled** (Dec 17, 1.12.0, episode 3): setting race_ride (0 sled, 1 snowmobile). sledPose: miniSleigh (kS 0.2) under Mario
   and two galloping deer (deerBare + deerFront/deerHind legs about the hips, kD 0.3) with traces; whip (sledWhip) in place of the engine
   (the reindeer grunts removed in 1.12.1, Allebale: they sounded bad). The Blooper hidden in both (set_model_scale 0.001, hide_worn).
-  Sounds since 1.12.2 (Allebale: the grunts "sound like dogshit"): wind and runners (bedSound, clips laid end to end as the
-  engine's), hooves (hoofStride: a stride's 8 beats, one clip a stride at the legs' rate), the whip kept.
+  Sounds since 1.12.3: mod/sounds/sled.ogg (Allebale's sledding recording, mono 32000, its end crossfaded into its start), played
+  in 0.30 s clips every 0.18 s (sledLoad, sledSound), volume by speed; the whip kept. The 1.12.2 sounds made in the mod (wind,
+  runners, hooves) "sounded like ass": use recordings he sends, don't synthesize.
 - **Releases** (Allebale, Dec 17): don't push version bumps to GitHub (the workflow releases them and it takes long).
   Commit locally, send the zip; he pushes and releases later.
 - **The snowmobile's sound and race music** (Dec 11, episode 3): while Mario rides it the Blooper's surf sounds

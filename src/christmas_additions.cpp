@@ -8906,69 +8906,36 @@ struct ChristmasAdditions : sms::Mod {
 			out[i] = (int16_t)(v_ > 32767 ? 32767 : v_ < -32768 ? -32768 : v_);
 		}
 	}
-	// Santa's sled's sounds (Allebale, Dec 17: no engine, no reindeer voices): the whip cracking as Mario sets off and
-	// now and then as he goes fast; the wind rushing past and the runners swishing through the snow (clips laid end to
-	// end as the engine's are, louder the faster), and the reindeer's hooves on the snow, one gallop's beats a stride
-	struct Bed { float w1 = 0, w2 = 0, gust = 0, gustTo = 0, gustT = 0, r1 = 0, rIn = 0, r2 = 0, rum = 0, grain = 0; unsigned seed = 77; };
-	Bed bed;
-	float bedHop = 0, bedSpeed = 0, strideAt = 0;
-	std::vector<int16_t> bedClip, hoofClip;
-	// `n` samples of wind and runners from `b` (left where `keep` samples in), the speed going `s0` to `s1` (0..1)
-	static void bedSound(Bed& b, std::vector<float>& out, int n, int keep, float s0, float s1)
+	// Santa's sled's sounds (Allebale, Dec 17: no engine, no reindeer voices; the sounds made here "sounded like ass"):
+	// sounds/sled.ogg (Allebale's sledding recording, looped: its end faded into its start) played in clips laid end to
+	// end as the engine's, louder the faster, and the whip cracking as Mario sets off and now and then as he goes fast
+	std::vector<int16_t> sledPcm, sledClip;
+	bool sledPcmTried = false;
+	size_t sledAt = 0;
+	float sledHop = 0, sledLoud = 0;
+	bool sledLoad()
 	{
-		out.resize(n);
-		Bed kept = b;
-		for (int i = 0; i < n; i++) {
-			if (i == keep)
-				kept = b;
-			const float sp = s0 + (s1 - s0) * i / n;
-			b.seed = b.seed * 1664525u + 1013904223u;
-			const float noise = ((b.seed >> 9) & 0xFFFF) / 32768.0f - 1.0f;
-			// gusts: the wind's strength wandering
-			if ((b.gustT -= 1.0f / kSfxRate) <= 0)
-				b.gustTo = 0.6f + 0.4f * (((b.seed >> 12) & 255) / 255.0f), b.gustT = 0.25f + ((b.seed >> 4) & 255) / 400.0f;
-			b.gust += (b.gustTo - b.gust) * 0.0004f;
-			// the wind: noise smoothed twice (a soft roar, brighter with speed), its lowest taken out
-			const float c = 0.02f + 0.06f * sp;
-			b.w1 += (noise - b.w1) * c, b.w2 += (b.w1 - b.w2) * c;
-			const float wind = (b.w1 - b.w2) * 2.5f * b.gust * sp * sp;
-			// the runners: a swish (noise, lows taken out), a low rumble, and grains of snow crackling
-			b.r1 = 0.85f * (b.r1 + noise - b.rIn), b.rIn = noise;
-			b.r2 += (b.r1 - b.r2) * 0.35f; // the very top softened
-			b.rum += (noise - b.rum) * 0.01f;
-			if (((b.seed >> 5) & 511) < (unsigned)(6 + 30 * sp))
-				b.grain = 1;
-			b.grain *= 0.9f;
-			const float run = sp > 0.02f ? (0.30f * b.r2 + 1.6f * b.rum + 0.35f * noise * b.grain) * (0.25f + 0.75f * sp) : 0;
-			out[i] = 0.55f * (wind + run);
-		}
-		if (keep < n)
-			b = kept;
-	}
-	// one stride of the gallop (`len` seconds): each reindeer's four hooves, hinds then fronts, a soft thud in the snow
-	// with its crunch, the second reindeer a little behind the first
-	void hoofStride(float len, float loud)
-	{
-		if (!canClip())
-			return;
-		const int n = (int)(fminf(len, 0.9f) * kSfxRate) + 2400;
-		std::vector<float> f(n, 0.0f);
-		static const float kBeat[4] = {0.0f, 0.09f, 0.33f, 0.43f};
-		for (int deer = 0; deer < 2; deer++)
-			for (int k = 0; k < 4; k++) {
-				const int at = (int)((kBeat[k] + deer * 0.045f) * len * kSfxRate);
-				sledSeed = sledSeed * 1664525u + 1013904223u;
-				const float pitch = 75.0f + (sledSeed >> 26) * 1.5f, v_ = (0.7f + ((sledSeed >> 10) & 63) / 210.0f) * (k < 2 ? 0.85f : 1.0f);
-				float lp = 0;
-				for (int i = 0; i < 2400 && at + i < n; i++) {
-					sledSeed = sledSeed * 1664525u + 1013904223u;
-					const float noise = ((sledSeed >> 9) & 0xFFFF) / 32768.0f - 1.0f, t = (float)i / kSfxRate;
-					lp += (noise - lp) * 0.3f;
-					f[at + i] += v_ * (0.55f * sinf(t * 2 * kPi * pitch) * expf(-t * 38.0f) + 0.45f * lp * expf(-t * 45.0f)) * (i < 40 ? i / 40.0f : 1);
+		if (!sledPcmTried) {
+			sledPcmTried = true;
+			int channels = 0, rate = 0;
+			short* out = nullptr;
+			const std::string path = std::string(api().core->mod_dir(handle())) + "/sounds/sled.ogg";
+			const int frames = stb_vorbis_decode_filename(path.c_str(), &channels, &rate, &out);
+			if (frames > 0 && out && channels > 0) {
+				sledPcm.resize(frames);
+				for (int i = 0; i < frames; i++) {
+					int sum = 0;
+					for (int c = 0; c < channels; c++)
+						sum += out[i * channels + c];
+					sledPcm[i] = (int16_t)(sum / channels);
 				}
-			}
-		toClip(f, hoofClip, 20, 400);
-		api().audio->play_clip(&hoofClip[0], n, kSfxRate, 0.4f * loud);
+				if (rate != kSfxRate)
+					warn("sounds/sled.ogg is at %d a second, not %d", rate, kSfxRate);
+			} else
+				warn("sounds/sled.ogg could not be read");
+			free(out);
+		}
+		return !sledPcm.empty();
 	}
 	std::vector<int16_t> whipClip;
 	float whipT = 0;
@@ -9006,7 +8973,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (setting("race_ride", 0) == 0) {
 			sledFx -= dt, whipT -= dt;
 			if (riding && !sledRiding)
-				sledWhip(), whipT = 3.5f, bedHop = 0, bedSpeed = 0, strideAt = 0;
+				sledWhip(), whipT = 3.5f, sledHop = 0, sledLoud = 0;
 			sledRiding = riding;
 			if (!riding || !canClip())
 				return;
@@ -9015,30 +8982,24 @@ struct ChristmasAdditions : sms::Mod {
 				sledSeed = sledSeed * 1664525u + 1013904223u;
 				whipT = 4.0f + ((sledSeed >> 10) % 100) / 25.0f;
 			}
-			// the hooves: a stride's beats each time the gallop (drawn by drawSled) comes round
-			if (p.forward_speed > 2) {
-				const float rate = 1.2f + fminf(p.forward_speed, 40.0f) * 0.11f; // strides a second, as the legs go
-				if ((strideAt -= dt) <= 0)
-					hoofStride(1.0f / rate, 0.5f + 0.5f * fminf(1.0f, p.forward_speed / 30.0f)), strideAt += 1.0f / rate;
-				if (strideAt < -0.2f)
-					strideAt = 0;
-			} else
-				strideAt = 0;
-			// the wind and the runners
-			const float from = bedSpeed;
-			const float want = fminf(1.0f, fmaxf(0.0f, p.forward_speed / 38.0f));
-			bedSpeed += (want - bedSpeed) * fminf(1.0f, dt * 2.5f);
-			bedHop -= dt;
-			if (bedHop > 0)
+			// the sledding: louder the faster, quiet standing still
+			const float want = fminf(1.0f, fmaxf(0.0f, p.forward_speed / 30.0f));
+			sledLoud += (want - sledLoud) * fminf(1.0f, dt * 3.0f);
+			sledHop -= dt;
+			if (sledHop > 0 || !sledLoad())
 				return;
 			const int n = (int)(0.30f * kSfxRate), hop = (int)(0.18f * kSfxRate), fade = n - hop;
-			std::vector<float> f;
-			bedSound(bed, f, n, hop, from, bedSpeed);
-			toClip(f, bedClip, fade, fade);
-			api().audio->play_clip(&bedClip[0], n, kSfxRate, 1.0f);
-			bedHop += 0.18f;
-			if (bedHop < -0.1f)
-				bedHop = 0;
+			if (sledLoud > 0.03f) {
+				std::vector<float> f(n);
+				for (int i = 0; i < n; i++)
+					f[i] = sledPcm[(sledAt + i) % sledPcm.size()] / 32768.0f;
+				toClip(f, sledClip, fade, fade);
+				api().audio->play_clip(&sledClip[0], n, kSfxRate, 0.9f * sledLoud);
+			}
+			sledAt = (sledAt + hop) % sledPcm.size();
+			sledHop += 0.18f;
+			if (sledHop < -0.1f)
+				sledHop = 0;
 			return;
 		}
 		sledFx -= dt;
