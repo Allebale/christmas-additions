@@ -8908,8 +8908,8 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	// Santa's sled's sounds (Allebale, Dec 17: no engine): the whip cracking as Mario sets off and now and then as
 	// he goes fast, the reindeer grunting and snorting
-	std::vector<int16_t> whipClip, deerClip;
-	float whipT = 0, deerT = 0;
+	std::vector<int16_t> whipClip;
+	float whipT = 0;
 	unsigned sledSeed = 31;
 	void sledWhip()
 	{
@@ -8939,47 +8939,12 @@ struct ChristmasAdditions : sms::Mod {
 		toClip(f, whipClip, 100, 800);
 		api().audio->play_clip(&whipClip[0], n, kSfxRate, 0.9f);
 	}
-	void sledDeer()
-	{
-		if (!canClip())
-			return;
-		// a reindeer's grunt (a low rough voice, a few pulses) or a snort (air through the nose)
-		sledSeed = sledSeed * 1664525u + 1013904223u;
-		const bool snort = (sledSeed >> 12) & 1;
-		const int n = (int)((snort ? 0.35f : 0.55f) * kSfxRate);
-		std::vector<float> f(n);
-		double ph = 0;
-		float lp = 0, bp = 0, bp2 = 0;
-		const float pitch = 70 + ((sledSeed >> 16) & 31);
-		for (int i = 0; i < n; i++) {
-			sledSeed = sledSeed * 1664525u + 1013904223u;
-			const float noise = ((sledSeed >> 9) & 0xFFFF) / 32768.0f - 1.0f;
-			const float k = (float)i / n;
-			float x;
-			if (snort) {
-				const float env = k < 0.08f ? k / 0.08f : expf(-(k - 0.08f) * 6.0f);
-				bp += (noise - bp) * 0.3f, bp2 += (bp - bp2) * 0.08f;
-				x = (bp - bp2) * env * 1.6f;
-			} else {
-				const float pulses = 0.5f + 0.5f * sinf(k * 2 * kPi * 3.0f - kPi / 2); // three heaves
-				const float env = (k < 0.1f ? k / 0.1f : 1) * (k > 0.8f ? (1 - k) / 0.2f : 1) * pulses;
-				ph += (pitch * (1.0f - 0.25f * k)) / kSfxRate;
-				const float fr = (float)(ph - floor(ph));
-				const float saw = 2 * fr - 1 + 0.35f * noise;
-				lp += (saw - lp) * 0.12f; // dark, throaty
-				x = lp * env * 1.1f;
-			}
-			f[i] = x * 0.5f;
-		}
-		toClip(f, deerClip, 200, 1200);
-		api().audio->play_clip(&deerClip[0], n, kSfxRate, 0.8f);
-	}
 	void sledSound(const SmsPlayer& p, float dt, bool riding)
 	{
 		if (setting("race_ride", 0) == 0) {
-			sledFx -= dt, whipT -= dt, deerT -= dt;
+			sledFx -= dt, whipT -= dt;
 			if (riding && !sledRiding)
-				sledWhip(), whipT = 3.5f, deerT = 1.2f;
+				sledWhip(), whipT = 3.5f;
 			sledRiding = riding;
 			if (!riding)
 				return;
@@ -8987,11 +8952,6 @@ struct ChristmasAdditions : sms::Mod {
 				sledWhip();
 				sledSeed = sledSeed * 1664525u + 1013904223u;
 				whipT = 4.0f + ((sledSeed >> 10) % 100) / 25.0f;
-			}
-			if (deerT <= 0) {
-				sledDeer();
-				sledSeed = sledSeed * 1664525u + 1013904223u;
-				deerT = 2.5f + ((sledSeed >> 10) % 100) / 30.0f;
 			}
 			return;
 		}
