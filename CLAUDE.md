@@ -252,6 +252,10 @@ Next, in order:
   flecked), castle stairs, awnings dusted (their 2 big top faces cut to a grid, noise patches); 154's caps off the plaza tree
   and campfire logs (Not solid 10 by Not solid 9 stones); the rink tree's own part flecked (picture, colours, uv from above).
 
+- **Dec 17, 1.14.4** (Allebale: the track killed the fps): the toy train's track is the level's (level 157, tools/level157.py: the
+  same loop and pieces, 4680 triangles in the Workshop decorations' white unlit part 6, vertex colours); the mod only works out
+  the path (trainLook) and draws the engine and wagons. A level with "Toy train N" markers must carry its own track now.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

@@ -1,3 +1,7 @@
+## Christmas Additions 1.14.4
+
+- **Toy train**: the track is now part of the level (Christmas Mountain 157), so the mod no longer draws it every frame and Santa's Workshop runs smoothly again. The train still goes round it.
+
 ## Christmas Additions 1.14.3
 
 - **Messages from FLUDD**: the mod's messages (hockey, the sled race, Lakitu Racer, Krampus, the wardrobe) come in FLUDD's speech bubble, even when Mario has no FLUDD. Needs the game from Dec 17 or newer; an older game shows them on the screen as before.

@@ -7851,7 +7851,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 	// Toy trains (Santa's Workshop, the "toys" option): invisible coins "Toy train 1", "Toy train 2"... are the corners of a
-	// track laid on the floor (a loop, its corners rounded), and an engine pulling three wagons of presents goes round it
+	// track the level lays on the floor (a loop, its corners rounded), and an engine pulling three wagons of presents goes round it
 	std::vector<V> trainPath; // the track's middle, every 40 or so
 	std::vector<float> trainAt; // how far along each point is
 	struct TrainPiece {
@@ -7922,62 +7922,11 @@ struct ChristmasAdditions : sms::Mod {
 			const V d = sub(trainPath[i], trainPath[i - 1]);
 			trainAt.push_back(trainAt.back() + sqrtf(d.x * d.x + d.z * d.z));
 		}
-		// the track, in pieces of 600: two rails on sleepers. Its straight pieces are all one model, turned and set down
-		// where each is (a rail a long box); only the curves round its corners are models of their own (Allebale, Dec 17:
-		// the track was not seen: a model for each piece, in pieces of 20, was 94 models and 37,000 triangles a frame,
-		// past what the game draws of the mods' in Santa's Workshop)
-		const Rgb rail = {150, 150, 160}, sleeper = {120, 78, 44};
-		const float total = trainAt.back();
-		auto sleeperAt = [&](Mesh& m, V c, V d0, V sa) {
-			const V f = mul(d0, 16.0f), side = mul(sa, 75.0f), up = v(0, 6, 0);
-			const V p0 = sub(sub(c, side), f), p1 = add(sub(c, side), f), p2 = add(add(c, side), f), p3 = sub(add(c, side), f);
-			m.quad(add(p0, up), add(p1, up), add(p2, up), add(p3, up), sleeper);
-			m.quad(p0, add(p0, up), add(p3, up), p3, sleeper);
-			m.quad(p2, add(p2, up), add(p1, up), p1, sleeper);
-		};
-		auto railBetween = [&](Mesh& m, V a, V b, V sa, V sb) {
-			for (int sgn = -1; sgn <= 1; sgn += 2) {
-				const V a0 = add(a, mul(sa, sgn * 50.0f - 5)), a1 = add(a, mul(sa, sgn * 50.0f + 5));
-				const V b0 = add(b, mul(sb, sgn * 50.0f - 5)), b1 = add(b, mul(sb, sgn * 50.0f + 5));
-				const V up = v(0, 14, 0);
-				m.quad(add(a0, up), add(b0, up), add(b1, up), add(a1, up), rail);
-				m.quad(a0, b0, add(b0, up), add(a0, up), rail);
-				m.quad(add(a1, up), add(b1, up), b1, a1, rail);
-			}
-		};
-		if (!mTrackStraight) { // along +z, its middle at its origin
-			Mesh m;
-			railBetween(m, v(0, 0, -300), v(0, 0, 300), v(1, 0, 0), v(1, 0, 0));
-			for (float z = -280; z < 300; z += 80)
-				sleeperAt(m, v(0, 0, z), v(0, 0, 1), v(1, 0, 0));
-			mTrackStraight = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
-		}
-		for (float s0 = 0; s0 < total; s0 += 600) {
-			V dir, d0, d1;
-			const float s1 = fminf(total, s0 + 600);
-			const V mid = trainPoint(s0 + 0.5f * (s1 - s0), &dir);
-			trainPoint(s0 + 1, &d0), trainPoint(s1 - 1, &d1);
-			TrainPiece piece = {0, mid, atan2f(dir.x, dir.z)};
-			if (s1 - s0 > 599 && dot(d0, d1) > 0.99999f && dot(d0, dir) > 0.99999f) {
-				piece.mesh = mTrackStraight; // (straight)
-				trainTrack.push_back(piece);
-				continue;
-			}
-			Mesh m; // a curve (or the short last piece): made where it is, in pieces of 40, unturned
-			piece.yaw = 0;
-			for (float s = s0; s < s1; s += 40) {
-				V e0, e1;
-				const V a = trainPoint(s, &e0), b = trainPoint(fminf(s + 40, s1), &e1);
-				railBetween(m, sub(a, mid), sub(b, mid), v(e0.z, 0, -e0.x), v(e1.z, 0, -e1.x));
-				if (fmodf(s, 80) < 40)
-					sleeperAt(m, sub(a, mid), e0, v(e0.z, 0, -e0.x));
-			}
-			piece.mesh = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
-			trainTrack.push_back(piece);
-		}
+		// the track itself is the level's (Allebale, Dec 17: drawn here, every frame, it took the frame rate down; level 157
+		// has it in Santa's Workshop's decorations, made the same way: tools/level157.py)
 		if (!mEngine)
 			mEngine = make(trainEngine), mWagon[0] = make(trainWagon<0>), mWagon[1] = make(trainWagon<1>), mWagon[2] = make(trainWagon<2>);
-		trainLooks = 99, info("a toy train: a track of %.0f round", total);
+		trainLooks = 99, info("a toy train: a track of %.0f round", trainAt.back());
 	}
 	void dropTrack()
 	{
@@ -7998,9 +7947,6 @@ struct ChristmasAdditions : sms::Mod {
 		trainClock = now;
 		trainS += dt * 480;
 		float m[3][4];
-		for (size_t i = 0; i < trainTrack.size(); i++)
-			if (!tooFar(trainTrack[i].at.x, trainTrack[i].at.z))
-				toyFrame(m, trainTrack[i].at, trainTrack[i].yaw), draw(trainTrack[i].mesh, m);
 		for (int k = 0; k < 4; k++) {
 			V dir;
 			const V at = trainPoint(trainS - k * 235.0f, &dir);
