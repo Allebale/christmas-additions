@@ -955,31 +955,60 @@ void snowmobile(Mesh& m)
 		}
 }
 // a race gate: two striped poles and a banner across, the next one's banner lit
+// The race's gates, Christmassy (Allebale, Dec 17): candy-cane poles with a holly wreath, a red bow and a gold star on
+// top; between them (900 wide, drawn unscaled) a fir garland with coloured lights on a red ribbon, or on a glowing
+// gold one at the gate to go through next
+void ellipsoid(Mesh& m, V c, float rx, float ry, float rz, Rgb col, int seg, int rings);
+const Rgb kGateFir = {34, 110, 52}, kGateFirDark = {22, 80, 40}, kGateBerry = {210, 28, 36}, kGateGold = {250, 206, 40};
 void raceGatePole(Mesh& m)
 {
-	for (int k = 0; k < 8; k++)
-		m.cylinder(v(0, k * 50.0f, 0), v(0, k * 50.0f + 50, 0), 16, 16, k % 2 ? kSledWhite : kSledRed, 10);
-	m.sphere(v(0, 405, 0), 22, kSledRim, 10, 6);
+	for (int k = 0; k < 16; k++) // candy-cane stripes
+		m.cylinder(v(0, k * 25.0f, 0), v(0, k * 25.0f + 25, 0), 16, 16, k % 2 ? kSledWhite : kSledRed, 10);
+	m.sphere(v(0, 404, 0), 20, kGateGold, 10, 6);
+	for (int k = 0; k < 12; k++) { // a holly wreath round it under the top
+		const float a = k * kPi / 6;
+		m.sphere(v(cosf(a) * 30, 330 + (k % 2) * 6.0f, sinf(a) * 30), 15, k % 3 ? kGateFir : kGateFirDark, 8, 5);
+	}
+	for (int k = 0; k < 4; k++)
+		m.sphere(v(cosf(k * 1.7f) * 40, 336, sinf(k * 1.7f) * 40), 6, kGateBerry, 6, 4);
+	for (int s = -1; s <= 1; s += 2) { // a red bow on its front and back, tails hanging
+		ellipsoid(m, v(s * 18.0f, 310, 42), 18, 11, 7, kGateBerry, 8, 5);
+		ellipsoid(m, v(s * 18.0f, 310, -42), 18, 11, 7, kGateBerry, 8, 5);
+		m.cylinder(v(s * 4.0f, 305, 44), v(s * 14.0f, 262, 46), 5, 4, kGateBerry, 5);
+	}
+	m.sphere(v(0, 310, 44), 7, kGateBerry, 6, 4), m.sphere(v(0, 310, -44), 7, kGateBerry, 6, 4);
+	const float t[3][4] = {{0.75f, 0, 0, 0}, {0, 0.75f, 0, 470}, {0, 0, 0.75f, 0}}; // the star, facing along the course
+	m.xf = t, christmasStar(m, false), m.xf = 0;
 }
-void raceBanner(Mesh& m) // 1 wide (scaled), checked black and white
+static void raceGarland(Mesh& m, bool lit)
 {
-	for (int i = 0; i < 10; i++)
-		for (int j = 0; j < 2; j++) {
-			const float x0 = -0.5f + i * 0.1f, x1 = x0 + 0.1f, y0 = 340 + j * 30.0f, y1 = y0 + 30;
-			const Rgb c = (i + j) % 2 ? kSledBlack : kSledWhite;
-			m.quad(v(x0, y0, 0), v(x1, y0, 0), v(x1, y1, 0), v(x0, y1, 0), c);
-			m.quad(v(x1, y0, 0), v(x0, y0, 0), v(x0, y1, 0), v(x1, y1, 0), c);
+	const float y0 = 345, y1 = 395;
+	const Rgb band = lit ? kGateGold : kGateBerry;
+	for (int sd = -1; sd <= 1; sd += 2) // the ribbon behind it, both sides
+		m.quad(v(-430, y0, sd * 3.0f), v(430, y0, sd * 3.0f), v(430, y1, sd * 3.0f), v(-430, y1, sd * 3.0f), band),
+		    m.quad(v(430, y0, sd * 3.0f), v(-430, y0, sd * 3.0f), v(-430, y1, sd * 3.0f), v(430, y1, sd * 3.0f), band);
+	std::vector<V> c;
+	std::vector<float> r;
+	for (int i = 0; i <= 18; i++) // the fir garland along its top
+		c.push_back(v(-440 + i * 880 / 18.0f, 400, 0)), r.push_back(i % 2 ? 22.0f : 26.0f);
+	m.tube(c, r, kGateFir, 10);
+	for (int i = 0; i < 30; i++) // tufts
+		m.sphere(v(-430 + i * 29.6f, 402 + (i % 3) * 5.0f, (i % 2 ? 14.0f : -14.0f)), 13, i % 2 ? kGateFirDark : kGateFir, 6, 4);
+	static const Rgb kBulb[4] = {{230, 40, 40}, {250, 200, 40}, {50, 110, 230}, {40, 190, 80}};
+	for (int i = 0; i < 15; i++) { // lights hanging under it, front and back (all bright at the next gate)
+		const float x = -420 + i * 60.0f;
+		const Rgb c2 = lit ? Rgb{255, 250, 200} : kBulb[i % 4];
+		for (int sd = -1; sd <= 1; sd += 2)
+			ellipsoid(m, v(x, 368, sd * 14.0f), lit ? 10.0f : 8, lit ? 14.0f : 11, lit ? 10.0f : 8, c2, 6, 4);
+	}
+	for (int k = -1; k <= 1; k++) // three bows on it
+		for (int sd = -1; sd <= 1; sd += 2) {
+			ellipsoid(m, v(k * 300 + sd * 20.0f, 405, 26), 22, 13, 8, kGateBerry, 8, 5);
+			ellipsoid(m, v(k * 300 + sd * 20.0f, 405, -26), 22, 13, 8, kGateBerry, 8, 5);
 		}
 }
-void raceBannerLit(Mesh& m)
-{
-	for (int i = 0; i < 10; i++) {
-		const float x0 = -0.5f + i * 0.1f, x1 = x0 + 0.1f;
-		const Rgb c = i % 2 ? kSledRim : Rgb{255, 120, 40};
-		m.quad(v(x0, 340, 0), v(x1, 340, 0), v(x1, 400, 0), v(x0, 400, 0), c);
-		m.quad(v(x1, 340, 0), v(x0, 340, 0), v(x0, 400, 0), v(x1, 400, 0), c);
-	}
-}
+void raceBanner(Mesh& m) { raceGarland(m, false); }
+void raceBannerLit(Mesh& m) { raceGarland(m, true); }
 
 // Garden gnomes (the mod's own enemies, walking and chasing as the gingerbread men do, where a level marks with
 // invisible coins named "Gnome N"): a round blue tunic, a big white beard, a round nose and a tall red pointed
@@ -1321,11 +1350,11 @@ void harnessStrap(Mesh& m)
 template <class Put>
 void sledPose(V at, float yaw, bool running, float gallop, Put put) // put(which, frame): 0 the sleigh, 1 a deer's body, 2 its front leg, 3 its hind leg, 4 neck, 5 head, 6 tail, 7 a strap
 {
-	const float kS = 0.2f, kD = 0.3f;
+	const float kS = 0.2f, kSY = 0.15f, kD = 0.3f; // (the sleigh a little squatter than wide: Mario sits low in it)
 	float m[3][4];
 	const V fwd = v(sinf(yaw), 0, cosf(yaw)), right = v(cosf(yaw), 0, -sinf(yaw));
 	at = add(at, mul(fwd, 560 * kS)); // (its seat under Mario)
-	toyFrame(m, at, yaw, 0, v(0, 0, 0), 0, v(kS, kS, kS)), put(0, m);
+	toyFrame(m, at, yaw, 0, v(0, 0, 0), 0, v(kS, kSY, kS)), put(0, m);
 	const float t = (float)gallop;
 	for (int side = -1; side <= 1; side += 2) {
 		const float ph = t + (side > 0 ? 0.6f : 0.0f);
@@ -1352,7 +1381,7 @@ void sledPose(V at, float yaw, bool running, float gallop, Put put) // put(which
 		toyFrame(m, head, yaw, -0.1f + nod, v(0, 0, 0), 0, v(kD, kD, kD)), put(5, m);
 		toyFrame(m, add(body, add(v(0, kDeerTailY * kD, 0), mul(fwd, kDeerTailZ * kD))), yaw, running ? 0.4f : 0, v(0, 0, 0), 0, v(kD, kD, kD)), put(6, m);
 		// the traces: from the sleigh's front to the deer's chest
-		const V from = add(add(at, mul(fwd, 1000 * kS)), add(mul(right, side * 60.0f), v(0, 110, 0)));
+		const V from = add(add(at, mul(fwd, 900 * kS)), add(mul(right, side * 60.0f), v(0, 80, 0)));
 		const V to = add(shoulder, v(0, -20, 0));
 		const V d = sub(to, from);
 		const float len = sqrtf(dot(d, d));
@@ -2168,7 +2197,9 @@ void workBench(Mesh& m)
 // Christmas Mountain's (two thousand units long).
 const Rgb kSleighRed = {200, 26, 40}, kSleighDark = {150, 18, 30}, kSleighGold = {236, 190, 64}, kSack = {176, 132, 86},
           kSackDark = {130, 94, 60}, kSeat = {120, 22, 40};
-static void sleighBody(Mesh& m)
+// (mini: the little race sled's: its runners curling up into the body's front rail, and its seat down on the floor, as
+// Mario sits low)
+static void sleighBody(Mesh& m, bool mini = false)
 {
 	presentBox(m, v(0, 300, -50), v(420, 140, 800), kSleighRed);       // the body, its floor inside
 	for (int sd = -1; sd <= 1; sd += 2) { // and its sides up to the rails
@@ -2183,7 +2214,10 @@ static void sleighBody(Mesh& m)
 		presentBox(m, v(sd * 425.0f, 170, -50), v(12, 14, 810), kSleighGold), presentBox(m, v(0, 170, -50 + sd * 805.0f), v(432, 14, 12), kSleighGold);
 	presentBox(m, v(0, 760, -780), v(420, 260, 90), kSleighRed);       // the seat's back, high
 	presentBox(m, v(0, 1030, -780), v(440, 20, 110), kSleighGold);
-	presentBox(m, v(0, 560, -560), v(380, 40, 160), kSeat);            // the seat, velvet
+	if (mini)
+		presentBox(m, v(0, 470, -560), v(380, 30, 160), kSeat);        // the seat, velvet, on the floor
+	else
+		presentBox(m, v(0, 560, -560), v(380, 40, 160), kSeat);        // the seat, velvet
 	// the front: rising and curling back over
 	std::vector<V> c;
 	std::vector<float> r;
@@ -2191,12 +2225,20 @@ static void sleighBody(Mesh& m)
 		c.clear(), r.clear();
 		c.push_back(v(s * 380.0f, 30, -950)), r.push_back(32);           // a runner, curling up at the front
 		c.push_back(v(s * 380.0f, 25, 200)), r.push_back(32);
-		c.push_back(v(s * 380.0f, 40, 700)), r.push_back(32);
-		c.push_back(v(s * 380.0f, 140, 1000)), r.push_back(30);
-		c.push_back(v(s * 380.0f, 340, 1080)), r.push_back(28);
-		c.push_back(v(s * 380.0f, 520, 1000)), r.push_back(26);
-		c.push_back(v(s * 380.0f, 560, 860)), r.push_back(24);
-		c.push_back(v(s * 380.0f, 470, 790)), r.push_back(22);
+		if (mini) { // up and back into the front rail
+			c.push_back(v(s * 380.0f, 35, 600)), r.push_back(32);
+			c.push_back(v(s * 380.0f, 120, 820)), r.push_back(31);
+			c.push_back(v(s * 380.0f, 300, 930)), r.push_back(30);
+			c.push_back(v(s * 380.0f, 470, 900)), r.push_back(29);
+			c.push_back(v(s * 380.0f, 530, 805)), r.push_back(28);
+		} else {
+			c.push_back(v(s * 380.0f, 40, 700)), r.push_back(32);
+			c.push_back(v(s * 380.0f, 140, 1000)), r.push_back(30);
+			c.push_back(v(s * 380.0f, 340, 1080)), r.push_back(28);
+			c.push_back(v(s * 380.0f, 520, 1000)), r.push_back(26);
+			c.push_back(v(s * 380.0f, 560, 860)), r.push_back(24);
+			c.push_back(v(s * 380.0f, 470, 790)), r.push_back(22);
+		}
 		m.tube(c, r, kSleighGold, 10);
 		for (int k = 0; k < 3; k++) // struts up to the body
 			m.cylinder(v(s * 380.0f, 30, -650 + k * 520.0f), v(s * 380.0f, 170, -650 + k * 520.0f), 22, 22, kSleighGold, 8);
@@ -2280,7 +2322,7 @@ void nozzleWrap(Mesh& m)
 // the little sleigh Mario rides in the race: Santa's, empty for him to sit in, two presents up at its front
 void sleighMini(Mesh& m)
 {
-	sleighBody(m);
+	sleighBody(m, true);
 	bigPresent(m, v(-180, 440, 450), 120, 0.3f, 0, 0);
 	bigPresent(m, v(190, 440, 480), 100, -0.5f, 0, 1);
 }
@@ -9158,7 +9200,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (!riding && sledObj && game().object_position(sledObj, &a))
 				yaw = objectYaw(sledHome) * kPi / 180;
 			if (riding || sledObj)
-				drawSled(v(a.x, a.y + (riding ? -50.0f : 0.0f), a.z), yaw, riding && p.forward_speed > 2);
+				drawSled(v(a.x, a.y, a.z), yaw, riding && p.forward_speed > 2); // (its runners on the snow: 50 lower they were under it)
 		}
 		if (riding && reindeer) {
 			if (p.forward_speed > 8 && player().set_position && game().out_of_walls) {
@@ -9192,7 +9234,7 @@ struct ChristmasAdditions : sms::Mod {
 			const float half = 450;
 			toyFrame(m, add(g.at, mul(r, half)), g.yaw), draw(gatePole, m);
 			toyFrame(m, sub(g.at, mul(r, half)), g.yaw), draw(gatePole, m);
-			toyFrame(m, g.at, g.yaw, 0, v(0, 0, 0), 0, v(half * 2, 1, 1));
+			toyFrame(m, g.at, g.yaw); // (the garland 900 wide as made)
 			draw(raceState == 1 && (int)i == nextGate ? gateLit : gateBanner, m);
 		}
 		const V pos = v(p.position.x, p.position.y, p.position.z);
@@ -11184,7 +11226,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
-		optionChoice("race_ride", "What Mario rides in the snowmobile race", {"Santa's sled and reindeer", "A snowmobile"}, 0);
+		optionChoice("race_ride", "What Mario rides in the sled race", {"Santa's sled and reindeer", "A snowmobile"}, 0);
 		optionNumber("sled_volume", "Santa's sled sound volume (percent)", 100, 0, 200, 5);
 		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 4); // (Very hard the default: Allebale)
 		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
@@ -11623,6 +11665,16 @@ int main(int argc, char** argv)
 		for (int run = 0; run < 2; run++) {
 			Obj o = {fopen((dir + (run ? "/sled_run.obj" : "/sled_stand.obj")).c_str(), "w"), 0};
 			sledPose(v(0, 0, 0), 0, run != 0, 1.3f, [&](int k, float m[3][4]) { o.add(mm[k], m); });
+			fclose(o.f);
+		}
+		for (int lit = 0; lit < 2; lit++) { // and a gate, unlit and lit
+			Mesh pole, band;
+			raceGatePole(pole), lit ? raceBannerLit(band) : raceBanner(band);
+			Obj o = {fopen((dir + (lit ? "/gate_lit.obj" : "/gate.obj")).c_str(), "w"), 0};
+			float f[3][4];
+			toyFrame(f, v(450, 0, 0), 0), o.add(pole, f);
+			toyFrame(f, v(-450, 0, 0), 0), o.add(pole, f);
+			toyFrame(f, v(0, 0, 0), 0), o.add(band, f);
 			fclose(o.f);
 		}
 		return 0;

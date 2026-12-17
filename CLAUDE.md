@@ -141,6 +141,10 @@ Next, in order:
   runners, hooves) "sounded like ass": use recordings he sends, don't synthesize. 1.12.4: setting sled_volume (percent, 100,
   0..200). The ridden Blooper is Mario's own MActor (MapObjManager's mRedGesso, drawn by Mario) sharing the Snowmobile's model
   data: set_model_scale on the object missed it; parts->hide(sledObj, "", 1) each frame hides the shared shapes.
+  1.12.5: sleighBody(m, mini): runners curl up into the front rail, the seat on the floor; the sleigh drawn kSY 0.15 high (Mario
+  sits low) at the ground (riding at p.y, not -50: the runners were under the snow). Gates Christmassy (raceGatePole: candy
+  cane, wreath, bows, star; raceGarland 900 wide, unscaled: red ribbon, gold lit at the next gate). Level 149 names episode 3
+  "The Sled Race".
 - **Releases** (Allebale, Dec 17): don't push version bumps to GitHub (the workflow releases them and it takes long).
   Commit locally, send the zip; he pushes and releases later.
 - **The snowmobile's sound and race music** (Dec 11, episode 3): while Mario rides it the Blooper's surf sounds
