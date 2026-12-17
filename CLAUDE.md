@@ -137,7 +137,7 @@ Next, in order:
   and two galloping deer (deerBare + deerFront/deerHind legs about the hips, kD 0.3) with traces; whip (sledWhip) in place of the engine
   (the reindeer grunts removed in 1.12.1, Allebale: they sounded bad). The Blooper hidden in both (set_model_scale 0.001, hide_worn).
   Sounds since 1.12.3: mod/sounds/sled.ogg (Allebale's sledding recording, his second one since 1.12.6, mono 32000, its end crossfaded into its start), played
-  in 0.30 s clips every 0.18 s (sledLoad, sledSound), volume by speed; the whip kept. The 1.12.2 sounds made in the mod (wind,
+  in 0.30 s clips every 0.18 s (sledLoad, sledSound), volume by speed. The whip removed in 1.12.7 (Allebale: high pitched, bad). The 1.12.2 sounds made in the mod (wind,
   runners, hooves) "sounded like ass": use recordings he sends, don't synthesize. 1.12.4: setting sled_volume (percent, 100,
   0..200). The ridden Blooper is Mario's own MActor (MapObjManager's mRedGesso, drawn by Mario) sharing the Snowmobile's model
   data: set_model_scale on the object missed it; parts->hide(sledObj, "", 1) each frame hides the shared shapes.

@@ -1,6 +1,6 @@
-## Christmas Additions 1.12.6
+## Christmas Additions 1.12.7
 
-- **Santa's sled**: in the sled race, Mario sits in a little Santa's sled pulled by two galloping reindeer. In place of the engine you hear the sled sliding through the snow, louder the faster it goes, and a whip cracking now and then.
+- **Santa's sled**: in the sled race, Mario sits in a little Santa's sled pulled by two galloping reindeer. In place of the engine you hear the sled sliding through the snow, louder the faster it goes.
 - **A snowmobile instead**: the setting "What Mario rides in the sled race" still gives the snowmobile with its engine.
 - **No Blooper**: the Blooper Mario rides is hidden in both, now also while he rides it.
 - **The sled**: its golden runners curl up into its front and sit on the snow, standing and while Mario rides it.
@@ -33,7 +33,7 @@ Mod API: 1.8. Needs a game with api->parts: launcher 1.4.0 builds one (the snowm
 - **Ice hockey**: its own music during a match; the referee's whistle, the buzzer, a goal horn, an organ at the start of each period, the crack of every shot and pass, and the goalie's pads. X passes when Mario has the puck (B held as a pass reaches him shoots it first time, as in NHL 94, and the elves wait at the net for his passes) and tackles when he hasn't (a soldier tackled spins round): from behind it never works, from the front at an angle or shoulder to shoulder it does, alongside shoving him toward the boards, and it plays more like NHL 94: big hits knock players flat, skating into the puck carrier steals it, a faster game with long glides, goalies leave rebounds and can be beaten by cutting across the crease, Mario's shot is aimed (a red ring on the goal shows where) and a yellow arrow shows whom he passes to, and a tie goes to sudden-death overtime. An arrow at the edge of the screen points to the puck when it's out of sight, and the goals are narrower. A setting, Ice hockey difficulty (Very easy, Easy, Normal, Hard, Very hard; Very hard to start with), makes the toy soldiers and their goalie better or worse. The toy soldiers play smarter: they pass to open team mates, skate round defenders, pick their shots, mark the elves and tackle.
 
 **The snowmobile race** (Christmas Mountain's third episode)
-- **Santa's sled or a snowmobile**: Mario rides a little Santa's sled pulled by two reindeer (the sled sliding through the snow and a whip), or a snowmobile if the setting says so. The Blooper under it is hidden.
+- **Santa's sled or a snowmobile**: Mario rides a little Santa's sled pulled by two reindeer (the sled sliding through the snow), or a snowmobile if the setting says so. The Blooper under it is hidden.
 - **Snowmobile sounds**: riding the snowmobile, Mario hears an engine that revs with his speed and snow hissing under it, a rev as he sets off and a crunch when he lands, in place of the Blooper's water sounds.
 - **Race music**: a fast Christmas tune (made with AI) plays while the race is on.
 - **Curved belts**: where two belts meet at a turn, what rides them goes round a curve.

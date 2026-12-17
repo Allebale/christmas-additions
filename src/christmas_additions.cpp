@@ -8950,7 +8950,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	// Santa's sled's sounds (Allebale, Dec 17: no engine, no reindeer voices; the sounds made here "sounded like ass"):
 	// sounds/sled.ogg (Allebale's sledding recording, looped: its end faded into its start) played in clips laid end to
-	// end as the engine's, louder the faster, and the whip cracking as Mario sets off and now and then as he goes fast
+	// end as the engine's, louder the faster
 	std::vector<int16_t> sledPcm, sledClip;
 	bool sledPcmTried = false;
 	size_t sledAt = 0;
@@ -8979,51 +8979,16 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		return !sledPcm.empty();
 	}
-	std::vector<int16_t> whipClip;
-	float whipT = 0;
-	unsigned sledSeed = 31;
-	void sledWhip()
-	{
-		if (!canClip())
-			return;
-		// a swish through the air rising, and the crack: a sharp broad snap with a short ring
-		const int n = (int)(0.42f * kSfxRate);
-		std::vector<float> f(n);
-		float lp = 0, hp = 0, hin = 0, lp2 = 0;
-		for (int i = 0; i < n; i++) {
-			sledSeed = sledSeed * 1664525u + 1013904223u;
-			const float noise = ((sledSeed >> 9) & 0xFFFF) / 32768.0f - 1.0f;
-			const float k = (float)i / n, crackAt = 0.55f;
-			float x = 0;
-			if (k < crackAt) { // the swish: band noise growing and rising
-				const float g = k / crackAt;
-				lp += (noise - lp) * (0.05f + 0.35f * g);
-				lp2 += (lp - lp2) * 0.5f;
-				x = (lp - lp2) * g * g * 1.4f;
-			} else { // the crack
-				const float c = (k - crackAt) * n / kSfxRate; // seconds since
-				hp = 0.6f * (hp + noise - hin), hin = noise;
-				x = hp * expf(-c * 55.0f) * 2.2f + noise * expf(-c * 160.0f) * 0.9f + 0.25f * sinf(c * 2 * kPi * 1800) * expf(-c * 40.0f);
-			}
-			f[i] = x * 0.55f;
-		}
-		toClip(f, whipClip, 100, 800);
-		api().audio->play_clip(&whipClip[0], n, kSfxRate, 0.9f);
-	}
 	void sledSound(const SmsPlayer& p, float dt, bool riding)
 	{
 		if (setting("race_ride", 0) == 0) {
-			sledFx -= dt, whipT -= dt;
+			sledFx -= dt;
 			if (riding && !sledRiding)
-				sledWhip(), whipT = 3.5f, sledHop = 0, sledLoud = 0;
+				sledHop = 0, sledLoud = 0;
 			sledRiding = riding;
 			if (!riding || !canClip())
 				return;
-			if (whipT <= 0 && p.forward_speed > 20) { // gee up
-				sledWhip();
-				sledSeed = sledSeed * 1664525u + 1013904223u;
-				whipT = 4.0f + ((sledSeed >> 10) % 100) / 25.0f;
-			}
+			// (no whip: Allebale, Dec 17: "a high pitched whipping sound that sounds bad")
 			// the sledding: louder the faster, quiet standing still
 			const float want = fminf(1.0f, fmaxf(0.0f, p.forward_speed / 30.0f));
 			sledLoud += (want - sledLoud) * fminf(1.0f, dt * 3.0f);
