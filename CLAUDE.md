@@ -237,6 +237,12 @@ Next, in order:
   all-episode models, nothing over them, 4 up in decorations part 8; the plain green trees (decorations 15) flecked like the
   snowy ones (part 24). Not on the rink's tree and bench (an episode model in the stage model: no corners left in episode 7).
 
+- **Wardrobes** (Dec 17, 1.14.2): invisible coins "Wardrobe", "Wardrobe ice", "Wardrobe retro" (wardrobeWood/Ice/Retro, 180 x 100
+  x 330, an api->bodies box, its doors along the coin's turn); in front (130 out, within 160, facing it) "B   Change suit", B swallowed in
+  SMS_EV_PAD_READ, the "costume" setting cycled 1 Santa, 2 elf, 3 retro 1985, 4 retro blocks, 0 own (saved). Costume 3/4 the retro looks
+  anywhere; a Retro Mario stage's look gives way once a wardrobe is used there (wardrobePicked). Level 155: main (middle gingerbread
+  house), Workshop (Santa's bedroom), Ice Cave ("ice", by the start), Super Mario Bros ("retro", by the start).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

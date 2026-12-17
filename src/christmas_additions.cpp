@@ -3512,6 +3512,84 @@ void flameClump(std::vector<SmsCorner>& out, V at, float size, float t, float se
 	}
 }
 
+// ---- The wardrobe (Allebale, Dec 17): where a level has an invisible coin "Wardrobe" ("Wardrobe ice": blue and frosted,
+// "Wardrobe retro": blocks in the 1985 game's colours), a wardrobe stands there, turned as the coin is (its doors that way);
+// B in front of it changes Mario's suit. Made in its own frame: +z its front, y up, its feet on the ground at 0; 170 wide,
+// 90 deep, 330 high.
+static void wbox(Mesh& m, V lo, V hi, Rgb col)
+{
+	const V c[8] = {v(lo.x, lo.y, lo.z), v(hi.x, lo.y, lo.z), v(hi.x, lo.y, hi.z), v(lo.x, lo.y, hi.z), v(lo.x, hi.y, lo.z), v(hi.x, hi.y, lo.z), v(hi.x, hi.y, hi.z), v(lo.x, hi.y, hi.z)};
+	m.quad(c[4], c[7], c[6], c[5], col), m.quad(c[0], c[1], c[2], c[3], col);
+	m.quad(c[3], c[2], c[6], c[7], col), m.quad(c[1], c[0], c[4], c[5], col);
+	m.quad(c[0], c[3], c[7], c[4], col), m.quad(c[2], c[1], c[5], c[6], col);
+}
+static void wardrobeShape(Mesh& m, Rgb body, Rgb dark, Rgb trim, Rgb knob, bool frost)
+{
+	m.light = norm(v(0.3f, 0.8f, 0.5f));
+	for (int sx = -1; sx <= 1; sx += 2) // its feet
+		for (int sz = -1; sz <= 1; sz += 2)
+			wbox(m, v(sx * 72.0f - 9, 0, sz * 34.0f - 9), v(sx * 72.0f + 9, 18, sz * 34.0f + 9), dark);
+	wbox(m, v(-85, 18, -45), v(85, 300, 45), body);               // the cabinet
+	wbox(m, v(-90, 18, -48), v(90, 30, 48), trim);                // its foot rail
+	wbox(m, v(-92, 296, -50), v(92, 312, 50), trim);              // the cornice
+	wbox(m, v(-98, 312, -55), v(98, 324, 55), body);
+	// its two doors: panels proud of the front, each with a raised inset, a gap down the middle, brass knobs
+	for (int s = -1; s <= 1; s += 2) {
+		const float x0 = s < 0 ? -80.0f : 2.0f, x1 = s < 0 ? -2.0f : 80.0f;
+		wbox(m, v(x0, 36, 45), v(x1, 290, 49), body);
+		wbox(m, v(x0 + 10, 60, 49), v(x1 - 10, 160, 52), dark);
+		wbox(m, v(x0 + 10, 180, 49), v(x1 - 10, 275, 52), dark);
+		wbox(m, v(x0 + 14, 64, 52), v(x1 - 14, 156, 53), body);
+		wbox(m, v(x0 + 14, 184, 52), v(x1 - 14, 271, 53), body);
+		m.sphere(v(s * 10.0f, 170, 56), 5, knob, 8, 6);
+	}
+	if (frost) { // snow on its top and icicles off its cornice
+		wbox(m, v(-96, 324, -53), v(96, 332, 53), Rgb{244, 248, 255});
+		for (int i = 0; i < 9; i++) {
+			const float x = -84 + i * 21.0f, len = 14 + 10 * (float)((i * 7) % 3);
+			m.cylinder(v(x, 296, 51), v(x, 296 - len, 51), 3.2f, 0.4f, Rgb{214, 236, 252}, 6);
+		}
+	} else { // a wreath on its right door, a sprig of holly on top
+		std::vector<V> c;
+		std::vector<float> r;
+		for (int i = 0; i <= 20; i++) {
+			const float a = 2 * kPi * i / 20;
+			c.push_back(v(41 + 17 * cosf(a), 228 + 17 * sinf(a), 55)), r.push_back(5);
+		}
+		m.tube(c, r, Rgb{30, 110, 50}, 8, false);
+		for (int i = 0; i < 6; i++) {
+			const float a = 2 * kPi * i / 6 + 0.3f;
+			m.sphere(v(41 + 17 * cosf(a), 228 + 17 * sinf(a), 59), 2.6f, Rgb{200, 24, 34}, 6, 4);
+		}
+		m.sphere(v(41, 208, 58), 4, Rgb{200, 24, 34}, 6, 4); // its bow
+		for (int i = 0; i < 3; i++)
+			ellipsoid(m, v(-8 + i * 8.0f, 330, 0), 9, 3, 5, Rgb{30, 110, 50}, 8, 5);
+		for (int i = 0; i < 3; i++)
+			m.sphere(v(-3 + i * 3.0f, 334, 2), 2.6f, Rgb{200, 24, 34}, 6, 4);
+	}
+}
+void wardrobeWood(Mesh& m) { wardrobeShape(m, Rgb{120, 58, 34}, Rgb{78, 36, 22}, Rgb{150, 82, 44}, Rgb{226, 180, 70}, false); }
+void wardrobeIce(Mesh& m) { wardrobeShape(m, Rgb{150, 205, 240}, Rgb{96, 160, 214}, Rgb{196, 230, 250}, Rgb{240, 250, 255}, true); }
+// the retro one: blocks 15 wide, as bricks in the 1985 game's colours, black seams, the doors' gap and edges dark, knobs gold
+void wardrobeRetro(Mesh& m)
+{
+	m.light = norm(v(0.3f, 0.8f, 0.5f));
+	const float s = 15;
+	voxels(m, v(-90, 0, -45), v(90, 330, 45), s, [&](V p, Rgb& c) {
+		const int i = (int)floorf((p.x + 90) / s), j = (int)floorf(p.y / s), k = (int)floorf((p.z + 45) / s);
+		const int ni = 12, nj = 22, nk = 6;
+		if (j == 0 && !((i == 0 || i == ni - 1) && (k == 0 || k == nk - 1)))
+			return false; // (its feet at the corners)
+		const bool front = k == nk - 1;
+		if (j >= nj - 2) c = Rgb{252, 152, 56};                                           // its top, lighter
+		else if (front && (i == ni / 2 - 1 || i == ni / 2) && (j == 11)) c = Rgb{248, 216, 64}; // the knobs
+		else if (front && (i == ni / 2 - 1 || i == ni / 2)) c = Rgb{40, 22, 10};            // the doors' gap
+		else if (j % 4 == 0 || (front && (i == 0 || i == ni - 1))) c = Rgb{40, 22, 10};     // the seams
+		else c = ((i + (j / 4)) % 2) ? Rgb{200, 76, 12} : Rgb{182, 64, 10};                   // the bricks
+		return true;
+	});
+}
+
 struct ChristmasAdditions : sms::Mod {
 	using sms::Mod::Mod;
 
@@ -4480,8 +4558,9 @@ struct ChristmasAdditions : sms::Mod {
 				retroMario = true, retroMarioLooks = 99, info("Mario wears the retro suit here");
 		}
 		// "retro_look": 0 his own suit's shapes in the 1985 colours (classicSuit), 1 the suit of blocks, 2 off
-		const int look = config().get_int(handle(), "retro_look", 0);
-		const bool retro = retroMario && look != 2, blocks = retro && look == 1;
+		const int look = config().get_int(handle(), "retro_look", 0), chosen = config().get_int(handle(), "costume", 1);
+		const bool stageRetro = retroMario && look != 2 && !wardrobePicked;
+		const bool retro = stageRetro || chosen >= 3, blocks = retro && (stageRetro ? look == 1 : chosen == 4);
 		if (blocks && !rCap && SMS_API_HAS(&api(), models))
 		{
 			rCap = make(retroCap);
@@ -4491,7 +4570,7 @@ struct ChristmasAdditions : sms::Mod {
 				rPiece[i] = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
 			}
 		}
-		const int costume = retro ? 3 : config().get_int(handle(), "costume", 1); // 0 none, 1 Santa, 2 an elf, 3 retro
+		const int costume = retro ? 3 : chosen; // 0 none, 1 Santa, 2 an elf, 3 retro (the setting's 3 and 4: its two looks)
 		const bool suit   = costume == 1 || costume == 2 || costume == 3, elf = costume == 2;
 		const bool xf   = config().get_int(handle(), "christmas_fludd", 1) != 0;
 		SmsObject mario = parts->player_part(SMS_PARTS_MARIO);
@@ -11425,6 +11504,121 @@ struct ChristmasAdditions : sms::Mod {
 		if (kpMsgT > 0)
 			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, kpMsg);
 	}
+	// The wardrobes (see wardrobeShape): found once a stage; Mario in front of one (within 260 of its doors, facing it) sees
+	// "B  Change suit", and B (taken from the game there) puts the next suit on him: Santa, an elf, the 1985 suit, the suit of
+	// blocks, his own clothes (the "costume" setting, saved)
+	struct Wardrobe { V at; float yaw; int look; SmsBody body; float shake; };
+	std::vector<Wardrobe> wardrobes;
+	std::vector<SmsBody> wardSpare;
+	int wardLooks = 0, wardNear = -1;
+	bool wardPress = false, wardHeldB = false, wardrobePicked = false;
+	float wardMsgT = 0;
+	char wardMsg[48] = "";
+	SmsMesh mWardrobe[3] = {};
+	double wardClock = -1;
+	void wardrobesTick(const SmsPlayer& p)
+	{
+		if (wardLooks < 60 && wardrobes.empty() && game().find_object) {
+			wardLooks++;
+			static const char* kNames[3] = {"Wardrobe", "Wardrobe ice", "Wardrobe retro"};
+			for (int look = 0; look < 3; look++) {
+				V a;
+				if (!marker(kNames[look], a))
+					continue;
+				float fl;
+				if (groundAt(v(a.x, a.y + 300, a.z), fl) && fl < a.y + 300 && fl > a.y - 400)
+					a.y = fl;
+				Wardrobe w = {a, objectYaw(a) * kPi / 180, look, 0, 0};
+				if (bodies) {
+					bool spareOk = true;
+					for (size_t i = 0; i < wardSpare.size() && spareOk; i++)
+						spareOk = bodies->hide(wardSpare[i]) != 0;
+					if (!spareOk)
+						wardSpare.clear();
+					if (!wardSpare.empty())
+						w.body = wardSpare.back(), wardSpare.pop_back();
+					else {
+						std::vector<SmsVec3> s = boxSolid(1, 1, 1);
+						w.body = bodies->create(handle(), &s[0], (int)s.size() / 3, 0x0000);
+					}
+				}
+				wardrobes.push_back(w);
+			}
+			if (!wardrobes.empty())
+				wardLooks = 99, info("%d wardrobes here", (int)wardrobes.size());
+		}
+		wardNear = -1;
+		if (wardrobes.empty())
+			return;
+		const double tnow = api().core->time();
+		const float dt = wardClock < 0 ? 0.0f : fminf(0.1f, (float)(tnow - wardClock));
+		wardClock = tnow;
+		if (wardMsgT > 0) wardMsgT -= dt;
+		static void (*const kLook[3])(Mesh&) = {wardrobeWood, wardrobeIce, wardrobeRetro};
+		for (size_t i = 0; i < wardrobes.size(); i++) {
+			Wardrobe& w = wardrobes[i];
+			if (!mWardrobe[w.look] && api().models->create)
+				mWardrobe[w.look] = make(kLook[w.look]);
+			const float c = cosf(w.yaw), s = sinf(w.yaw);
+			if (w.body && bodies) { // solid: a box 180 by 100 by 330 turned with it (boxSolid's top at its y 0)
+				const float bm[3][4] = {{c * 180, 0, s * 100, w.at.x}, {0, 330, 0, w.at.y + 330}, {-s * 180, 0, c * 100, w.at.z}};
+				bodies->place(w.body, bm);
+			}
+			// Mario in front of it, facing it
+			const V front = add(w.at, v(s * 130, 0, c * 130));
+			const float dx = p.position.x - front.x, dz = p.position.z - front.z;
+			if (dx * dx + dz * dz < 160.0f * 160.0f && fabsf(p.position.y - w.at.y) < 150 && p.on_ground) {
+				float d = atan2f(w.at.x - p.position.x, w.at.z - p.position.z) - p.yaw * kPi / 180;
+				while (d > kPi) d -= 2 * kPi;
+				while (d < -kPi) d += 2 * kPi;
+				if (fabsf(d) < 1.2f)
+					wardNear = (int)i;
+			}
+			w.shake = fmaxf(0, w.shake - dt);
+			if (!tooFar(w.at.x, w.at.z)) {
+				float m[3][4];
+				toyFrame(m, w.at, w.yaw + 0.05f * sinf((float)tnow * 40) * w.shake, 0, v(0, 0, 0), 0.03f * sinf((float)tnow * 33) * w.shake);
+				draw(mWardrobe[w.look], m);
+			}
+		}
+		if (wardPress && wardNear >= 0) {
+			static const int kOrder[5] = {1, 2, 3, 4, 0};
+			static const char* kSuit[5] = {"His own clothes", "Santa suit", "Elf suit", "Retro suit (1985)", "Retro suit of blocks"};
+			const int now = config().get_int(handle(), "costume", 1);
+			int next = 1;
+			for (int k = 0; k < 5; k++)
+				if (kOrder[k] == now)
+					next = kOrder[(k + 1) % 5];
+			if (config().set_int) {
+				config().set_int(handle(), "costume", next);
+				if (config().save)
+					config().save(handle());
+			}
+			wardrobePicked = true;
+			Wardrobe& w = wardrobes[wardNear];
+			w.shake = 0.5f;
+			snprintf(wardMsg, sizeof wardMsg, "%s", kSuit[next]), wardMsgT = 2;
+			for (int k = 0; k < 8; k++) {
+				const float a = 2 * kPi * k / 8;
+				addPuff(v(p.position.x + 70 * cosf(a), p.position.y + 40 + 25 * (k & 1), p.position.z + 70 * sinf(a)), 40);
+			}
+			sound(0x3867, w.at);
+			info("the wardrobe: %s", kSuit[next]);
+		}
+		wardPress = false;
+	}
+	void wardrobeHud()
+	{
+		if (wardrobes.empty() || !SMS_API_HAS(&api(), draw) || (wardNear < 0 && wardMsgT <= 0))
+			return;
+		const SmsDrawApi* dr = api().draw;
+		float cw = 640, ch = 480;
+		if (dr->canvas) dr->canvas(&cw, &ch);
+		if (wardMsgT > 0)
+			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, wardMsg);
+		else
+			dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, "B   Change suit");
+	}
 	void lakituHud()
 	{
 		if (lkPath.empty() || !SMS_API_HAS(&api(), draw) || (lkState != 1 && lkMsgT <= 0))
@@ -11997,6 +12191,10 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (!bodies)
 			return;
+		for (size_t i = 0; i < wardrobes.size(); i++)
+			if (wardrobes[i].body)
+				bodies->hide(wardrobes[i].body), wardSpare.push_back(wardrobes[i].body);
+		wardrobes.clear();
 		for (size_t i = 0; i < floes.size(); i++)
 			if (floes[i].body)
 				bodies->hide(floes[i].body);
@@ -12246,6 +12444,7 @@ struct ChristmasAdditions : sms::Mod {
 		firesTick(p);
 		hearthsTick(p);
 		krampusTick(p);
+		wardrobesTick(p);
 		horizonTick();
 		hazardsTick(p);
 		bricksTick(p);
@@ -12415,7 +12614,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionChoice("snowfall", "Falling snow", {"Off", "In snowy levels", "Everywhere"}, 1);
 		optionBool("rudolph", "Yoshi is Rudolph the red-nosed reindeer", true);
 		optionBool("rudolph_nose_snow", "A little snow on Rudolph's nose", false);
-		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf"}, 1);
+		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf", "Retro suit (1985 colours)", "Retro suit of blocks"}, 1);
 		optionChoice("retro_look", "Mario's retro suit where a level asks for it", {"His own suit in the 1985 colours", "A suit of blocks", "Off"}, 0);
 		optionBool("santa_beard", "A white beard with Mario's costume", false);
 		optionBool("no_moustache", "No Mario moustache", false);
@@ -12451,6 +12650,15 @@ struct ChristmasAdditions : sms::Mod {
 		// a stage left by its own way out (a stage exit): Mario starts beside the exit back to it
 		// hockey: B shoots (kept from the game: no FLUDD's, nor anything else of his, while there's a rink)
 		on<SmsEvPadRead>(SMS_EV_PAD_READ, [this](SmsEvPadRead& r) {
+			if (r.pads && wardNear >= 0) { // (in front of a wardrobe: B changes the suit)
+				const bool b = (r.pads[0].buttons & SMS_PAD_B) != 0;
+				if (b && !wardHeldB)
+					wardPress = true;
+				wardHeldB = b;
+				r.pads[0].buttons &= (uint16_t)~SMS_PAD_B;
+				return;
+			}
+			wardHeldB = false;
 			if (!r.pads || !hockeyHere || hkState != 1) // (only while a game is on: B talks before it)
 				return;
 			const uint16_t bt = r.pads[0].buttons;
@@ -12799,9 +13007,9 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
-		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(); });
+		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
 		info("loaded: Santa hats, winter clothes, snowmen, Rudolph, Santa Mario and Christmas FLUDD");
@@ -12849,6 +13057,18 @@ void frameAt(float t[3][4], V cx, V cy, V cz, V at)
 int main(int argc, char** argv)
 {
 	const std::string dir = argc > 1 ? argv[1] : ".";
+	if (argc > 2 && std::string(argv[2]) == "wardrobe") { // (the three wardrobes, for checking: not shipped)
+		Obj o = {fopen((dir + "/wardrobe.obj").c_str(), "w"), 0};
+		void (*kinds[3])(Mesh&) = {wardrobeWood, wardrobeIce, wardrobeRetro};
+		for (int i = 0; i < 3; i++) {
+			Mesh m;
+			kinds[i](m);
+			float t[3][4];
+			toyFrame(t, v(i * 260.0f - 260, 0, 0), 0), o.add(m, t);
+		}
+		fclose(o.f);
+		return 0;
+	}
 	if (argc > 2 && std::string(argv[2]) == "krampus") { // (episode 8's goat and Krampus in a few poses, for checking: not shipped)
 		Obj o = {fopen((dir + "/krampus.obj").c_str(), "w"), 0};
 		float t[3][4];

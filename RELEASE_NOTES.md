@@ -1,3 +1,8 @@
+## Christmas Additions 1.14.2
+
+- **Wardrobes**: an object named Wardrobe (Wardrobe ice: blue and frosted, Wardrobe retro: bricks in the 1985 colours) has a wardrobe standing there. Stand in front of it and press B to change Mario's suit: Santa, an elf, the retro suit in the 1985 colours, the retro suit of blocks, his own clothes. Christmas Mountain has one in every stage.
+- **Costume**: the setting "Mario's costume" also has the two retro suits, worn anywhere.
+
 ## Christmas Additions 1.14.1
 
 - **Chimney smoke**: much bigger and thicker, dark by the chimney and rising high, bending over in the wind (the castle is a factory).
