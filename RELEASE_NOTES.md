@@ -1,4 +1,4 @@
-## Christmas Additions 1.12.5
+## Christmas Additions 1.12.6
 
 - **Santa's sled**: in the sled race, Mario sits in a little Santa's sled pulled by two galloping reindeer. In place of the engine you hear the sled sliding through the snow, louder the faster it goes, and a whip cracking now and then.
 - **A snowmobile instead**: the setting "What Mario rides in the sled race" still gives the snowmobile with its engine.
