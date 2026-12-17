@@ -17,7 +17,7 @@ Next, in order:
   null_nose 0 144 56; snout tip z 63; head top 168) and drawn on jnt_head. Materials: _mat_yo_body, _head,
   _nose (the nostrils), _mouse, _eye_L/R, _foot1_R (feet; (3) is the saddle), _hand1_R.
 - **Santa Mario** and **Christmas FLUDD** (1.3.0, first try; Allebale sent mario.szs): tints by material
-  (ma_mdl1: _mat_head shirt and trousers, (2) the bib, (3)/(4) shoes, (5)/(6) gloves, (7) cap, (8) face; one
+  (ma_mdl1: _mat_head shirt and overalls (one picture: red shirt, blue overalls), (2) his other, cyan shirt (not worn; Dec 17), (3)/(4) shoes, (5)/(6) gloves, (7) cap, (8) face; one
   atlas, and a tint name matches every name holding it, so all "_mat_head" then "_mat_head(" back), a Santa hat,
   belt, sleeve and trouser fur on jnt_head, jnt_waist, jnt_arm_R2/L2, jnt_leg_R2/L2 (rest frames in the
   source), a beard option (Off). FLUDD (wg_mdl1, on jnt_G_main): _mat_G_main red, froater(2) (the pump) green,
@@ -209,6 +209,22 @@ Next, in order:
   script for it). "Toy train N" corners: a loop (corners rounded by 600 quadratic curves), sampled every 40 (trainPath,
   trainAt), its track drawn in 600 pieces (rails, sleepers; destroyed at STAGE_LOADED), an engine and 3 wagons at 480 a
   second, 235 apart (trainEngine, trainWagon<K>). Level 130 puts it round the workshop's second floor (y 1800).
+
+- **Dec 17, 1.14.0** (Allebale): the retro suit a setting "retro_look" (0 his own suit's shapes in the 1985 colours, the default:
+  src/retro_suit_skin.h, ma_mdl1's clothes and cap with their envelope weights, skinned each frame by parts->joint into
+  draw_triangles (classicSuit), coloured by the model's picture: blue overalls red, red shirt brown; 1 the blocks, redder, from the
+  same picture's colours (tools/retro: skin.js, clothes.py, vox.py); 2 off). Chimney smoke not cut by the draw distance (the castle's
+  were past it). The toy train's track: one shared straight piece model turned into place, curves their own (94 models and 37,000
+  triangles a frame had not shown in the workshop); level 153 puts the train in the workshop's episode 2 too.
+- **Episode 8, Krampus** (Dec 17, 1.14.0, level 153 "Krampus and the Yule Goat", Shine 27, the plaza before the castle):
+  markers "Yule goat", "Krampus", "Krampus perch", Shine "Krampus Shine" (y 30000). Shadow Mario is Mario's own model
+  (src/shadow_mario_skin.h, tools/retro/shadow.js + shadow_hdr.py: every shape but the cyan shirt, his skeleton and inverse binds),
+  posed by krampusPose (turns per joint, x outermost: arms let down by y, swung by x; legs forward -z, knees +z; chest lean +z),
+  shadowFrames, shadowSkin (dark blue, a sheen, glowing eyes, melting); costume models on joints (horns, fur coat and skirt with
+  chains and a bell, leg fur, tongue, birch rod, torch). The goat (goatBody/Head/Leg, straw-shaded): states 0 waiting, 1 Krampus
+  lights it, 2 rage (eye 1.1 s, charge 1900 up to 2.3 s, every third a buck with a ring 1500 out; 7 fires, FLUDD drops near one
+  put it out 0.03 a drop, killed; regrow 0.04/s), 3 it turns on Krampus, 4 he is down (sprayed 14 drops down, 26 up, or stomped:
+  3 hits with the goat's butts), 5 he melts, the Shine to Mario.
 
 ## Later (Allebale, Nov 20: "add later")
 

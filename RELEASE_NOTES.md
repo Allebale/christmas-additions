@@ -1,4 +1,9 @@
-## Christmas Additions 1.13.4
+## Christmas Additions 1.14.0
+
+- **Krampus and the Yule goat**: a level with objects named Yule goat and Krampus (and optionally Krampus perch, and a Shine named Krampus Shine) has a giant straw Yule goat, and Shadow Mario dressed as Krampus (horns, shaggy fur, chains, a birch rod and a long tongue) lurking by it. Come near and he sets the goat on fire with his torch; it thinks Mario did it and charges him and bucks, a ring going out through the ground. Put out its 7 fires with FLUDD, and it goes after Krampus: it butts him, and Mario sprays him or jumps on him while he is down. Three hits and he melts away, and the Shine comes to Mario. Christmas Mountain's new episode 8 has it.
+- **Retro suit**: a choice in the setting "Mario's retro suit where a level asks for it": his own suit in the 1985 colours (the default: his own clothes' shapes, moving as his do, red cap and overalls, brown shirt and shoes), a suit of blocks, or off. Both are redder: the overalls red as they should be, the shirt brown.
+- **Chimney smoke**: seen however far off, so the castle's chimneys smoke when you look at them from the plaza.
+- **Toy train track**: drawn on the floor all round Santa's Workshop's second floor (it was too much for the game to draw there, and did not show).
 
 - **A snowy plain to the horizon**: a level with objects named Snow horizon and Snow horizon corner (two opposite corners of its edge, at the height of its edge wall) has a white plain all round it, rising into low hills out to the horizon (not solid). Santa's Village has it.
 - **Retro suit**: in a level with an object named Retro Mario (Christmas Mountain's Super Mario Bros), Mario wears the 1985 game's colours, red with brown shoes and bare hands, his own cap, shirt, overalls and shoes made of blocks like pixels, the size of his own clothes (a pale badge on the cap's front, the brown shirt at his shoulders and under his chin). The setting "Mario wears a retro pixel suit where a level asks for it" turns it off.

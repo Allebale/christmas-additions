@@ -33,6 +33,7 @@
 #include "retro_coin_pictures.h"
 #include "retro_cap_cells.h"
 #include "retro_clothes_cells.h"
+#include "retro_suit_skin.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -2463,7 +2464,7 @@ void santaHatMario(Mesh& m) { costumeHat(m, kSanta, false); }
 // The retro suit (Super Mario Bros' Mario, where a level has an object named "Retro Mario"): made of blocks like
 // pixels, in the 1985 game's colours (a red cap and overalls, a brown shirt). `inside` says which cells of a grid
 // `step` wide over the box lo..hi are filled; only a block's faces with no block beside them are made.
-const Rgb kRetroRed = {181, 49, 32}, kRetroBrown = {107, 76, 18}, kRetroRedDark = {150, 36, 24}, kRetroBadge = {240, 176, 112};
+const Rgb kRetroRed = {222, 38, 22}, kRetroBrown = {124, 64, 22}, kRetroRedDark = {178, 28, 18}, kRetroBadge = {240, 176, 112}; // (redder than the NES's: Allebale, "too brown")
 template <class Inside>
 void voxels(Mesh& m, V lo, V hi, float step, Inside inside)
 {
@@ -3066,6 +3067,451 @@ void quad(std::vector<SmsTexCorner>& out, V a, V b, V c, V d, uint8_t r, uint8_t
 
 // ---------------------------------------------------------------- the mod
 
+// ---- Episode 8, Krampus (Allebale, Dec 17): Shadow Mario dressed as Krampus sets the Yule goat alight; it rages at Mario,
+// who puts the fire out with FLUDD while dodging it; then the goat knows who did it, and the two of them beat Krampus. ----
+#include "shadow_mario_skin.h"
+static unsigned gStrawSeed = 7;
+static float strawRand()
+{
+	gStrawSeed = gStrawSeed * 1103515245u + 12345u;
+	return ((gStrawSeed >> 8) & 0xFFFF) / 65535.0f;
+}
+// straw: each face its own shade of a straw yellow, so the goat looks bound of straw (it is not smoothed)
+static void strawShade(Mesh& m, size_t from)
+{
+	for (size_t i = from; i + 2 < m.corners.size(); i += 3) {
+		const float f = 0.8f + 0.32f * strawRand();
+		for (int k = 0; k < 3; k++) {
+			SmsCorner& c = m.corners[i + k];
+			c.r = (uint8_t)fminf(255, c.r * f), c.g = (uint8_t)fminf(255, c.g * f), c.b = (uint8_t)fminf(255, c.b * f);
+		}
+	}
+}
+const Rgb kStraw = {226, 180, 82}, kStrawDark = {176, 128, 46}, kGoatRed = {200, 22, 32};
+// The Yule goat (a giant straw goat, as Gävle's), in its own frame: +z its front, y up, its feet on the ground at 0. Its
+// body here; its neck and head (goatHead) and legs (goatLeg) are models of their own, so it can lower its head and run.
+void goatBody(Mesh& m)
+{
+	gStrawSeed = 11;
+	m.light = norm(v(0.3f, 0.9f, 0.3f));
+	ellipsoid(m, v(0, 600, 0), 220, 230, 470, kStraw, 18, 12);
+	ellipsoid(m, v(0, 620, 300), 205, 230, 210, kStraw, 16, 10);   // its chest
+	ellipsoid(m, v(0, 610, -320), 215, 220, 200, kStraw, 16, 10);  // its rump
+	m.cylinder(v(0, 700, -500), v(0, 610, -640), 46, 12, kStrawDark, 10); // its tail
+	strawShade(m, 0);
+	const size_t r0 = m.corners.size();
+	// red ribbons: round its chest and its rump, and along its back
+	for (int s = -1; s <= 1; s += 2) {
+		std::vector<V> c;
+		std::vector<float> r;
+		for (int i = 0; i <= 24; i++) {
+			const float a = 2 * kPi * i / 24;
+			c.push_back(v(232 * sinf(a), 600 + 242 * cosf(a), s * 250.0f));
+			r.push_back(14);
+		}
+		m.tube(c, r, kGoatRed, 8, false);
+	}
+	m.cylinder(v(0, 836, -420), v(0, 836, 420), 13, 13, kGoatRed, 8);
+	(void)r0;
+}
+// its neck and head, from where its neck meets its chest (0, 700, 400 in its frame), lowered by turning about x there
+void goatHead(Mesh& m)
+{
+	gStrawSeed = 23;
+	m.light = norm(v(0.3f, 0.9f, 0.3f));
+	std::vector<V> c;
+	std::vector<float> r;
+	c.push_back(v(0, -40, -60)), r.push_back(140);
+	c.push_back(v(0, 120, 60)), r.push_back(120);
+	c.push_back(v(0, 260, 170)), r.push_back(98);
+	c.push_back(v(0, 330, 230)), r.push_back(90);
+	m.tube(c, r, kStraw, 16);
+	ellipsoid(m, v(0, 340, 280), 88, 96, 150, kStraw, 16, 10);   // its head
+	m.cylinder(v(0, 320, 380), v(0, 260, 500), 74, 56, kStraw, 14); // its snout
+	m.cylinder(v(0, 250, 420), v(0, 150, 440), 30, 4, kStrawDark, 8); // its beard
+	for (int s = -1; s <= 1; s += 2) // its ears
+		m.cylinder(v(s * 70.0f, 380, 230), v(s * 175.0f, 350, 200), 34, 6, kStraw, 8);
+	strawShade(m, 0);
+	// its horns: from its brow, up and back, curling out and down behind its ears
+	for (int s = -1; s <= 1; s += 2) {
+		std::vector<V> hc;
+		std::vector<float> hr;
+		const V pts[] = {v(40, 410, 270), v(62, 500, 240), v(96, 560, 160), v(140, 560, 50), v(178, 500, -20), v(190, 420, -10), v(170, 370, 40)};
+		const int n = sizeof(pts) / sizeof(pts[0]);
+		for (int i = 0; i < n; i++)
+			hc.push_back(v(s * pts[i].x, pts[i].y, pts[i].z)), hr.push_back(34 - 26.0f * i / (n - 1));
+		const size_t h0 = m.corners.size();
+		m.tube(hc, hr, kStrawDark, 12);
+		strawShade(m, h0);
+	}
+	// red ribbons round its neck
+	for (int k = 0; k < 2; k++) {
+		const V at = k ? v(0, 210, 130) : v(0, 40, 0);
+		const float rad = k ? 108 : 138;
+		std::vector<V> rc;
+		std::vector<float> rr;
+		const V ax = norm(v(0, 0.8f, 0.6f)), u = v(1, 0, 0), w = cross(ax, u);
+		for (int i = 0; i <= 24; i++) {
+			const float a = 2 * kPi * i / 24;
+			rc.push_back(add(at, add(mul(u, rad * cosf(a)), mul(w, rad * sinf(a))))), rr.push_back(15);
+		}
+		m.tube(rc, rr, kGoatRed, 8, false);
+	}
+	// its eyes
+	for (int s = -1; s <= 1; s += 2)
+		m.sphere(v(s * 66.0f, 372, 352), 15, kCoal, 8, 6);
+}
+// a leg, from its hip (the origin) down 440 to its hoof, a red ribbon round it
+void goatLeg(Mesh& m)
+{
+	gStrawSeed = 37;
+	m.light = norm(v(0.3f, 0.9f, 0.3f));
+	std::vector<V> c;
+	std::vector<float> r;
+	c.push_back(v(0, 40, 0)), r.push_back(92);
+	c.push_back(v(0, -220, 10)), r.push_back(70);
+	c.push_back(v(0, -400, 0)), r.push_back(62);
+	m.tube(c, r, kStraw, 12);
+	strawShade(m, 0);
+	m.cylinder(v(0, -400, 0), v(0, -440, 6), 66, 70, kStrawDark, 12); // its hoof
+	std::vector<V> rc;
+	std::vector<float> rr;
+	for (int i = 0; i <= 18; i++) {
+		const float a = 2 * kPi * i / 18;
+		rc.push_back(v(78 * cosf(a), -170, 78 * sinf(a))), rr.push_back(12);
+	}
+	m.tube(rc, rr, kGoatRed, 8, false);
+}
+// Krampus's things, on Shadow Mario: each made where it goes on Mario standing at rest (his feet at 0, +z his front),
+// drawn on the joint it moves with (by that joint's frame times its inverse bind matrix)
+const Rgb kKrFur = {48, 34, 28}, kKrFurTip = {92, 70, 54}, kKrHorn = {62, 54, 48}, kKrHornRing = {96, 86, 74};
+// a tuft of shaggy fur: a thin cone from `at` along `dir`
+static void furTuft(Mesh& m, V at, V dir, float len, float wide)
+{
+	const V tip = add(at, mul(dir, len));
+	const V u = Mesh::sideOf(dir), w = cross(norm(dir), u);
+	for (int k = 0; k < 5; k++) {
+		const float a0 = 2 * kPi * k / 5, a1 = 2 * kPi * (k + 1) / 5;
+		const V p0 = add(at, add(mul(u, wide * cosf(a0)), mul(w, wide * sinf(a0)))), p1 = add(at, add(mul(u, wide * cosf(a1)), mul(w, wide * sinf(a1))));
+		m.tri(p0, p1, tip, k & 1 ? kKrFurTip : kKrFur);
+	}
+}
+// shaggy fur round an upright oval (rx across, rz front to back) from y0 to y1, its tufts hanging out and down
+static void furRing(Mesh& m, float cx, float cz, float rx, float rz, float y0, float y1, int around, int rows, float len, float flare)
+{
+	for (int j = 0; j < rows; j++) {
+		const float y = y0 + (y1 - y0) * (j + 0.5f) / rows, t = (float)j / fmaxf(1, rows - 1);
+		for (int i = 0; i < around; i++) {
+			const float a = 2 * kPi * (i + 0.5f * (j & 1)) / around;
+			const float grow = 1 + flare * (1 - t);
+			const V at = v(cx + rx * grow * sinf(a), y, cz + rz * grow * cosf(a));
+			const V out = norm(v(sinf(a), -1.4f, cosf(a)));
+			furTuft(m, at, out, len * (0.8f + 0.4f * strawRand()), len * 0.32f);
+		}
+	}
+}
+// his horns: big curled goat's horns out of the sides of his cap, ringed
+void krampusHorns(Mesh& m)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	for (int s = -1; s <= 1; s += 2) {
+		const V pts[] = {v(16, 140, -2), v(26, 156, -4), v(38, 170, -10), v(52, 178, -22), v(64, 172, -36), v(68, 158, -44), v(62, 146, -40), v(55, 142, -30)};
+		const int n = sizeof(pts) / sizeof(pts[0]);
+		for (int i = 0; i + 1 < n; i++) {
+			std::vector<V> c(2);
+			std::vector<float> r(2);
+			c[0] = v(s * pts[i].x, pts[i].y, pts[i].z), c[1] = v(s * pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
+			r[0] = 8.5f - 7.0f * i / (n - 1), r[1] = 8.5f - 7.0f * (i + 1) / (n - 1);
+			m.tube(c, r, i & 1 ? kKrHornRing : kKrHorn, 10);
+		}
+	}
+}
+// his coat: shaggy black fur round his chest and shoulders
+void krampusCoat(Mesh& m)
+{
+	gStrawSeed = 51;
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	ellipsoid(m, v(0, 80, -2), 31, 28, 27, kKrFur, 14, 10);
+	furRing(m, 0, -2, 30, 27, 58, 104, 16, 5, 15, 0.15f);
+	for (int s = -1; s <= 1; s += 2) // over his shoulders
+		furRing(m, s * 30.0f, -2, 9, 12, 96, 108, 7, 2, 12, 0);
+}
+// his waist and hips: a shaggy skirt of fur, chains round it and down his side with a bell on them
+void krampusSkirt(Mesh& m)
+{
+	gStrawSeed = 57;
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	furRing(m, 0, -2, 31, 27, 34, 62, 18, 4, 17, 0.25f);
+	const Rgb steel = {150, 150, 158}, dark = {96, 96, 104}, brass = {210, 170, 60};
+	auto link = [&](V c, V along, V up, Rgb col) {
+		std::vector<V> lc;
+		std::vector<float> lr;
+		for (int i = 0; i <= 8; i++) {
+			const float a = 2 * kPi * i / 8;
+			lc.push_back(add(c, add(mul(along, 4.5f * cosf(a)), mul(up, 2.8f * sinf(a))))), lr.push_back(1.1f);
+		}
+		m.tube(lc, lr, col, 6, false);
+	};
+	for (int i = 0; i < 26; i++) { // round his waist
+		const float a = 2 * kPi * i / 26;
+		const V c = v(38 * sinf(a), 56, -2 + 34 * cosf(a)), along = v(cosf(a), 0, -sinf(a));
+		link(c, along, i & 1 ? v(0, 1, 0) : v(sinf(a), 0, cosf(a)), i & 1 ? steel : dark);
+	}
+	for (int i = 0; i < 7; i++) // down his left side
+		link(v(37, 52 - i * 6.0f, 6), v(0, -1, 0), i & 1 ? v(1, 0, 0) : v(0, 0, 1), i & 1 ? steel : dark);
+	m.cylinder(v(37, 10, 6), v(37, 2, 6), 3, 7, brass, 10); // the bell
+	m.sphere(v(37, 1, 6), 2, dark, 6, 4);
+}
+// fur on his legs (goat's legs): on his thigh (`lower` 0) or his shin (1), his right (`side` -1) or left (1)
+template <int side, int lower>
+void krampusLegFur(Mesh& m)
+{
+	gStrawSeed = 61 + side * 3 + lower;
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	const float x = side * 11.5f;
+	if (lower)
+		furRing(m, x, -3, 9, 9, 11, 27, 9, 3, 10, 0.1f);
+	else
+		furRing(m, x, -3, 10, 10, 26, 42, 9, 3, 11, 0.1f);
+}
+template void krampusLegFur<-1, 0>(Mesh&);
+template void krampusLegFur<1, 0>(Mesh&);
+template void krampusLegFur<-1, 1>(Mesh&);
+template void krampusLegFur<1, 1>(Mesh&);
+// his long red tongue, hanging out of his mouth
+void krampusTongue(Mesh& m)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	std::vector<V> c;
+	std::vector<float> r;
+	const V pts[] = {v(0, 104, 24), v(0, 100, 33), v(1, 92, 39), v(2, 82, 40), v(0, 72, 37), v(-2, 65, 33)};
+	const float rr[] = {4.5f, 4.8f, 4.6f, 4.2f, 3.6f, 2.4f};
+	for (int i = 0; i < 6; i++)
+		c.push_back(pts[i]), r.push_back(rr[i]);
+	m.tube(c, r, Rgb{204, 40, 56}, 10);
+}
+// a birch rod in his right hand (at rest his hand is out at x -41, 80 high): a bundle of twigs tied with red
+void krampusSwitch(Mesh& m)
+{
+	gStrawSeed = 71;
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	const V hand = v(-44, 80, -2);
+	for (int i = 0; i < 8; i++) {
+		const float a = 2 * kPi * i / 8, spread = 1.5f + 5.5f * strawRand();
+		const V end = add(hand, v(-70 - 10 * strawRand(), spread * sinf(a), spread * cosf(a)));
+		m.cylinder(add(hand, v(10, 1.6f * sinf(a), 1.6f * cosf(a))), end, 1.3f, 0.5f, i & 1 ? Rgb{110, 72, 40} : Rgb{86, 56, 32}, 5);
+	}
+	m.cylinder(v(-50, 80, -2), v(-55, 80, -2), 4.2f, 4.2f, kGoatRed, 10);
+}
+// a torch in his left hand (at rest out at x 41): a stick, its head wrapped in rags (the fire is drawn on its tip)
+void krampusTorch(Mesh& m)
+{
+	m.light = norm(v(0.2f, 0.9f, 0.4f));
+	m.cylinder(v(36, 80, -2), v(96, 80, -2), 2.4f, 2.8f, Rgb{96, 62, 34}, 8);
+	ellipsoid(m, v(98, 80, -2), 7, 6, 6, Rgb{70, 50, 40}, 10, 6);
+}
+const V kTorchTip = {104, 80, -2}; // (where its fire burns, at rest)
+// Shadow Mario's skeleton posed: each joint turned by its rest turn (Rz Ry Rx) and then by the pose's own (x outermost,
+// then y, then z: an arm let down by y swings forward and back by x), placed by `root`; his lower foot set on root's
+// ground. W: each joint's frame in the world; S: each joint's skin frame (W times its inverse bind matrix), which takes
+// a point of him at rest to where it is now.
+struct ShPose {
+	float a[kShJointCount][3];
+	ShPose() { memset(a, 0, sizeof a); }
+};
+static int shJoint(const char* name)
+{
+	for (int j = 0; j < kShJointCount; j++)
+		if (!strcmp(kShJoints[j].name, name))
+			return j;
+	return 0;
+}
+static void mul34(const float A[3][4], const float B[3][4], float out[3][4])
+{
+	float o[3][4];
+	for (int r = 0; r < 3; r++)
+		for (int c = 0; c < 4; c++)
+			o[r][c] = A[r][0] * B[0][c] + A[r][1] * B[1][c] + A[r][2] * B[2][c] + (c == 3 ? A[r][3] : 0.0f);
+	memcpy(out, o, sizeof o);
+}
+static void rot3(float x, float y, float z, bool restOrder, float R[3][3])
+{
+	const float cx = cosf(x), sx = sinf(x), cy = cosf(y), sy = sinf(y), cz = cosf(z), sz = sinf(z);
+	const float X[3][3] = {{1, 0, 0}, {0, cx, -sx}, {0, sx, cx}}, Y[3][3] = {{cy, 0, sy}, {0, 1, 0}, {-sy, 0, cy}}, Z[3][3] = {{cz, -sz, 0}, {sz, cz, 0}, {0, 0, 1}};
+	const float (*a)[3] = restOrder ? Z : X, (*b)[3] = Y, (*c)[3] = restOrder ? X : Z;
+	float T[3][3];
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			T[i][j] = b[i][0] * c[0][j] + b[i][1] * c[1][j] + b[i][2] * c[2][j];
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			R[i][j] = a[i][0] * T[0][j] + a[i][1] * T[1][j] + a[i][2] * T[2][j];
+}
+void shadowFrames(const float root[3][4], const ShPose& pose, float W[kShJointCount][3][4], float S[kShJointCount][3][4])
+{
+	for (int j = 0; j < kShJointCount; j++) {
+		const ShJoint& J = kShJoints[j];
+		float A[3][3], B[3][3], L[3][4];
+		rot3(J.r[0], J.r[1], J.r[2], true, A);
+		rot3(pose.a[j][0], pose.a[j][1], pose.a[j][2], false, B);
+		for (int r = 0; r < 3; r++) {
+			for (int c = 0; c < 3; c++)
+				L[r][c] = A[r][0] * B[0][c] + A[r][1] * B[1][c] + A[r][2] * B[2][c];
+			L[r][3] = J.t[r];
+		}
+		if (J.parent >= 0)
+			mul34(W[J.parent], L, W[j]);
+		else
+			memcpy(W[j], L, sizeof L);
+	}
+	// his lower foot on the ground (at rest his feet's joints are 9 up)
+	static const int fl = shJoint("jnt_foot_L"), fr = shJoint("jnt_foot_R");
+	const float lift = 9.0f - fminf(W[fl][1][3], W[fr][1][3]);
+	for (int j = 0; j < kShJointCount; j++) {
+		W[j][1][3] += lift;
+		mul34(root, W[j], W[j]);
+		mul34(W[j], kShJoints[j].inv, S[j]);
+	}
+}
+static V through34(const float M[3][4], V p)
+{
+	return v(M[0][0] * p.x + M[0][1] * p.y + M[0][2] * p.z + M[0][3], M[1][0] * p.x + M[1][1] * p.y + M[1][2] * p.z + M[1][3],
+	         M[2][0] * p.x + M[2][1] * p.y + M[2][2] * p.z + M[2][3]);
+}
+// his body's triangles where the pose puts them: Shadow Mario's dark blue, a slow sheen running up him as over his goo,
+// his eyes glowing; `melt` 0..1 sinks him into a puddle (beaten)
+void shadowSkin(const float S[kShJointCount][3][4], std::vector<SmsCorner>& out, float t, float melt, V base)
+{
+	const int nc = (int)(sizeof(kShCorners) / sizeof(kShCorners[0])), nt = (int)(sizeof(kShTris) / sizeof(kShTris[0]));
+	static std::vector<V> P, N;
+	P.resize(nc), N.resize(nc);
+	for (int i = 0; i < nc; i++) {
+		const ShCorner& k = kShCorners[i];
+		V p = v(0, 0, 0), n = v(0, 0, 0);
+		for (int b = 0; b < 3; b++) {
+			const float w = k.w[b];
+			if (w <= 0)
+				continue;
+			const float (&m)[3][4] = S[k.j[b]];
+			p = add(p, mul(through34(m, v(k.p[0], k.p[1], k.p[2])), w));
+			n = add(n, mul(v(m[0][0] * k.n[0] + m[0][1] * k.n[1] + m[0][2] * k.n[2], m[1][0] * k.n[0] + m[1][1] * k.n[1] + m[1][2] * k.n[2],
+			                 m[2][0] * k.n[0] + m[2][1] * k.n[1] + m[2][2] * k.n[2]), w));
+		}
+		if (melt > 0) { // sinking and spreading into a puddle
+			const float h = p.y - base.y, keep = 1 - melt;
+			p = v(base.x + (p.x - base.x) * (1 + 1.6f * melt), base.y + h * keep * keep, base.z + (p.z - base.z) * (1 + 1.6f * melt));
+		}
+		P[i] = p, N[i] = norm(n);
+	}
+	static const V light = norm(v(0.3f, 0.9f, 0.35f));
+	static const Rgb kPart[5] = {{34, 46, 124}, {54, 72, 164}, {42, 56, 142}, {14, 12, 42}, {255, 200, 90}};
+	const size_t at = out.size();
+	out.resize(at + nt * 3);
+	for (int tr = 0; tr < nt; tr++)
+		for (int c = 0; c < 3; c++) {
+			const int i = kShTris[tr][c];
+			const int part = kShCorners[i].part;
+			const Rgb col = kPart[part];
+			float sh = 1;
+			if (part != 4) {
+				const float lit = dot(N[i], light);
+				sh = 0.5f + 0.5f * (lit > 0 ? lit : 0.0f);
+				sh *= 0.9f + 0.18f * sinf((P[i].y - base.y) * 0.09f - t * 3.2f); // (his goo's sheen, running up him)
+			}
+			SmsCorner& o = out[at + tr * 3 + c];
+			o.x = P[i].x, o.y = P[i].y, o.z = P[i].z;
+			o.r = (uint8_t)fminf(255, col.r * sh), o.g = (uint8_t)fminf(255, col.g * sh), o.b = (uint8_t)fminf(255, col.b * sh), o.a = 255;
+		}
+}
+// Krampus's poses: 0 lurking (crouched, swaying), 1 sneaking (crouched, creeping), 2 running, 3 laughing (arms up, head
+// back), 4 holding his torch out to the goat, 5 lying limp (beaten down: his root turned over), 6 staggering, dizzy;
+// `ph` his gait's phase
+void krampusPose(int anim, float t, float ph, ShPose& p)
+{
+	static const int armR1 = shJoint("jnt_arm_R1"), armL1 = shJoint("jnt_arm_L1"), armR2 = shJoint("jnt_arm_R2"), armL2 = shJoint("jnt_arm_L2"),
+	                 legR1 = shJoint("jnt_leg_R1"), legL1 = shJoint("jnt_leg_L1"), legR2 = shJoint("jnt_leg_R2"), legL2 = shJoint("jnt_leg_L2"),
+	                 chest = shJoint("jnt_chest"), head = shJoint("jnt_head");
+	p = ShPose();
+	p.a[armR1][1] = -1.25f, p.a[armL1][1] = 1.25f; // arms down by his sides
+	p.a[armR2][2] = -0.35f, p.a[armL2][2] = 0.35f;
+	const float s = sinf(ph), c = cosf(ph);
+	switch (anim) {
+	case 0: // lurking: crouched, swaying, the rod twitching
+		p.a[legR1][2] = p.a[legL1][2] = -0.55f, p.a[legR2][2] = p.a[legL2][2] = 1.0f;
+		p.a[chest][2] = 0.45f + 0.05f * sinf(t * 1.7f), p.a[chest][1] = 0.12f * sinf(t * 0.9f);
+		p.a[armR1][0] = 0.5f + 0.15f * sinf(t * 3.1f);
+		p.a[head][1] = 0.4f * sinf(t * 0.6f);
+		break;
+	case 1: // sneaking: crouched, long slow steps
+		p.a[legR1][2] = -0.5f + 0.45f * s, p.a[legL1][2] = -0.5f - 0.45f * s;
+		p.a[legR2][2] = 1.0f + 0.3f * fmaxf(0, c), p.a[legL2][2] = 1.0f + 0.3f * fmaxf(0, -c);
+		p.a[chest][2] = 0.5f, p.a[armR1][0] = 0.3f - 0.3f * s, p.a[armL1][0] = 0.3f - 0.3f * s;
+		break;
+	case 2: // running
+		p.a[legR1][2] = 0.8f * s, p.a[legL1][2] = -0.8f * s;
+		p.a[legR2][2] = 0.4f + 0.8f * fmaxf(0, -c), p.a[legL2][2] = 0.4f + 0.8f * fmaxf(0, c);
+		p.a[chest][2] = 0.3f, p.a[armR1][0] = -0.7f * s, p.a[armL1][0] = -0.7f * s;
+		p.a[armR2][2] = -0.9f, p.a[armL2][2] = 0.9f;
+		break;
+	case 3: // laughing: arms up, shaking, his head thrown back
+		p.a[armR1][1] = 0.7f + 0.15f * sinf(t * 14), p.a[armL1][1] = -0.7f - 0.15f * sinf(t * 14 + 1);
+		p.a[armR2][2] = -0.6f, p.a[armL2][2] = 0.6f;
+		p.a[chest][2] = -0.25f + 0.06f * sinf(t * 12), p.a[head][2] = -0.35f;
+		p.a[legR1][2] = p.a[legL1][2] = -0.15f, p.a[legR2][2] = p.a[legL2][2] = 0.3f;
+		break;
+	case 4: // his torch held out in front of him
+		p.a[armL1][1] = 0, p.a[armL1][2] = -1.35f, p.a[armL2][2] = 0;
+		p.a[chest][2] = 0.2f, p.a[legR1][2] = -0.35f, p.a[legL1][2] = 0.2f, p.a[legR2][2] = 0.5f;
+		break;
+	case 5: // lying limp
+		p.a[armR1][1] = -0.6f, p.a[armL1][1] = 0.6f, p.a[legR1][2] = -0.25f, p.a[legL1][2] = 0.15f, p.a[head][1] = 0.6f;
+		break;
+	case 6: // staggering about, dizzy
+		p.a[legR1][2] = 0.4f * s, p.a[legL1][2] = -0.4f * s, p.a[legR2][2] = 0.3f, p.a[legL2][2] = 0.3f;
+		p.a[chest][1] = 0.3f * sinf(t * 2.3f), p.a[chest][2] = 0.15f, p.a[head][1] = 0.5f * sinf(t * 3.1f), p.a[head][2] = 0.2f * sinf(t * 2.2f);
+		p.a[armR1][1] = -0.6f + 0.3f * s, p.a[armL1][1] = 0.6f + 0.3f * s;
+		break;
+	}
+}
+// fire on the goat: a clump of flame tongues rising from `at`, `size` high, flickering
+void flameClump(std::vector<SmsCorner>& out, V at, float size, float t, float seed)
+{
+	auto tri = [&](V a, V b, V c, Rgb ca, Rgb cb, Rgb cc) {
+		const V p[3] = {a, b, c};
+		const Rgb q[3] = {ca, cb, cc};
+		for (int i = 0; i < 3; i++) {
+			SmsCorner k;
+			k.x = p[i].x, k.y = p[i].y, k.z = p[i].z, k.r = q[i].r, k.g = q[i].g, k.b = q[i].b, k.a = 255;
+			out.push_back(k);
+		}
+	};
+	for (int layer = 0; layer < 2; layer++) {
+		const float sc = layer ? 0.55f : 1.0f;
+		const Rgb base = layer ? Rgb{255, 240, 140} : Rgb{255, 150, 30}, tip = layer ? Rgb{255, 200, 60} : Rgb{220, 40, 10};
+		for (int k = 0; k < 6; k++) {
+			const float ph = k * 2.39f + layer * 0.7f + seed * 5.1f, a = ph * 1.7f;
+			const float r = size * 0.28f * (0.3f + 0.7f * fmodf(ph * 0.618f, 1.0f));
+			const V c0 = add(at, v(r * cosf(a), 0, r * sinf(a)));
+			const float hgt = sc * size * (0.75f + 0.25f * sinf(t * 7.1f + ph) * sinf(t * 3.3f + ph * 1.7f) + 0.15f * sinf(t * 11 + ph * 2.3f));
+			const float wid = sc * size * 0.16f;
+			const V tp = add(c0, v(size * 0.1f * sinf(t * 4 + ph), hgt, size * 0.06f * sinf(t * 3 + ph * 0.5f)));
+			const V q[4] = {add(c0, v(-wid, 0, 0)), add(c0, v(0, 0, wid)), add(c0, v(wid, 0, 0)), add(c0, v(0, 0, -wid))};
+			for (int e = 0; e < 4; e++) {
+				tri(q[e], q[(e + 1) % 4], tp, base, base, tip);
+				tri(q[(e + 1) % 4], q[e], tp, base, base, tip);
+			}
+		}
+	}
+	for (int k = 0; k < 4; k++) { // sparks
+		const float life = fmodf(t * 0.8f + k * 0.29f + seed, 1.0f);
+		const V s0 = add(at, v(size * 0.3f * sinf(k * 2.1f + t), size * (0.3f + 1.6f * life), size * 0.3f * cosf(k * 1.3f + t)));
+		const Rgb sp = {255, (uint8_t)(220 - 120 * life), (uint8_t)(80 - 60 * life)};
+		const float z = size * 0.03f;
+		tri(add(s0, v(-z, 0, 0)), add(s0, v(z, 0, 0)), add(s0, v(0, z * 2, 0)), sp, sp, sp);
+		tri(add(s0, v(z, 0, 0)), add(s0, v(-z, 0, 0)), add(s0, v(0, z * 2, 0)), sp, sp, sp);
+	}
+}
+
 struct ChristmasAdditions : sms::Mod {
 	using sms::Mod::Mod;
 
@@ -3237,9 +3683,8 @@ struct ChristmasAdditions : sms::Mod {
 		const int kPuffs = 14;
 		const float life = 6.0f, rise = 1900;
 		for (size_t i = 0; i < chimneys.size(); i++) {
-			const V& b = chimneys[i];
-			if (tooFar(b.x, b.z))
-				continue;
+			const V& b = chimneys[i]; // (drawn however far: the castle's are 8,000 to 15,000 from in front of it, past the
+			                         // draw distance, and its smoke was never seen; Allebale, Dec 17. A few quads each.)
 			for (int k = 0; k < kPuffs; k++) { // each puff on its own clock, spread evenly round its life
 				float t = fmodf(now / life + (float)k / kPuffs + i * 0.37f, 1.0f);
 				const float wob = sinf(now * 0.7f + k * 1.9f + i) * 40 * t;
@@ -3900,6 +4345,65 @@ struct ChristmasAdditions : sms::Mod {
 			draw(mesh, m);
 	}
 
+	// The classic retro suit (Allebale, Dec 17: the default): his own shirt, trousers, bib, shoes and cap as the
+	// game's model has them (retro_suit_skin.h), posed each frame as his own are (each corner moved with the joints
+	// it hangs on, by their weights), drawn in the 1985 colours: red cap and overalls, a brown shirt and shoes.
+	// False when one of his joints is not there (his own clothes are shown then).
+	bool skinOk = true;
+	bool classicSuit(SmsObject mario)
+	{
+		if (!SMS_API_HAS(&api(), models) || !api().models->draw_triangles)
+			return skinOk = false;
+		float S[kSkinJoints][3][4];
+		for (int j = 0; j < kSkinJoints; j++) {
+			float M[3][4];
+			if (!parts->joint(mario, kSkinJointName[j], M))
+				return false;
+			const float (&I)[3][4] = kSkinRest[j];
+			for (int r = 0; r < 3; r++)
+				for (int c = 0; c < 4; c++)
+					S[j][r][c] = M[r][0] * I[0][c] + M[r][1] * I[1][c] + M[r][2] * I[2][c] + (c == 3 ? M[r][3] : 0.0f);
+		}
+		const int nc = (int)(sizeof(kSkinCorners) / sizeof(kSkinCorners[0])), nt = (int)(sizeof(kSkinTris) / sizeof(kSkinTris[0]));
+		static std::vector<V> P, N;
+		static std::vector<SmsCorner> out;
+		P.resize(nc), N.resize(nc), out.resize(nt * 3);
+		for (int i = 0; i < nc; i++) {
+			const SkinCorner& k = kSkinCorners[i];
+			V p = v(0, 0, 0), n = v(0, 0, 0);
+			for (int b = 0; b < 3; b++) {
+				const float w = k.w[b];
+				if (w <= 0)
+					continue;
+				const float (&m)[3][4] = S[k.j[b]];
+				p = add(p, mul(v(m[0][0] * k.p[0] + m[0][1] * k.p[1] + m[0][2] * k.p[2] + m[0][3],
+				                 m[1][0] * k.p[0] + m[1][1] * k.p[1] + m[1][2] * k.p[2] + m[1][3],
+				                 m[2][0] * k.p[0] + m[2][1] * k.p[1] + m[2][2] * k.p[2] + m[2][3]), w));
+				n = add(n, mul(v(m[0][0] * k.n[0] + m[0][1] * k.n[1] + m[0][2] * k.n[2],
+				                 m[1][0] * k.n[0] + m[1][1] * k.n[1] + m[1][2] * k.n[2],
+				                 m[2][0] * k.n[0] + m[2][1] * k.n[1] + m[2][2] * k.n[2]), w));
+			}
+			P[i] = p, N[i] = norm(n);
+		}
+		static const V light = norm(v(0.3f, 0.9f, 0.35f));
+		for (int t = 0; t < nt; t++) {
+			for (int c = 0; c < 3; c++) {
+				const int i = kSkinTris[t][c];
+				const unsigned char* col = kSkinCorners[i].c;
+				const float lit = dot(N[i], light), sh = 0.55f + 0.45f * (lit > 0 ? lit : 0.0f);
+				SmsCorner& o = out[t * 3 + c];
+				o.x = P[i].x, o.y = P[i].y, o.z = P[i].z;
+				o.r = (uint8_t)(col[0] * sh), o.g = (uint8_t)(col[1] * sh), o.b = (uint8_t)(col[2] * sh), o.a = 255;
+			}
+		}
+		if (firstPerson()) // his cap left out: it would be in the way of the eyes
+			for (int t = 0; t < nt; t++)
+				if (kSkinTris[t][3])
+					out[t * 3 + 1] = out[t * 3 + 2] = out[t * 3];
+		api().models->draw_triangles(&out[0], nt * 3);
+		return true;
+	}
+
 	// his own moustache folded away (gone) or put back
 	void shaveMoustache(SmsObject mario, bool gone)
 	{
@@ -3935,8 +4439,10 @@ struct ChristmasAdditions : sms::Mod {
 			if (game().find_object("Retro Mario"))
 				retroMario = true, retroMarioLooks = 99, info("Mario wears the retro suit here");
 		}
-		const bool retro = retroMario && config().get_int(handle(), "retro_suit", 1) != 0;
-		if (retro && !rCap && SMS_API_HAS(&api(), models))
+		// "retro_look": 0 his own suit's shapes in the 1985 colours (classicSuit), 1 the suit of blocks, 2 off
+		const int look = config().get_int(handle(), "retro_look", 0);
+		const bool retro = retroMario && look != 2, blocks = retro && look == 1;
+		if (blocks && !rCap && SMS_API_HAS(&api(), models))
 		{
 			rCap = make(retroCap);
 			for (size_t i = 0; i < sizeof(kRetroPieces) / sizeof(kRetroPieces[0]); i++) {
@@ -3964,7 +4470,7 @@ struct ChristmasAdditions : sms::Mod {
 			}
 			// the retro suit's blocks in place of his own shirt, trousers, bib and shoes: those left out (all "_mat_head"
 			// parts, then his gloves and face back; his cap stays out under the retro cap)
-			const bool blockClothes = costume == 3 && rPiece[0];
+			const bool blockClothes = costume == 3 && (blocks ? rPiece[0] != 0 : skinOk);
 			if (blockClothes != clothesHidden && partsHave(offsetof(SmsPartsApi, hide) + sizeof(void*))) {
 				if (blockClothes) {
 					parts->hide(mario, "_mat_head", 1);
@@ -4013,7 +4519,9 @@ struct ChristmasAdditions : sms::Mod {
 		// with his moustache gone (and his model the game's own), a mouth where it was
 		if (mario && tacheGone && !tacheLeft && !firstPerson())
 			drawOn(mario, kFaceJoint, sMouth);
-		if (mario && costume == 3) {
+		if (mario && costume == 3 && !blocks)
+			skinOk = classicSuit(mario);
+		else if (mario && costume == 3) {
 			if (!firstPerson())
 				drawOn(mario, kFaceJoint, rCap);
 			for (size_t i = 0; i < sizeof(kRetroPieces) / sizeof(kRetroPieces[0]); i++)
@@ -7180,7 +7688,9 @@ struct ChristmasAdditions : sms::Mod {
 	struct TrainPiece {
 		SmsMesh mesh;
 		V at;
+		float yaw;
 	};
+	SmsMesh mTrackStraight = 0; // (kept: the same for every track)
 	std::vector<TrainPiece> trainTrack;
 	int trainLooks = 0;
 	double trainClock = -1;
@@ -7243,34 +7753,57 @@ struct ChristmasAdditions : sms::Mod {
 			const V d = sub(trainPath[i], trainPath[i - 1]);
 			trainAt.push_back(trainAt.back() + sqrtf(d.x * d.x + d.z * d.z));
 		}
-		// the track, in pieces of 600 (each drawn where it is): two rails on sleepers
+		// the track, in pieces of 600: two rails on sleepers. Its straight pieces are all one model, turned and set down
+		// where each is (a rail a long box); only the curves round its corners are models of their own (Allebale, Dec 17:
+		// the track was not seen: a model for each piece, in pieces of 20, was 94 models and 37,000 triangles a frame,
+		// past what the game draws of the mods' in Santa's Workshop)
 		const Rgb rail = {150, 150, 160}, sleeper = {120, 78, 44};
 		const float total = trainAt.back();
-		for (float s0 = 0; s0 < total; s0 += 600) {
-			Mesh m;
-			V dir;
-			const V mid = trainPoint(s0 + 300, &dir);
-			for (float s = s0; s < fminf(total, s0 + 600); s += 20) {
-				V d0, d1;
-				const V a = trainPoint(s, &d0), b = trainPoint(fminf(s + 20, total), &d1);
-				const V sa = v(d0.z, 0, -d0.x), sb = v(d1.z, 0, -d1.x); // (across)
-				for (int sgn = -1; sgn <= 1; sgn += 2) {
-					const V a0 = sub(add(a, mul(sa, sgn * 50.0f - 5)), mid), a1 = sub(add(a, mul(sa, sgn * 50.0f + 5)), mid);
-					const V b0 = sub(add(b, mul(sb, sgn * 50.0f - 5)), mid), b1 = sub(add(b, mul(sb, sgn * 50.0f + 5)), mid);
-					const V up = v(0, 14, 0);
-					m.quad(add(a0, up), add(b0, up), add(b1, up), add(a1, up), rail);
-					m.quad(a0, b0, add(b0, up), add(a0, up), rail);
-					m.quad(add(a1, up), add(b1, up), b1, a1, rail);
-				}
-				if (fmodf(s, 80) < 20) { // a sleeper
-					const V c = sub(a, mid), f = mul(d0, 16.0f), side = mul(sa, 75.0f), up = v(0, 6, 0);
-					const V p0 = sub(sub(c, side), f), p1 = add(sub(c, side), f), p2 = add(add(c, side), f), p3 = sub(add(c, side), f);
-					m.quad(add(p0, up), add(p1, up), add(p2, up), add(p3, up), sleeper);
-					m.quad(p0, add(p0, up), add(p3, up), p3, sleeper);
-					m.quad(p2, add(p2, up), add(p1, up), p1, sleeper);
-				}
+		auto sleeperAt = [&](Mesh& m, V c, V d0, V sa) {
+			const V f = mul(d0, 16.0f), side = mul(sa, 75.0f), up = v(0, 6, 0);
+			const V p0 = sub(sub(c, side), f), p1 = add(sub(c, side), f), p2 = add(add(c, side), f), p3 = sub(add(c, side), f);
+			m.quad(add(p0, up), add(p1, up), add(p2, up), add(p3, up), sleeper);
+			m.quad(p0, add(p0, up), add(p3, up), p3, sleeper);
+			m.quad(p2, add(p2, up), add(p1, up), p1, sleeper);
+		};
+		auto railBetween = [&](Mesh& m, V a, V b, V sa, V sb) {
+			for (int sgn = -1; sgn <= 1; sgn += 2) {
+				const V a0 = add(a, mul(sa, sgn * 50.0f - 5)), a1 = add(a, mul(sa, sgn * 50.0f + 5));
+				const V b0 = add(b, mul(sb, sgn * 50.0f - 5)), b1 = add(b, mul(sb, sgn * 50.0f + 5));
+				const V up = v(0, 14, 0);
+				m.quad(add(a0, up), add(b0, up), add(b1, up), add(a1, up), rail);
+				m.quad(a0, b0, add(b0, up), add(a0, up), rail);
+				m.quad(add(a1, up), add(b1, up), b1, a1, rail);
 			}
-			TrainPiece piece = {api().models->create(handle(), &m.corners[0], (int)m.corners.size()), mid};
+		};
+		if (!mTrackStraight) { // along +z, its middle at its origin
+			Mesh m;
+			railBetween(m, v(0, 0, -300), v(0, 0, 300), v(1, 0, 0), v(1, 0, 0));
+			for (float z = -280; z < 300; z += 80)
+				sleeperAt(m, v(0, 0, z), v(0, 0, 1), v(1, 0, 0));
+			mTrackStraight = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
+		}
+		for (float s0 = 0; s0 < total; s0 += 600) {
+			V dir, d0, d1;
+			const float s1 = fminf(total, s0 + 600);
+			const V mid = trainPoint(s0 + 0.5f * (s1 - s0), &dir);
+			trainPoint(s0 + 1, &d0), trainPoint(s1 - 1, &d1);
+			TrainPiece piece = {0, mid, atan2f(dir.x, dir.z)};
+			if (s1 - s0 > 599 && dot(d0, d1) > 0.99999f && dot(d0, dir) > 0.99999f) {
+				piece.mesh = mTrackStraight; // (straight)
+				trainTrack.push_back(piece);
+				continue;
+			}
+			Mesh m; // a curve (or the short last piece): made where it is, in pieces of 40, unturned
+			piece.yaw = 0;
+			for (float s = s0; s < s1; s += 40) {
+				V e0, e1;
+				const V a = trainPoint(s, &e0), b = trainPoint(fminf(s + 40, s1), &e1);
+				railBetween(m, sub(a, mid), sub(b, mid), v(e0.z, 0, -e0.x), v(e1.z, 0, -e1.x));
+				if (fmodf(s, 80) < 40)
+					sleeperAt(m, sub(a, mid), e0, v(e0.z, 0, -e0.x));
+			}
+			piece.mesh = api().models->create(handle(), &m.corners[0], (int)m.corners.size());
 			trainTrack.push_back(piece);
 		}
 		if (!mEngine)
@@ -7280,7 +7813,7 @@ struct ChristmasAdditions : sms::Mod {
 	void dropTrack()
 	{
 		for (size_t i = 0; i < trainTrack.size(); i++)
-			if (api().models->destroy && trainTrack[i].mesh)
+			if (api().models->destroy && trainTrack[i].mesh && trainTrack[i].mesh != mTrackStraight)
 				api().models->destroy(handle(), trainTrack[i].mesh);
 		trainTrack.clear(), trainPath.clear(), trainAt.clear();
 	}
@@ -7297,7 +7830,8 @@ struct ChristmasAdditions : sms::Mod {
 		trainS += dt * 480;
 		float m[3][4];
 		for (size_t i = 0; i < trainTrack.size(); i++)
-			toyFrame(m, trainTrack[i].at, 0), draw(trainTrack[i].mesh, m);
+			if (!tooFar(trainTrack[i].at.x, trainTrack[i].at.z))
+				toyFrame(m, trainTrack[i].at, trainTrack[i].yaw), draw(trainTrack[i].mesh, m);
 		for (int k = 0; k < 4; k++) {
 			V dir;
 			const V at = trainPoint(trainS - k * 235.0f, &dir);
@@ -10486,6 +11020,363 @@ struct ChristmasAdditions : sms::Mod {
 			}
 		}
 	}
+	// Episode 8, Krampus (Allebale, Dec 17): where a level has invisible coins "Yule goat" (where the straw goat stands, turned
+	// as the coin is), "Krampus" (where he lurks) and optionally "Krampus perch" (where he watches from while the goat rages)
+	// and a Shine named "Krampus Shine" (kept away; brought to Mario at the end). Mario coming near: Krampus (Shadow Mario
+	// dressed as him) sets the goat alight with his torch; it rages at Mario (it thinks he did it), charging him and bucking
+	// (a ring through the ground), till he has put out its 7 fires with FLUDD; then it turns on Krampus and charges him down,
+	// and Mario sprays him or jumps on him while he is down: 3 hits, he melts away, and the Shine comes to Mario.
+	struct KFire { V at; float hp; }; // at: in the goat's frame
+	int kpLooks = 0, kpState = 0, kpSub = 0, kpCycle = 0, krHits = 0, krAnim = 0;
+	bool kpHere = false;
+	V goatHome = {0, 0, 0}, goatAt = {0, 0, 0}, goatDir = {0, 0, 1}, krAt = {0, 0, 0}, krLurk = {0, 0, 0}, krPerch = {0, 0, 0}, krVel = {0, 0, 0};
+	float goatYaw = 0, goatHomeYaw = 0, goatSpeed = 0, goatGait = 0, goatHeadDown = 0, goatRear = 0, goatT = 0, kpT = 0, krYaw = 0, krGait = 0;
+	float stompR = -1, krSoak = 0, krDownT = 0, krMelt = 0, kpMsgT = 0, kpShineBring = 0, kpHurtT = 0, goatPaw = 0, krAir = 0;
+	const char* kpMsg = "";
+	KFire kFires[7];
+	SmsObject kpShine = 0;
+	double kpClock = -1;
+	SmsMesh mGoatBody = 0, mGoatHead = 0, mGoatLeg = 0, mKrCostume[10] = {};
+	std::vector<SmsCorner> kpTris;
+	static const int kKpFires = 7;
+	void kpSay(const char* m, float t) { kpMsg = m, kpMsgT = t; }
+	void krHitSay()
+	{
+		static char buf[32];
+		if (krHits < 3)
+			snprintf(buf, sizeof buf, "%d more!", 3 - krHits), kpSay(buf, 1.5f);
+	}
+	int firesLeft() const
+	{
+		int n = 0;
+		for (int i = 0; i < kKpFires; i++)
+			n += kFires[i].hp > 0;
+		return n;
+	}
+	// the goat's body frame (and where a point of it is in the world)
+	void goatFrame(float m[3][4]) const { toyFrame(m, goatAt, goatYaw, -goatRear, v(0, 0, -300)); }
+	// a step of something on the ground towards `to`, kept out of walls: false when a wall (or a drop) stopped it
+	bool kpStep(V& at, V to, float speed, float radius, float dt)
+	{
+		const float dx = to.x - at.x, dz = to.z - at.z, d = sqrtf(dx * dx + dz * dz);
+		if (d < 1)
+			return true;
+		const float step = fminf(d, speed * dt);
+		SmsVec3 want = {at.x + dx / d * step, at.y + 120, at.z + dz / d * step}, out = want;
+		if (game().out_of_walls)
+			game().out_of_walls(&want, radius, &out, nullptr);
+		const bool walled = fabsf(out.x - want.x) + fabsf(out.z - want.z) > 4;
+		float fl;
+		if (!groundAt(v(out.x, at.y + 200, out.z), fl) || fl > at.y + 220 || fl < at.y - 400)
+			return false; // (a wall too high, or off an edge)
+		at = v(out.x, fl, out.z);
+		return !walled;
+	}
+	void krampusTick(const SmsPlayer& p)
+	{
+		if (kpLooks < 60 && !kpHere && game().find_object) {
+			kpLooks++;
+			V g, k;
+			if (marker("Yule goat", g) && marker("Krampus", k)) {
+				// (the markers may be a little under the ground, out of Mario's way: they are coins)
+				float fl;
+				if (groundAt(v(g.x, g.y + 400, g.z), fl)) g.y = fl;
+				if (groundAt(v(k.x, k.y + 400, k.z), fl)) k.y = fl;
+				kpHere = true, goatHome = goatAt = g, krLurk = krAt = k;
+				goatHomeYaw = goatYaw = objectYaw(g) * kPi / 180;
+				if (!marker("Krampus perch", krPerch))
+					krPerch = add(k, mul(norm(v(k.x - g.x + 1e-3f, 0, k.z - g.z)), 1800));
+				else if (groundAt(v(krPerch.x, krPerch.y + 400, krPerch.z), fl))
+					krPerch.y = fl;
+				krYaw = atan2f(g.x - k.x, g.z - k.z);
+				kpShine = game().find_object("Krampus Shine");
+				const V spots[kKpFires] = {v(0, 840, 240), v(0, 850, -20), v(0, 820, -300), v(210, 640, 140), v(-210, 640, -160), v(0, 760, -500), v(0, 900, 470)};
+				for (int i = 0; i < kKpFires; i++)
+					kFires[i].at = spots[i], kFires[i].hp = 0;
+				info("Krampus and the Yule goat are here");
+			}
+		}
+		if (!kpHere || !SMS_API_HAS(&api(), models) || !api().models->draw_triangles)
+			return;
+		if (!mGoatBody) {
+			mGoatBody = make(goatBody), mGoatHead = make(goatHead), mGoatLeg = make(goatLeg);
+			void (*costume[10])(Mesh&) = {krampusHorns, krampusCoat, krampusSkirt, krampusTongue, krampusSwitch, krampusTorch,
+			                              krampusLegFur<-1, 0>, krampusLegFur<1, 0>, krampusLegFur<-1, 1>, krampusLegFur<1, 1>};
+			for (int i = 0; i < 10; i++)
+				mKrCostume[i] = make(costume[i]);
+		}
+		const double tnow = api().core->time();
+		const float dt = kpClock < 0 ? 0.0f : fminf(0.1f, (float)(tnow - kpClock));
+		kpClock = tnow;
+		const float t = (float)tnow;
+		const V mario = v(p.position.x, p.position.y, p.position.z);
+		kpT += dt, goatT += dt;
+		if (kpMsgT > 0) kpMsgT -= dt;
+		if (kpHurtT > 0) kpHurtT -= dt;
+		auto toward = [](float& yaw, float want, float rate) {
+			float d = want - yaw;
+			while (d > kPi) d -= 2 * kPi;
+			while (d < -kPi) d += 2 * kPi;
+			yaw += fmaxf(-rate, fminf(rate, d));
+		};
+		auto flat = [](V a, V b) { const float dx = a.x - b.x, dz = a.z - b.z; return sqrtf(dx * dx + dz * dz); };
+		krAnim = 0;
+		// ---- what happens
+		if (kpState == 0) { // waiting: the goat standing, Krampus lurking by it
+			if (flat(mario, goatHome) < 3200 && fabsf(mario.y - goatHome.y) < 1500)
+				kpState = 1, kpT = 0, kpSay("Krampus!", 2.5f), sound(0x89AC, krAt);
+		} else if (kpState == 1) { // he creeps up and sets it alight, and runs off laughing
+			const V side = add(goatAt, v(cosf(goatYaw) * 330, 0, -sinf(goatYaw) * 330));
+			if (kpT < 2.0f) {
+				kpStep(krAt, side, 380, 40, dt), krAnim = 1, krGait += dt * 5;
+				toward(krYaw, atan2f(side.x - krAt.x, side.z - krAt.z), dt * 5);
+			} else if (kpT < 3.8f) {
+				krAnim = 4, toward(krYaw, atan2f(goatAt.x - krAt.x, goatAt.z - krAt.z), dt * 5);
+				const int lit = (int)((kpT - 2.2f) / 0.22f);
+				for (int i = 0; i < kKpFires && i <= lit; i++)
+					if (kFires[i].hp <= 0) {
+						float g[3][4];
+						goatFrame(g);
+						kFires[i].hp = 1, addPuff(through34(g, kFires[i].at), 80);
+					}
+				if (kpT > 2.2f && kpT - dt <= 2.2f)
+					kpSay("He set the Yule goat on fire!", 3);
+			} else {
+				krAnim = kpT < 4.4f ? 3 : 2, krGait += dt * 9;
+				if (kpT >= 4.4f) {
+					kpStep(krAt, krPerch, 900, 40, dt);
+					toward(krYaw, atan2f(krPerch.x - krAt.x, krPerch.z - krAt.z), dt * 8);
+				}
+				goatRear = fminf(0.45f, goatRear + dt * 1.2f);
+				if (kpT > 5.6f)
+					kpState = 2, kpSub = 0, goatT = 0, kpCycle = 0, kpSay("It thinks it was you! Put the fire out with FLUDD", 4);
+			}
+		} else if (kpState == 2) { // the goat raging at Mario (Krampus watching from his perch, laughing now and then)
+			krAnim = fmodf(t, 5.0f) < 1.6f ? 3 : 0, toward(krYaw, atan2f(mario.x - krAt.x, mario.z - krAt.z), dt * 3);
+			const float wantYaw = atan2f(mario.x - goatAt.x, mario.z - goatAt.z);
+			if (kpSub == 0) { // eyeing him, pawing the ground, its head going down
+				toward(goatYaw, wantYaw, dt * 2.6f), goatSpeed = 0, goatPaw += dt * 9;
+				goatHeadDown = fminf(0.55f, goatHeadDown + dt * 0.9f), goatRear = fmaxf(0, goatRear - dt * 1.5f);
+				if (goatT > 1.1f) {
+					goatT = 0, goatPaw = 0;
+					kpSub = ++kpCycle % 3 == 0 ? 3 : 1;
+					goatDir = v(sinf(goatYaw), 0, cosf(goatYaw));
+				}
+			} else if (kpSub == 1) { // charging: fast, turning a little after him
+				toward(goatYaw, wantYaw, dt * 0.55f);
+				goatDir = v(sinf(goatYaw), 0, cosf(goatYaw));
+				goatSpeed = fminf(1900, goatSpeed + dt * 3800), goatGait += dt * goatSpeed * 0.012f;
+				const bool ok = kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 300, dt);
+				if (!ok || goatT > 2.3f || flat(goatAt, goatHome) > 4200) {
+					kpSub = 2, goatT = ok ? 0 : -0.8f; // (into a wall: stunned a while longer)
+					if (!ok) addPuff(add(goatAt, add(mul(goatDir, 500), v(0, 500, 0))), 120), sound(0x89A6, goatAt);
+				}
+			} else if (kpSub == 2) { // slowing, its head coming up
+				goatSpeed = fmaxf(0, goatSpeed - dt * 4000), goatHeadDown = fmaxf(0, goatHeadDown - dt * 0.8f);
+				if (goatSpeed > 0)
+					kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 300, dt), goatGait += dt * goatSpeed * 0.012f;
+				if (goatT > 0.9f)
+					kpSub = 0, goatT = 0;
+			} else if (kpSub == 3) { // bucking: rearing up and slamming down, a ring going out through the ground
+				toward(goatYaw, wantYaw, dt * 1.5f);
+				goatHeadDown = fmaxf(0, goatHeadDown - dt);
+				if (goatT < 0.7f)
+					goatRear = fminf(0.6f, goatRear + dt * 1.2f);
+				else if (goatT < 0.85f) {
+					goatRear = fmaxf(0, goatRear - dt * 5);
+					if (goatRear <= 0 && stompR < 0)
+						stompR = 200, sound(0x89A6, goatAt), addPuff(add(goatAt, v(0, 40, 0)), 160);
+				} else if (goatT > 1.7f)
+					kpSub = 0, goatT = 0;
+			}
+			// the ring through the ground: Mario on the ground where it passes is hurt
+			if (stompR >= 0) {
+				stompR += dt * 1500;
+				float fl;
+				const float d = flat(mario, goatAt);
+				if (fabsf(d - stompR) < 110 && groundAt(mario, fl) && mario.y - fl < 40)
+					hazardHit(p, goatAt);
+				if (stompR > 1500)
+					stompR = -1;
+			}
+			// running into it hurts (in its frame: inside its body, or under its head)
+			{
+				const float dx = mario.x - goatAt.x, dz = mario.z - goatAt.z, c = cosf(goatYaw), s = sinf(goatYaw);
+				const float ax = c * dx - s * dz, az = s * dx + c * dz;
+				if (fabsf(ax) < 280 && az > -620 && az < 760 && mario.y < goatAt.y + 1150)
+					hazardHit(p, goatAt);
+			}
+			// its fires: growing back slowly; all out, it calms
+			for (int i = 0; i < kKpFires; i++)
+				if (kFires[i].hp > 0)
+					kFires[i].hp = fminf(1, kFires[i].hp + dt * 0.04f);
+			if (firesLeft() == 0) {
+				kpState = 3, kpT = 0, goatSpeed = 0, goatRear = 0, stompR = -1;
+				kpSay("The fire is out! The goat knows it was Krampus!", 4), sound(0x89AC, goatAt);
+			}
+		} else if (kpState == 3 || kpState == 4) { // the goat after Krampus; Mario sprays him or jumps on him while he's down
+			// Krampus: laughing on his perch at first; then knocked flying, down a while, up and staggering off
+			if (krAir > 0) {
+				krVel.y -= 2600 * dt;
+				V next = add(krAt, mul(krVel, dt));
+				float fl;
+				if (groundAt(v(next.x, next.y + 300, next.z), fl) && next.y <= fl && krVel.y < 0)
+					next.y = fl, krVel = v(0, 0, 0), krAir = 0, krDownT = 2.6f, addPuff(add(next, v(0, 30, 0)), 70);
+				krAt = next;
+			}
+			if (krDownT > 0)
+				krDownT -= dt, krAnim = 5;
+			else if (kpState == 3)
+				krAnim = 3, toward(krYaw, atan2f(goatAt.x - krAt.x, goatAt.z - krAt.z), dt * 4);
+			else if (krAir == 0) { // staggering away from the goat
+				krAnim = 6, krGait += dt * 4;
+				const V away = add(krAt, mul(norm(v(krAt.x - goatAt.x + 1e-3f, 0, krAt.z - goatAt.z)), 300));
+				const V aim = flat(away, goatHome) > 3500 ? goatHome : away;
+				kpStep(krAt, aim, 260, 40, dt);
+				toward(krYaw, atan2f(aim.x - krAt.x, aim.z - krAt.z) + 0.6f * sinf(t * 2), dt * 3);
+			}
+			// the goat: steaming a moment, then after him
+			if (kpState == 3 && kpT < 1.8f)
+				goatSpeed = 0, goatPaw += dt * 9, goatHeadDown = fminf(0.55f, goatHeadDown + dt * 0.5f), toward(goatYaw, atan2f(krAt.x - goatAt.x, krAt.z - goatAt.z), dt * 2);
+			else if (krDownT > 0 || krAir > 0)
+				goatSpeed = fmaxf(0, goatSpeed - dt * 3000), goatHeadDown = fmaxf(0, goatHeadDown - dt * 0.6f);
+			else {
+				toward(goatYaw, atan2f(krAt.x - goatAt.x, krAt.z - goatAt.z), dt * 2.4f);
+				goatDir = v(sinf(goatYaw), 0, cosf(goatYaw));
+				goatSpeed = fminf(1300, goatSpeed + dt * 2000), goatHeadDown = fminf(0.5f, goatHeadDown + dt);
+				kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 300, dt);
+				if (flat(goatAt, krAt) < 560) // butted: flying
+					kpState = 4, krHits++, krVel = add(mul(goatDir, 900), v(0, 1300, 0)), krAt.y += 5, krAir = 1, krSoak = 0, sound(0x89A6, krAt), krHitSay();
+			}
+			if (goatSpeed > 0)
+				goatGait += dt * goatSpeed * 0.012f;
+			// Mario's water on him, or Mario landing on him
+			const float hx = mario.x - krAt.x, hz = mario.z - krAt.z;
+			if (kpState == 4 && krHits < 3 && kpHurtT <= 0) {
+				const bool stomp = hx * hx + hz * hz < 110 * 110 && mario.y > krAt.y + 20 && mario.y < krAt.y + 200 && p.velocity.y < 0;
+				if (stomp && player().set_velocity) {
+					SmsVec3 up = {p.velocity.x, 55, p.velocity.z};
+					player().set_velocity(&up);
+				}
+				if (stomp || krSoak >= (krDownT > 0 ? 14 : 26)) {
+					krHits++, krSoak = 0, kpHurtT = 0.8f, addPuff(add(krAt, v(0, 80, 0)), 90), sound(0x89A6, krAt), krHitSay();
+					krVel = add(mul(norm(v(hx == 0 ? 1 : -hx, 0, -hz)), 500), v(0, 900, 0)), krAt.y += 5, krAir = 1, krDownT = 0;
+				}
+			}
+			if (krHits >= 3 && krAir == 0 && kpState == 4)
+				kpState = 5, kpT = 0, krMelt = 0, kpShineBring = 3, kpSay("Krampus is beaten!", 4), sound(0x89AC, krAt);
+		} else if (kpState == 5) { // he melts away; the goat stands calm
+			krMelt = fminf(1, krMelt + dt * 0.6f), krAnim = 5;
+			goatSpeed = 0, goatHeadDown = fmaxf(0, goatHeadDown - dt * 0.5f), goatRear = 0;
+		}
+		if (kpShineBring > 0 && kpShine && game().object_set_position) {
+			kpShineBring -= dt;
+			SmsVec3 s3 = {p.position.x, p.position.y + 80, p.position.z};
+			game().object_set_position(kpShine, &s3);
+		}
+		// ---- the water: FLUDD's drops putting out the goat's fires, and soaking Krampus
+		float gm[3][4];
+		goatFrame(gm);
+		V fireAt[kKpFires];
+		for (int i = 0; i < kKpFires; i++)
+			fireAt[i] = through34(gm, kFires[i].at);
+		if (SMS_API_HAS(&api(), water) && (kpState == 2 || kpState == 4)) {
+			const int n = api().water->count();
+			for (int i = 0; i < n; i++) {
+				SmsWaterDrop d;
+				memset(&d, 0, sizeof d);
+				d.size = sizeof d;
+				if (!api().water->get(i, &d) || d.tag != 0 || d.alive <= 0)
+					continue;
+				const V w = v(d.position.x, d.position.y, d.position.z);
+				bool used = false;
+				if (kpState == 2)
+					for (int f = 0; f < kKpFires && !used; f++) {
+						const V q = sub(w, fireAt[f]);
+						if (kFires[f].hp > 0 && dot(q, q) < 260.0f * 260.0f) {
+							kFires[f].hp -= 0.03f, used = true;
+							if (kFires[f].hp <= 0)
+								kFires[f].hp = 0, addPuff(fireAt[f], 140), sound(0x3857, fireAt[f]);
+							else if (((int)(kFires[f].hp * 100)) % 9 == 0)
+								addPuff(add(fireAt[f], v(0, 60, 0)), 70);
+						}
+					}
+				else {
+					const V q = sub(w, add(krAt, v(0, krDownT > 0 ? 30 : 75, 0)));
+					if (dot(q, q) < 120.0f * 120.0f && krAir == 0)
+						krSoak += 1, used = true;
+				}
+				if (used) {
+					d.alive = 0;
+					api().water->set(i, &d);
+				}
+			}
+		}
+		// ---- drawn
+		if (tooFar(goatAt.x, goatAt.z) && tooFar(krAt.x, krAt.z))
+			return;
+		float h[3][4], l[3][4], k3[3][4];
+		const float bob = goatSpeed > 0 ? 18 * fabsf(sinf(goatGait)) : 4 * sinf(t * 1.3f);
+		goatAt.y += bob;
+		goatFrame(gm);
+		goatAt.y -= bob;
+		draw(mGoatBody, gm);
+		toyFrame(k3, v(0, 700, 400), 0, goatHeadDown + (kpState == 2 && kpSub == 3 ? -0.3f : 0)), mul34(gm, k3, h), draw(mGoatHead, h);
+		const V hips[4] = {v(150, 440, 300), v(-150, 440, 300), v(150, 440, -300), v(-150, 440, -300)};
+		const float run = fminf(1, goatSpeed / 1200);
+		for (int i = 0; i < 4; i++) {
+			float swing = run * 0.6f * sinf(goatGait + (i < 2 ? 0 : 2.2f) + (i & 1 ? 0.5f : 0));
+			if (i == 0 && goatPaw > 0)
+				swing += 0.45f * fmaxf(0, sinf(goatPaw));
+			if (goatRear > 0 && i < 2)
+				swing += goatRear * 0.9f;
+			toyFrame(k3, hips[i], 0, swing), mul34(gm, k3, l), draw(mGoatLeg, l);
+		}
+		kpTris.clear();
+		for (int i = 0; i < kKpFires; i++)
+			if (kFires[i].hp > 0)
+				flameClump(kpTris, fireAt[i], 160 + 260 * kFires[i].hp, t, i * 0.37f);
+		if (kpState < 5 || krMelt < 1) {
+			ShPose sp;
+			krampusPose(krAnim, t, krGait, sp);
+			float root[3][4], W[kShJointCount][3][4], S[kShJointCount][3][4];
+			toyFrame(root, add(krAt, v(0, krAnim == 5 ? 22 : 0, 0)), krYaw, krAnim == 5 ? -1.45f : 0);
+			shadowFrames(root, sp, W, S);
+			shadowSkin(S, kpTris, t, krMelt, krAt);
+			if (krMelt < 0.35f) {
+				static const char* on[10] = {"jnt_head", "jnt_chest", "jnt_waist", "jnt_head", "jnt_hand_R", "jnt_hand_L", "jnt_leg_R1", "jnt_leg_L1", "jnt_leg_R2", "jnt_leg_L2"};
+				static int onJ[10] = {-1};
+				if (onJ[0] < 0)
+					for (int i = 0; i < 10; i++)
+						onJ[i] = shJoint(on[i]);
+				for (int i = 0; i < 10; i++)
+					if (i != 5 || kpState <= 1) // (his torch only till he has used it)
+						draw(mKrCostume[i], S[onJ[i]]);
+				if (kpState <= 1) // the torch's fire
+					flameClump(kpTris, through34(S[onJ[5]], kTorchTip), 26, t, 0.9f);
+			}
+		}
+		if (!kpTris.empty())
+			api().models->draw_triangles(&kpTris[0], (int)kpTris.size());
+	}
+	void krampusHud()
+	{
+		if (!kpHere || !SMS_API_HAS(&api(), draw))
+			return;
+		const SmsDrawApi* dr = api().draw;
+		float cw = 640, ch = 480;
+		if (dr->canvas) dr->canvas(&cw, &ch);
+		char buf[48];
+		if (kpState == 2) {
+			snprintf(buf, sizeof buf, "Fires left   %d / %d", firesLeft(), kKpFires);
+			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 200, 120, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
+		} else if (kpState == 3 || kpState == 4) {
+			snprintf(buf, sizeof buf, "Krampus   %d / 3", krHits);
+			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
+		}
+		if (kpMsgT > 0)
+			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, kpMsg);
+	}
 	void lakituHud()
 	{
 		if (lkPath.empty() || !SMS_API_HAS(&api(), draw) || (lkState != 1 && lkMsgT <= 0))
@@ -11306,6 +12197,7 @@ struct ChristmasAdditions : sms::Mod {
 		floesTick(p);
 		firesTick(p);
 		hearthsTick(p);
+		krampusTick(p);
 		horizonTick();
 		hazardsTick(p);
 		bricksTick(p);
@@ -11476,7 +12368,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("rudolph", "Yoshi is Rudolph the red-nosed reindeer", true);
 		optionBool("rudolph_nose_snow", "A little snow on Rudolph's nose", false);
 		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf"}, 1);
-		optionBool("retro_suit", "Mario wears a retro pixel suit where a level asks for it", true);
+		optionChoice("retro_look", "Mario's retro suit where a level asks for it", {"His own suit in the 1985 colours", "A suit of blocks", "Off"}, 0);
 		optionBool("santa_beard", "A white beard with Mario's costume", false);
 		optionBool("no_moustache", "No Mario moustache", false);
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
@@ -11859,9 +12751,9 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
-		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(); });
+		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
 		info("loaded: Santa hats, winter clothes, snowmen, Rudolph, Santa Mario and Christmas FLUDD");
@@ -11909,6 +12801,42 @@ void frameAt(float t[3][4], V cx, V cy, V cz, V at)
 int main(int argc, char** argv)
 {
 	const std::string dir = argc > 1 ? argv[1] : ".";
+	if (argc > 2 && std::string(argv[2]) == "krampus") { // (episode 8's goat and Krampus in a few poses, for checking: not shipped)
+		Obj o = {fopen((dir + "/krampus.obj").c_str(), "w"), 0};
+		float t[3][4];
+		Mesh body, head, leg;
+		goatBody(body), goatHead(head), goatLeg(leg);
+		toyFrame(t, v(0, 0, 0), 0), o.add(body, t);
+		float h[3][4], hd[3][4];
+		toyFrame(hd, v(0, 700, 400), 0, argc > 3 ? 0.5f : 0), toyFrame(t, v(0, 0, 0), 0), mul34(t, hd, h), o.add(head, h);
+		const V hips[4] = {v(150, 440, 300), v(-150, 440, 300), v(150, 440, -300), v(-150, 440, -300)};
+		for (int i = 0; i < 4; i++) {
+			float l[3][4];
+			toyFrame(l, hips[i], 0, i == 0 ? 0.5f : 0), o.add(leg, l);
+		}
+		void (*costume[])(Mesh&) = {krampusHorns, krampusCoat, krampusSkirt, krampusTongue, krampusSwitch, krampusTorch, krampusLegFur<-1, 0>, krampusLegFur<1, 0>,
+		                            krampusLegFur<-1, 1>, krampusLegFur<1, 1>};
+		const char* on[] = {"jnt_head", "jnt_chest", "jnt_waist", "jnt_head", "jnt_hand_R", "jnt_hand_L", "jnt_leg_R1", "jnt_leg_L1", "jnt_leg_R2", "jnt_leg_L2"};
+		for (int pose = 0; pose < 7; pose++) {
+			ShPose sp;
+			krampusPose(pose, 1.3f, 1.2f, sp);
+			float root[3][4], W[kShJointCount][3][4], S[kShJointCount][3][4];
+			toyFrame(root, v(600 + pose * 180.0f, 0, 0), 0, pose == 5 ? -1.5f : 0);
+			shadowFrames(root, sp, W, S);
+			std::vector<SmsCorner> skin;
+			shadowSkin(S, skin, 1.0f, 0, v(0, 0, 0));
+			Mesh sm;
+			sm.corners = skin;
+			toyFrame(t, v(0, 0, 0), 0), o.add(sm, t);
+			for (int k = 0; k < 10; k++) {
+				Mesh c;
+				costume[k](c);
+				o.add(c, S[shJoint(on[k])]);
+			}
+		}
+		fclose(o.f);
+		return 0;
+	}
 	if (argc > 2 && std::string(argv[2]) == "retro") { // (the retro suit's pieces in their joints' frames, for checking: not shipped)
 		Mesh a;
 		retroCap(a);

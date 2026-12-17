@@ -10,12 +10,7 @@ for i,j in enumerate(J):
 T=json.load(open('clothes.json'))
 RED,BROWN=1,2
 def colour(t):
-    if t['mat'] in ('shoeR','shoeL'): return BROWN
-    if t['mat']=='bib': return RED
-    if t['mat'].startswith('glove'): return None
-    j=t['joint']
-    if j.startswith(('jnt_arm','jnt_sldr','jnt_hand','jnt_chest')): return BROWN
-    return RED
+    return t['cls']  # (skin.js / clothes.json: by the model's picture under the triangle: his overalls red, his shirt and shoes brown)
 def pt_tri(p,a,b,c):
     ab=b-a;ac=c-a;ap=p-a;d1=ab@ap;d2=ac@ap
     if d1<=0 and d2<=0: return np.linalg.norm(p-a)
@@ -58,7 +53,7 @@ for jn,tris in groups.items():
     out.append((jn,lo,n,G))
     print(jn,n,(G>0).sum())
 with open('/home/claude/christmas-additions/src/retro_clothes_cells.h','w') as f:
-    f.write("// The retro suit's clothes: Mario's own shirt and trousers, overalls' bib and shoes (ma_mdl1's _mat_head, (2), (3), (4), at\n// rest) as blocks %.1f wide, made by a script (tools: the game's model, its joints composed Rz Ry Rx): one grid for each joint\n// the cloth hangs on most, in that joint's own frame (at, x, y, z: so intoFrame leaves it as it is); a block where cloth passes\n// near its middle, 1 red (trousers, bib), 2 brown (shirt: arms, shoulders, under his chin; shoes). Cells x, then y, then z.\n"%step)
+    f.write("// The retro suit's clothes: Mario's own shirt, overalls and shoes (ma_mdl1's _mat_head, (3), (4), at\n// rest) as blocks %.1f wide, made by a script (tools/retro: skin.js, clothes.py, vox.py): one grid for each joint\n// the cloth hangs on most, in that joint's own frame (at, x, y, z: so intoFrame leaves it as it is); a block where cloth passes\n// near its middle, coloured by the model's picture: 1 red (the overalls), 2 brown (the shirt, under his chin, the shoes), 4 skin (bare wrists). Cells x, then y, then z.\n"%step)
     f.write('struct RetroPiece { const char* joint; float lo[3]; int n[3]; const char* cells; float at[3], x[3], y[3], z[3]; };\nstatic const float kRetroStep = %.2ff;\n'%step)
     for idx,(jn,lo,n,G) in enumerate(out):
         s2=''.join(str(v) for v in G.reshape(-1))
