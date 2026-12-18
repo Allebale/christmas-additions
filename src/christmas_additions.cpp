@@ -11212,10 +11212,44 @@ struct ChristmasAdditions : sms::Mod {
 	// Episode 8, Krampus (Allebale, Dec 17): where a level has invisible coins "Yule goat" (where the straw goat stands, turned
 	// as the coin is), "Krampus" (where he lurks) and optionally "Krampus perch" (where he watches from while the goat rages)
 	// and a Shine named "Krampus Shine" (kept away; brought to Mario at the end). Mario coming near: Krampus (Shadow Mario
-	// dressed as him) sets the goat alight with his torch; it rages at Mario (it thinks he did it), charging him and bucking
-	// (a ring through the ground), till he has put out its 7 fires with FLUDD; then it turns on Krampus and charges him down,
+	// dressed as him) sets the goat alight with his torch; it rages at Mario (it thinks he did it) like a bull (Dec 18): it
+	// screams (sounds/goat.ogg), then charges straight at him, and he dodges it as a matador, 5 times; then it sees Krampus
+	// laughing, turns on him and charges him down,
 	// and Mario sprays him or jumps on him while he is down: 3 hits, he melts away, and the Shine comes to Mario.
 	struct KFire { V at; float hp; }; // at: in the goat's frame
+	// the matador (Dec 18): charges dodged (it came within 900 across and missed him), kKpOles to wear it out
+	static const int kKpOles = 5;
+	int kpOle = 0;
+	bool kpChargeHit = false, kpChargePast = false;
+	float kpChargeClose = 1e9f;
+	// its scream before a charge: sounds/goat.ogg (Allebale's recording), read once
+	std::vector<int16_t> goatPcm;
+	bool goatPcmTried = false;
+	void goatScream()
+	{
+		if (!goatPcmTried) {
+			goatPcmTried = true;
+			int channels = 0, rate = 0;
+			short* out = nullptr;
+			const std::string path = std::string(api().core->mod_dir(handle())) + "/sounds/goat.ogg";
+			const int frames = stb_vorbis_decode_filename(path.c_str(), &channels, &rate, &out);
+			if (frames > 0 && out && channels > 0) {
+				goatPcm.resize(frames);
+				for (int i = 0; i < frames; i++) {
+					int sum = 0;
+					for (int c = 0; c < channels; c++)
+						sum += out[i * channels + c];
+					goatPcm[i] = (int16_t)(sum / channels);
+				}
+				goatRate = rate;
+			} else
+				warn("sounds/goat.ogg could not be read");
+			free(out);
+		}
+		if (!goatPcm.empty() && canClip())
+			api().audio->play_clip(&goatPcm[0], (int)goatPcm.size(), goatRate, 1.0f);
+	}
+	int goatRate = 32000;
 	int kpLooks = 0, kpState = 0, kpSub = 0, kpCycle = 0, krHits = 0, krAnim = 0;
 	bool kpHere = false;
 	V goatHome = {0, 0, 0}, goatAt = {0, 0, 0}, goatDir = {0, 0, 1}, krAt = {0, 0, 0}, krLurk = {0, 0, 0}, krPerch = {0, 0, 0}, krVel = {0, 0, 0};
@@ -11344,25 +11378,43 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				goatRear = fminf(0.45f, goatRear + dt * 1.2f);
 				if (kpT > 5.6f)
-					kpState = 2, kpSub = 0, goatT = 0, kpCycle = 0, kpSay("It thinks it was you! Put the fire out with FLUDD", 4);
+					kpState = 2, kpSub = 0, goatT = 0, kpCycle = 0, kpOle = 0, kpSay("It thinks it was you! When it screams, it charges: dodge it like a matador!", 5);
 			}
-		} else if (kpState == 2) { // the goat raging at Mario (Krampus watching from his perch, laughing now and then)
+		} else if (kpState == 2) { // the goat raging at Mario like a bull (Allebale, Dec 18): it screams, charges, and he dodges
 			krAnim = fmodf(t, 5.0f) < 1.6f ? 3 : 0, toward(krYaw, atan2f(mario.x - krAt.x, mario.z - krAt.z), dt * 3);
 			const float wantYaw = atan2f(mario.x - goatAt.x, mario.z - goatAt.z);
+			// where Mario is in the goat's frame: across (ax) and ahead of its middle (az)
+			const float gdx = mario.x - goatAt.x, gdz = mario.z - goatAt.z, gc = cosf(goatYaw), gs = sinf(goatYaw);
+			const float ax = gc * gdx - gs * gdz, az = gs * gdx + gc * gdz;
 			if (kpSub == 0) { // eyeing him, pawing the ground, its head going down
 				toward(goatYaw, wantYaw, dt * 2.6f), goatSpeed = 0, goatPaw += dt * 9;
 				goatHeadDown = fminf(0.55f, goatHeadDown + dt * 0.9f), goatRear = fmaxf(0, goatRear - dt * 1.5f);
-				if (goatT > 1.1f) {
-					goatT = 0, goatPaw = 0;
-					kpSub = ++kpCycle % 3 == 0 ? 3 : 1;
+				if (goatT > (kpOle >= 3 ? 0.8f : 1.3f))
+					kpSub = 4, goatT = 0, goatPaw = 0, goatScream();
+			} else if (kpSub == 4) { // screaming: up on its hind legs a moment, then its head down at him
+				toward(goatYaw, wantYaw, dt * 3.0f);
+				goatRear = goatT < 0.45f ? fminf(0.35f, goatRear + dt * 1.4f) : fmaxf(0, goatRear - dt * 2.5f);
+				goatHeadDown = goatT < 0.45f ? fmaxf(0, goatHeadDown - dt) : fminf(0.6f, goatHeadDown + dt * 2);
+				if (goatT > 1.0f) {
+					kpSub = 1, goatT = 0, goatRear = 0, kpChargeHit = false, kpChargeClose = 1e9f, kpChargePast = false;
 					goatDir = v(sinf(goatYaw), 0, cosf(goatYaw));
 				}
-			} else if (kpSub == 1) { // charging: fast, turning a little after him
-				toward(goatYaw, wantYaw, dt * 0.55f);
+			} else if (kpSub == 1) { // charging: fast and straight, as a bull (it hardly turns once it is off)
+				toward(goatYaw, wantYaw, dt * (kpChargePast ? 0.0f : 0.22f));
 				goatDir = v(sinf(goatYaw), 0, cosf(goatYaw));
-				goatSpeed = fminf(1900, goatSpeed + dt * 3800), goatGait += dt * goatSpeed * 0.012f;
+				goatSpeed = fminf(2400, goatSpeed + dt * 4200), goatGait += dt * goatSpeed * 0.012f;
 				const bool ok = kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 360, dt);
-				if (!ok || goatT > 2.3f || flat(goatAt, goatHome) > 4200) {
+				if (az > -200 * kGoatSize)
+					kpChargeClose = fminf(kpChargeClose, fabsf(ax));
+				if (!kpChargePast && az < -200 * kGoatSize) { // past him: dodged, if it came close and missed
+					kpChargePast = true, goatT = fminf(goatT, 2.2f);
+					if (!kpChargeHit && kpChargeClose < 900) {
+						kpOle++;
+						static char ole[24];
+						snprintf(ole, sizeof ole, "Ole!  %d / %d", kpOle, kKpOles), kpSay(ole, 1.6f), sound(hkCheer(0.3f), mario);
+					}
+				}
+				if (!ok || goatT > (kpChargePast ? 2.8f : 3.2f) || flat(goatAt, goatHome) > 4200) {
 					kpSub = 2, goatT = ok ? 0 : -0.8f; // (into a wall: stunned a while longer)
 					if (!ok) addPuff(add(goatAt, add(mul(goatDir, 500), v(0, 500, 0))), 120), sound(0x89A6, goatAt);
 				}
@@ -11370,46 +11422,24 @@ struct ChristmasAdditions : sms::Mod {
 				goatSpeed = fmaxf(0, goatSpeed - dt * 4000), goatHeadDown = fmaxf(0, goatHeadDown - dt * 0.8f);
 				if (goatSpeed > 0)
 					kpStep(goatAt, add(goatAt, mul(goatDir, 400)), goatSpeed, 360, dt), goatGait += dt * goatSpeed * 0.012f;
-				if (goatT > 0.9f)
+				if (goatT > 0.9f) {
 					kpSub = 0, goatT = 0;
-			} else if (kpSub == 3) { // bucking: rearing up and slamming down, a ring going out through the ground
-				toward(goatYaw, wantYaw, dt * 1.5f);
-				goatHeadDown = fmaxf(0, goatHeadDown - dt);
-				if (goatT < 0.7f)
-					goatRear = fminf(0.6f, goatRear + dt * 1.2f);
-				else if (goatT < 0.85f) {
-					goatRear = fmaxf(0, goatRear - dt * 5);
-					if (goatRear <= 0 && stompR < 0)
-						stompR = 200, sound(0x89A6, goatAt), addPuff(add(goatAt, v(0, 40, 0)), 160);
-				} else if (goatT > 1.7f)
-					kpSub = 0, goatT = 0;
-			}
-			// the ring through the ground: Mario on the ground where it passes is hurt
-			if (stompR >= 0) {
-				stompR += dt * 1500;
-				float fl;
-				const float d = flat(mario, goatAt);
-				if (fabsf(d - stompR) < 110 && groundAt(mario, fl) && mario.y - fl < 40)
-					hazardHit(p, goatAt);
-				if (stompR > 1500)
-					stompR = -1;
+					if (kpOle >= kKpOles) { // worn out: it sees Krampus laughing, and knows
+						kpState = 3, kpT = 0, goatSpeed = 0, goatRear = 0, stompR = -1;
+						for (int i = 0; i < kKpFires; i++)
+							kFires[i].hp = 0;
+						addPuff(add(goatAt, v(0, 800, 0)), 200), sound(0x3857, goatAt);
+						kpSay("The goat sees Krampus laughing! It knows it was him!", 4), sound(0x89AC, goatAt);
+					}
+				}
 			}
 			// running into it hurts (in its frame: inside its body, or under its head)
-			{
-				const float dx = mario.x - goatAt.x, dz = mario.z - goatAt.z, c = cosf(goatYaw), s = sinf(goatYaw);
-				const float ax = c * dx - s * dz, az = s * dx + c * dz;
-				if (fabsf(ax) < 280 * kGoatSize && az > -620 * kGoatSize && az < 760 * kGoatSize && mario.y < goatAt.y + 1150 * kGoatSize)
-					hazardHit(p, goatAt);
+			if (fabsf(ax) < 280 * kGoatSize && az > -620 * kGoatSize && az < 760 * kGoatSize && mario.y < goatAt.y + 1150 * kGoatSize) {
+				if (kpSub == 1 && !kpChargePast)
+					kpChargeHit = true;
+				hazardHit(p, goatAt);
 			}
-			// its fires: growing back slowly; all out, it calms
-			for (int i = 0; i < kKpFires; i++)
-				if (kFires[i].hp > 0)
-					kFires[i].hp = fminf(1, kFires[i].hp + dt * 0.04f);
-			if (firesLeft() == 0) {
-				kpState = 3, kpT = 0, goatSpeed = 0, goatRear = 0, stompR = -1;
-				kpSay("The fire is out! The goat knows it was Krampus!", 4), sound(0x89AC, goatAt);
-			}
-		} else if (kpState == 3 || kpState == 4) { // the goat after Krampus; Mario sprays him or jumps on him while he's down
+				} else if (kpState == 3 || kpState == 4) { // the goat after Krampus; Mario sprays him or jumps on him while he's down
 			// Krampus: laughing on his perch at first; then knocked flying, down a while, up and staggering off
 			if (krAir > 0) {
 				krVel.y -= 2600 * dt;
@@ -11563,7 +11593,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (dr->canvas) dr->canvas(&cw, &ch);
 		char buf[48];
 		if (kpState == 2) {
-			snprintf(buf, sizeof buf, "Fires left   %d / %d", firesLeft(), kKpFires);
+			snprintf(buf, sizeof buf, "Ole   %d / %d", kpOle, kKpOles);
 			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 200, 120, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
 		} else if (kpState == 3 || kpState == 4) {
 			snprintf(buf, sizeof buf, "Krampus   %d / 3", krHits);
@@ -13154,7 +13184,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpOle = 0, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), fluddTick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

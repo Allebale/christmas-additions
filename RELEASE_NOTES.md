@@ -1,3 +1,7 @@
+## Christmas Additions 1.15.0
+
+- **Episode 8, the matador**: the burning Yule goat now charges Mario like a bull. It screams before every charge, then runs straight at him: dodge it at the last moment for an "Ole!". After 5 dodges it sees Krampus laughing and turns on him.
+
 ## Christmas Additions 1.14.11
 
 - **Ice Cave music**: a new track for the Ice Cave.
