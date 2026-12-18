@@ -1,3 +1,7 @@
+## Christmas Additions 1.14.10
+
+- **Ice Cave music**: the Ice Cave has its own music, Silver Bells at Dawn (needs Christmas Mountain level 163 or newer).
+
 ## Christmas Additions 1.14.9
 
 - **Hockey**: the match ends by talking to the referee (the elf who starts it), not a goalie: go up to him during a match and press B.
