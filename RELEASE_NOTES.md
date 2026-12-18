@@ -1,3 +1,7 @@
+## Christmas Additions 1.15.1
+
+- **Episode 8**: putting out the goat's fires with FLUDD is back as the way to win; the goat still screams and charges like a bull while you do it. The Ole count is gone.
+
 ## Christmas Additions 1.15.0
 
 - **Episode 8, the matador**: the burning Yule goat now charges Mario like a bull. It screams before every charge, then runs straight at him: dodge it at the last moment for an "Ole!". After 5 dodges it sees Krampus laughing and turns on him.

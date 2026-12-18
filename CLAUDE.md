@@ -297,8 +297,8 @@ Next, in order:
 
 - **Dec 18, 1.15.0** (Allebale): episode 8 a matador: kpState 2's goat paws (1.3 s, 0.8 s after 3), screams (kpSub 4,
   sounds/goat.ogg, Allebale's "Goat Scream Sound Effect HD2", goatScream) rearing 1 s, then charges straight (kpSub 1, 2400,
-  turning 0.22 rad/s till past him); past Mario (az < -250) having come within 900 across and not hit him: an "Ole!"
-  (kpOle); 5 (kKpOles) and it turns on Krampus (fires out). No more bucking or putting the fires out. Level 167 (from
+  turning 0.22 rad/s till past him, then on straight). 1.15.1 (Allebale: "I never asked for you to remove putting out the
+  flames"): putting out the 7 fires with FLUDD is still the way to win; the Ole count (1.15.0) gone. No bucking. Level 167 (from
   Allebale's 166, tools/level167.py): the Ice Cave's Sunshine enemies out, 8 "Gingerbread N" and "Bauble 4".."8" in.
 
 ## Later (Allebale, Nov 20: "add later")
