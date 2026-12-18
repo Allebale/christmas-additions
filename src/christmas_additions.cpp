@@ -9078,14 +9078,13 @@ struct ChristmasAdditions : sms::Mod {
 		if (SmsObject mo = parts->player_part(SMS_PARTS_MARIO))
 			drawOn(mo, "jnt_leg_R2", mMarioSkate[0]), drawOn(mo, "jnt_leg_L2", mMarioSkate[1]);
 		if (hkState == 1) {
-			// talked to a goalie mid match (B by one, facing it, without the puck): the match ends (Allebale, Dec 17)
+			// talked to the referee mid match (B by him, facing him): the match ends (Allebale, Dec 18: the elf who starts it)
 			hkByGoalie = false;
-			if (hkOwner != -2)
-				for (const HPlayer& h : hp) {
-					const float gx = h.at.x - mario.x, gz = h.at.z - mario.z, gd = sqrtf(gx * gx + gz * gz);
-					if (h.goalie && gd < 320 && gd > 1 && fabsf(h.at.y - mario.y) < 200 && (gx * sinf(hkMarioYaw) + gz * cosf(hkMarioYaw)) / gd > 0.3f)
-						hkByGoalie = true;
-				}
+			{
+				const float gx = hkRef.x - mario.x, gz = hkRef.z - mario.z, gd = sqrtf(gx * gx + gz * gz);
+				if (gd < 350 && fabsf(hkRef.y - mario.y) < 300 && (gd < 60 || (gx * sinf(hkMarioYaw) + gz * cosf(hkMarioYaw)) / gd > 0.3f))
+					hkByGoalie = true;
+			}
 			if (hkByGoalie && hkPressB) {
 				hkState = 0, hkMsg = "Match over. Talk to the referee to play again", hkMsgT = 4, hkSound(kHkBuzzer, 0.75f);
 				hkPressB = false, hkByGoalie = false;

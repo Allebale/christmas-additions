@@ -1,6 +1,9 @@
+## Christmas Additions 1.14.9
+
+- **Hockey**: the match ends by talking to the referee (the elf who starts it), not a goalie: go up to him during a match and press B.
+
 ## Christmas Additions 1.14.8
 
-- **Hockey**: ending the match by a goalie works while skating (it only worked standing still, so B shot instead). Stand near either goalie, facing him, without the puck.
 - **Wardrobes**: Super Mario Bros' wardrobe stands as the level places it, its back to the wall, and B works in front of it again.
 - **Button prompts**: a new setting, Button prompts for (Xbox, PlayStation, Switch, GameCube), names the buttons in the mod's prompts and messages as on your controller, as Map Teleport does (PlayStation: O for B).
 

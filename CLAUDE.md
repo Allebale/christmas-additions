@@ -283,6 +283,10 @@ Next, in order:
   Bros' took a 2-wide sliver of a block 200 off). Level 161: the main wardrobe marker turned 180 (as wall_at had it). Setting
   "prompts" (Xbox, PlayStation, Switch, GameCube; btn(), btnLine()) names buttons as Map Teleport does.
 
+- **Dec 18, 1.14.9** (Allebale: "speak with this guy"): a match ends by B at the referee (hkRef, the "Hockey referee"
+  marker where the elf who starts it stands: within 350, facing him 0.3), not a goalie. Level 162: Super Mario Bros'
+  wardrobe was wedged in the start room's corner (half in its right wall, z 1120): now -47050 11245 1068, turned 180.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
