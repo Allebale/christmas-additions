@@ -1,3 +1,9 @@
+## Christmas Additions 1.14.8
+
+- **Hockey**: ending the match by a goalie works while skating (it only worked standing still, so B shot instead). Stand near either goalie, facing him, without the puck.
+- **Wardrobes**: Super Mario Bros' wardrobe stands as the level places it, its back to the wall, and B works in front of it again.
+- **Button prompts**: a new setting, Button prompts for (Xbox, PlayStation, Switch, GameCube), names the buttons in the mod's prompts and messages as on your controller, as Map Teleport does (PlayStation: O for B).
+
 ## Christmas Additions 1.14.7
 
 - **Sliding on snow**: Mario no longer tips over with his head in the snow when he slides from a hill onto flat ground. Needs the game from Dec 17 (evening) or newer; with an older game he gets up on flat ground instead.

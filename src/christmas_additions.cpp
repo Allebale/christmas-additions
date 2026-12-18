@@ -9080,10 +9080,10 @@ struct ChristmasAdditions : sms::Mod {
 		if (hkState == 1) {
 			// talked to a goalie mid match (B by one, facing it, without the puck): the match ends (Allebale, Dec 17)
 			hkByGoalie = false;
-			if (hkOwner != -2 && hkMarioSpeed < 400)
+			if (hkOwner != -2)
 				for (const HPlayer& h : hp) {
 					const float gx = h.at.x - mario.x, gz = h.at.z - mario.z, gd = sqrtf(gx * gx + gz * gz);
-					if (h.goalie && gd < 230 && gd > 1 && fabsf(h.at.y - mario.y) < 200 && (gx * sinf(hkMarioYaw) + gz * cosf(hkMarioYaw)) / gd > 0.5f)
+					if (h.goalie && gd < 320 && gd > 1 && fabsf(h.at.y - mario.y) < 200 && (gx * sinf(hkMarioYaw) + gz * cosf(hkMarioYaw)) / gd > 0.3f)
 						hkByGoalie = true;
 				}
 			if (hkByGoalie && hkPressB) {
@@ -9202,7 +9202,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (hkPause > 0) {
 				hkPause -= dt;
 				if (hkPause <= 0) // the faceoff: the puck drops after a moment no one knows
-					hkFo = 1, hkFoT = 1.5f, hkFoCount = 0, hkMsg = "Faceoff: press B on Go!", hkMsgT = 3;
+					hkFo = 1, hkFoT = 1.5f, hkFoCount = 0, hkMsg = btnLine(2, "Faceoff: press %s on Go!"), hkMsgT = 3;
 			} else if (hkFo) {
 				// X as it drops wins it (near the dot); too early, or slower than their centre, it's theirs
 				const float dx = mario.x - hkC.x, dz = mario.z - hkC.z;
@@ -9212,7 +9212,7 @@ struct ChristmasAdditions : sms::Mod {
 				if (hkFo == 1) {
 					const int n = (int)ceilf(hkFoT / 0.5f); // 3, 2, 1 counted down to the drop (1.5 s: Allebale)
 					if (n != hkFoCount && n > 0 && n <= 3)
-						hkFoCount = n, snprintf(hkMsgBuf, sizeof hkMsgBuf, "Faceoff: press B on Go!  %d", n), hkMsg = hkMsgBuf, hkMsgT = 1, sound(kSndHurry, mario);
+						hkFoCount = n, snprintf(hkMsgBuf, sizeof hkMsgBuf, "Faceoff: press %s on Go!  %d", btn('B'), n), hkMsg = hkMsgBuf, hkMsgT = 1, sound(kSndHurry, mario);
 					if (foPress && there)
 						win = 2, hkMsg = "Too early!", hkMsgT = 1.2f;
 					else if (hkFoT <= 0)
@@ -9771,7 +9771,7 @@ struct ChristmasAdditions : sms::Mod {
 			}
 			hkPuckArrow(dr, cw, ch);
 			if (hkByGoalie)
-				dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, "B   End the match");
+				dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, btnLine(0, "%s   End the match"));
 		}
 		if (hkMsgT > 0 && !viaFludd(hkMsg, hkMsgT, hkSaidT))
 			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, hkMsg);
@@ -11599,7 +11599,9 @@ struct ChristmasAdditions : sms::Mod {
 				if (game().size >= offsetof(SmsGameApi, wall_at) + sizeof(void*) && game().wall_at) {
 					const SmsVec3 mid = {a.x, a.y + 160, a.z};
 					SmsVec3 wn;
-					if (game().wall_at(&mid, 220.0f, &wn) && (wn.x * wn.x + wn.z * wn.z) > 0.25f)
+					// (only a wall it already nearly backs onto: Super Mario Bros' took a sliver of a block beside it, Dec 18)
+					if (game().wall_at(&mid, 220.0f, &wn) && (wn.x * wn.x + wn.z * wn.z) > 0.25f
+					    && (wn.x * sinf(yawHere) + wn.z * cosf(yawHere)) / sqrtf(wn.x * wn.x + wn.z * wn.z) > 0.5f)
 						yawHere = atan2f(wn.x, wn.z);
 				}
 				float fl;
@@ -11692,6 +11694,22 @@ struct ChristmasAdditions : sms::Mod {
 	char fluddText[160] = "";
 	float fluddFor = 0;
 	bool fluddWaiting = false;
+	// the game's buttons named as on the player's controller (setting "prompts", as Map Teleport's): the port reads the
+	// bottom face button as A and the right one as B (PlayStation's X and O, a Switch controller's B and A)
+	const char* btn(char game) const
+	{
+		switch (setting("prompts", 0)) {
+		case 1: return game == 'A' ? "X" : game == 'B' ? "O" : game == 'X' ? "Square" : "Triangle";
+		case 2: return game == 'A' ? "B" : game == 'B' ? "A" : game == 'X' ? "Y" : "X";
+		default: return game == 'A' ? "A" : game == 'B' ? "B" : game == 'X' ? "X" : "Y";
+		}
+	}
+	char btnText[3][64];
+	const char* btnLine(int slot, const char* fmt) // fmt with one %s: the game's B
+	{
+		snprintf(btnText[slot], sizeof btnText[slot], fmt, btn('B'));
+		return btnText[slot];
+	}
 	void fluddSay(const char* text, float secs)
 	{
 		// wrapped to the balloon: 28 letters a line, 3 lines
@@ -11746,7 +11764,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (wardMsgT > 0 && !viaFludd(wardMsg, wardMsgT, wardSaidT))
 			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, wardMsg);
 		else
-			dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, "B   Change suit");
+			dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, btnLine(1, "%s   Change suit"));
 	}
 	void lakituHud()
 	{
@@ -12751,6 +12769,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
 		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
 		optionChoice("race_ride", "What Mario rides in the sled race", {"Santa's sled and reindeer", "A snowmobile"}, 0);
+		optionChoice("prompts", "Button prompts for", {"Xbox", "PlayStation", "Switch", "GameCube"}, 0);
 		optionNumber("sled_volume", "Santa's sled sound volume (percent)", 100, 0, 200, 5);
 		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 4); // (Very hard the default: Allebale)
 		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
@@ -12957,7 +12976,7 @@ struct ChristmasAdditions : sms::Mod {
 						hkStart();
 					return;
 				}
-				e.text = wrap20(hkState == 3 ? "What a game! Well played, Mario!" : "Hockey! Elves vs soldiers, 3 periods. B shoots. Win it!");
+				e.text = wrap20(hkState == 3 ? "What a game! Well played, Mario!" : btnLine(2, "Hockey! Elves vs soldiers, 3 periods. %s shoots. Win it!"));
 				return;
 			}
 			if (e.npc && raceElfAt(e.npc)) {
