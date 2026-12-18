@@ -290,6 +290,11 @@ Next, in order:
 - **Dec 18, 1.14.10**: music/icecave.ogg (Allebale's Suno track; since 1.14.11 his second one, 2:54, ends ringing out; looped from
   its start), played by level 163's "Music icecave" box round the whole Ice Cave in every version (tools/level163.py).
 
+- **Level 164** (Dec 18, Allebale's Shine plan, tools/level164.py): each episode's Shine only in its own version (Workshop 5
+  ep 2, Ice Cave 6 ep 4, Lakitu 13 ep 7); a 100-coin Shine per level, one number everywhere (main 28, Workshop 15, Ice Cave 29,
+  SMB 14); red coin Shines in episode 6 (main 24 = episode 6's own, Workshop 30, Ice Cave 31, SMB 32: 8 coins made red,
+  spread); 48 more Ice Cave coins (it had 62). 15 Shines in all.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
