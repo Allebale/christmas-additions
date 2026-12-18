@@ -11217,6 +11217,59 @@ struct ChristmasAdditions : sms::Mod {
 	// fires with FLUDD; then it turns on Krampus and charges him down,
 	// and Mario sprays him or jumps on him while he is down: 3 hits, he melts away, and the Shine comes to Mario.
 	struct KFire { V at; float hp; }; // at: in the goat's frame
+	// the level's own straw goat (Christmas Mountain's, before level 154 took it out for the mod's): models/old_goat.bin,
+	// for each of its pictures its size and corners (SmsTexCorner, relative to the "Yule goat" marker as the level had it,
+	// turned -90), the pictures models/old_goat<k>.rgba; drawn where there is no Krampus
+	struct OldGoatPart { SmsTexture tex = 0; std::vector<SmsTexCorner> c; };
+	std::vector<OldGoatPart> oldGoat;
+	bool oldGoatTried = false;
+	V goatMarker = {0, 0, 0};
+	float goatMarkerYaw = 0;
+	std::vector<SmsTexCorner> oldGoatOut;
+	bool oldGoatDraw()
+	{
+		const SmsModelApi* md = api().models;
+		if (!oldGoatTried) {
+			oldGoatTried = true;
+			const std::string dir = std::string(api().core->mod_dir(handle())) + "/models/";
+			FILE* f = fopen((dir + "old_goat.bin").c_str(), "rb");
+			if (f) {
+				int hdr[3];
+				for (int k = 0; fread(hdr, sizeof hdr, 1, f) == 1 && hdr[2] > 0 && hdr[2] < 100000; k++) {
+					OldGoatPart part;
+					part.c.resize(hdr[2]);
+					if (fread(&part.c[0], 24, hdr[2], f) != (size_t)hdr[2])
+						break;
+					char name[32];
+					snprintf(name, sizeof name, "old_goat%d.rgba", k);
+					std::vector<uint8_t> px((size_t)hdr[0] * hdr[1] * 4);
+					if (FILE* t = fopen((dir + name).c_str(), "rb")) {
+						if (fread(&px[0], 1, px.size(), t) == px.size() && md->texture_create)
+							part.tex = md->texture_create(handle(), &px[0], hdr[0], hdr[1]);
+						fclose(t);
+					}
+					oldGoat.push_back(part);
+				}
+				fclose(f);
+			}
+			if (oldGoat.empty())
+				warn("models/old_goat.bin could not be read: the mod's goat stands there instead");
+		}
+		if (oldGoat.empty() || !md->draw_textured || tooFar(goatMarker.x, goatMarker.z))
+			return !oldGoat.empty();
+		const float turn = goatMarkerYaw + kPi / 2, c = cosf(turn), sn = sinf(turn);
+		for (const OldGoatPart& part : oldGoat) {
+			oldGoatOut.resize(part.c.size());
+			for (size_t i = 0; i < part.c.size(); i++) {
+				SmsTexCorner k = part.c[i];
+				const float x = k.x, z = k.z;
+				k.x = goatMarker.x + c * x + sn * z, k.y = goatMarker.y + k.y, k.z = goatMarker.z - sn * x + c * z;
+				oldGoatOut[i] = k;
+			}
+			md->draw_textured(&oldGoatOut[0], (int)oldGoatOut.size(), part.tex, SMS_BLEND_SOLID);
+		}
+		return true;
+	}
 	// the matador (Dec 18): a charge past him (it runs on straight), or one that hit him
 	bool kpChargeHit = false, kpChargePast = false, kpGoHome = false;
 	float kpChargeClose = 1e9f;
@@ -11305,6 +11358,7 @@ struct ChristmasAdditions : sms::Mod {
 				krHere = marker("Krampus", k);
 				if (!krHere)
 					k = g;
+				goatMarker = g, goatMarkerYaw = objectYaw(g) * kPi / 180;
 				// (the markers may be a little under the ground, out of Mario's way: they are coins)
 				float fl;
 				if (groundAt(v(g.x, g.y + 400, g.z), fl)) g.y = fl;
@@ -11324,6 +11378,9 @@ struct ChristmasAdditions : sms::Mod {
 			}
 		}
 		if (!kpHere || !SMS_API_HAS(&api(), models) || !api().models->draw_triangles)
+			return;
+		// without Krampus (episodes 1 to 7) the level's own straw goat, as it was before the mod drew it (Allebale, Dec 18)
+		if (!krHere && oldGoatDraw())
 			return;
 		if (!mGoatBody) {
 			mGoatBody = make(goatBody), mGoatHead = make(goatHead), mGoatLeg = make(goatLeg);
@@ -11523,7 +11580,7 @@ struct ChristmasAdditions : sms::Mod {
 					for (int f = 0; f < kKpFires && !used; f++) {
 						const V q = sub(w, fireAt[f]);
 						if (kFires[f].hp > 0 && dot(q, q) < 320.0f * 320.0f) {
-							kFires[f].hp -= 0.03f, used = true;
+							kFires[f].hp -= 0.012f, used = true; // (Dec 18: slower, Allebale)
 							if (kFires[f].hp <= 0)
 								kFires[f].hp = 0, addPuff(fireAt[f], 140), sound(0x3857, fireAt[f]);
 							else if (((int)(kFires[f].hp * 100)) % 9 == 0)
@@ -11787,6 +11844,64 @@ struct ChristmasAdditions : sms::Mod {
 		return true;
 	}
 	float hkSaidT = 0, raceSaidT = 0, lkSaidT = 0, kpSaidT = 0, wardSaidT = 0;
+	// FLUDD's word at the start of each of Christmas Mountain's episodes (Allebale, Dec 18): in its main stage (the one with the
+	// "Snow horizon" and the Yule goat), once an episode is begun, a few balloons one after another
+	int introEp = -1, introPart = 0;
+	float introT = 0, introSaidT = 0, introWait = 0;
+	double introClock = -1;
+	static const char* const* introLines(int ep)
+	{
+		static const char* const e1[] = {"Mario! The gnomes have taken over Santa's Castle!", "They are up on its roof. We must stop them!", nullptr};
+		static const char* const e2[] = {"The gnomes are off the roof, but they have taken shelter inside Santa's Castle!",
+		                                 "They are wreaking havoc in there. Let's go!", nullptr};
+		static const char* const e3[] = {"Santa is letting you use one of his sleds, as a token of his appreciation!",
+		                                 "He has made a little challenge for you, too.", nullptr};
+		static const char* const e4[] = {"Mario! The gnomes have taken over Santa's ice cave!", nullptr};
+		static const char* const e5[] = {"We have been invited to play a friendly ice hockey match...",
+		                                 "...against some of the enemies who have turned good!", nullptr};
+		static const char* const e6[] = {"I have picked up something that looks like a time device.", "We should check it out!", nullptr};
+		static const char* const e7[] = {"I have picked up a scavenger hunt for red coins!",
+		                                 "They are in the village, the castle, the ice cave and the time device.",
+		                                 "Let's finish the village first, then check all of the others!", nullptr};
+		static const char* const e8[] = {"Is that Shadow Mario dressed as Krampus?", "What is he doing? We should check it out!", nullptr};
+		static const char* const* all[8] = {e1, e2, e3, e4, e5, e6, e7, e8};
+		return ep >= 1 && ep <= 8 ? all[ep - 1] : nullptr;
+	}
+	void introHud()
+	{
+		const double tnow = api().core->time();
+		const float dt = introClock < 0 ? 0.0f : fminf(0.1f, (float)(tnow - introClock));
+		introClock = tnow;
+		if (!horizonHere || !kpHere || !SMS_API_HAS(&api(), draw))
+			return;
+		if (introT <= 0 && introPart == 0) { // a new episode begun: FLUDD speaks after a moment
+			const int ep = talkEpisode();
+			if (ep <= 0 || ep == introEp || !introLines(ep))
+				return;
+			if ((introWait += dt) < 1.5f)
+				return;
+			introEp = ep, introPart = 0, introWait = 0, introT = 5.5f;
+		}
+		const char* const* lines = introLines(introEp);
+		if (!lines || !lines[introPart]) {
+			introPart = 0, introT = 0;
+			return;
+		}
+		introT -= dt;
+		if (introT <= 0) {
+			if (lines[++introPart])
+				introT = 5.5f;
+			else {
+				introPart = 0, introT = 0;
+				return;
+			}
+		}
+		const SmsDrawApi* dr = api().draw;
+		float cw = 640, ch = 480;
+		if (dr->canvas) dr->canvas(&cw, &ch);
+		if (!viaFludd(lines[introPart], introT, introSaidT))
+			dr->text(cw / 2, ch * 0.3f, 22, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, lines[introPart]);
+	}
 	void wardrobeHud()
 	{
 		if (wardrobes.empty() || !SMS_API_HAS(&api(), draw) || (wardNear < 0 && wardMsgT <= 0))
@@ -13190,7 +13305,7 @@ struct ChristmasAdditions : sms::Mod {
 		});
 		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
-		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), fluddTick(); });
+		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), introHud(), fluddTick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
 		info("loaded: Santa hats, winter clothes, snowmen, Rudolph, Santa Mario and Christmas FLUDD");

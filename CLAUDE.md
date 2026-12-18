@@ -303,6 +303,12 @@ Next, in order:
   outward, and over 3000 from home (or a charge stopped in its first 0.5 s, kpGoHome) it trots home before pawing. Level 167 (from
   Allebale's 166, tools/level167.py): the Ice Cave's Sunshine enemies out, 8 "Gingerbread N" and "Bauble 4".."8" in.
 
+- **Dec 18, 1.16.0** (Allebale): introHud: FLUDD's lines at each episode's start (introLines, by talkEpisode(), in the main stage:
+  horizonHere and kpHere), one balloon after another 5.5 s each. Fires 0.012 a drop. Without "Krampus" the goat is the level's
+  old one (oldGoatDraw: mod/models/old_goat.bin + old_goat<k>.rgba, taken out of level 153 round 10100 -136 6790, draw_textured,
+  turned by the marker). Level 169 (tools/level169.py): the Ice Cave's lake pads solid (moved into the solid crystals' part),
+  its out-of-bounds plane water (Freezing water hurts), a floor at -6500; episodes 6 and 7 swapped (6 Super Mario Bros, 7 red coins).
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

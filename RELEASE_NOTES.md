@@ -1,3 +1,9 @@
+## Christmas Additions 1.16.0
+
+- **FLUDD tells you what's going on** at the start of every episode in Christmas Mountain.
+- **Episode 8**: the fires take longer to put out with FLUDD.
+- **Episodes 1 to 7**: the Yule goat looks as it used to (the level's own goat).
+
 ## Christmas Additions 1.15.2
 
 - **Episode 8**: the goat no longer gets stuck far out on the hills: a charge that carried it far off, or one that stopped against something at once, sends it trotting back toward its place first.
