@@ -1,3 +1,7 @@
+## Christmas Additions 1.15.2
+
+- **Episode 8**: the goat no longer gets stuck far out on the hills: a charge that carried it far off, or one that stopped against something at once, sends it trotting back toward its place first.
+
 ## Christmas Additions 1.15.1
 
 - **Episode 8**: putting out the goat's fires with FLUDD is back as the way to win; the goat still screams and charges like a bull while you do it. The Ole count is gone.
