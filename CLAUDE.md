@@ -287,7 +287,7 @@ Next, in order:
   marker where the elf who starts it stands: within 350, facing him 0.3), not a goalie. Level 162: Super Mario Bros'
   wardrobe was wedged in the start room's corner (half in its right wall, z 1120): now -47050 11245 1068, turned 180.
 
-- **Dec 18, 1.14.10**: music/icecave.ogg (Allebale's Suno track "Silver Bells at Dawn", 3:40, ends ringing out; looped from
+- **Dec 18, 1.14.10**: music/icecave.ogg (Allebale's Suno track; since 1.14.11 his second one, 2:54, ends ringing out; looped from
   its start), played by level 163's "Music icecave" box round the whole Ice Cave in every version (tools/level163.py).
 
 ## Later (Allebale, Nov 20: "add later")

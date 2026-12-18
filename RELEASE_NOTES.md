@@ -1,3 +1,7 @@
+## Christmas Additions 1.14.11
+
+- **Ice Cave music**: a new track for the Ice Cave.
+
 ## Christmas Additions 1.14.10
 
 - **Ice Cave music**: the Ice Cave has its own music, Silver Bells at Dawn (needs Christmas Mountain level 163 or newer).
