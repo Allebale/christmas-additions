@@ -20,6 +20,8 @@ SMS Launcher, with the mod installed from its Mods page, builds the level from y
 shows on the Levels page as the mod's, is put away while the mod is switched off and goes with it. The release
 build takes the level from a release of Allebale/Allebale-SMS-Levels (`tools/fetch-levels.sh`, `LEVELS_TAG`);
 run that script to have it in a local build too.
+A release made by hand, with a zip built elsewhere, gets the level put in its zip when its tag's build
+finishes (`tools/release-levels.sh`); a zip that has it already is left as it is.
 
 ## Needs
 

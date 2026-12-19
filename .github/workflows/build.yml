@@ -121,6 +121,11 @@ jobs:
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
+            # made by hand already (its zip built elsewhere): the levels put in its zips (tools/release-levels.sh)
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              tools/release-levels.sh "$tag" zip/*.zip
+              exit 0
+            fi
           else
             tag="v$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*//p' mod/mod.ini | head -1 | tr -d '\r')"
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
