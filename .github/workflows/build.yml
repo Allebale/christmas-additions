@@ -80,11 +80,15 @@ jobs:
           pattern: mod-*
           path: parts
       - name: Zip
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out
           for d in parts/mod-*; do cp -R "$d"/. out/; done
-          find out -type f
           id=$(sed -n 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*//p' mod/mod.ini | head -1 | tr -d '\r')
+          # the levels it brings (tools/fetch-levels.sh: Christmas Mountain), built by SMS Launcher from the player's disc
+          tools/fetch-levels.sh "out/$id/levels"
+          find out -type f
           version="${GITHUB_REF_NAME#v}"
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then
             version=$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*//p' mod/mod.ini | head -1 | tr -d '\r')

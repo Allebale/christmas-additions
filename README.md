@@ -15,6 +15,12 @@ switched on or off in the game's Mods menu.
 
 Download the zip from the latest release and unzip it into the game's `mods/` folder.
 
+The zip brings Christmas Mountain with it (`levels/christmas-mountain.smsworld`, the World editor level file).
+SMS Launcher, with the mod installed from its Mods page, builds the level from your own disc when you play: it
+shows on the Levels page as the mod's, is put away while the mod is switched off and goes with it. The release
+build takes the level from a release of Allebale/Allebale-SMS-Levels (`tools/fetch-levels.sh`, `LEVELS_TAG`);
+run that script to have it in a local build too.
+
 ## Needs
 
 A game with `api->parts`: Super Mario Sunshine Remastered, or its `snowman-enemy` build. Without it the
