@@ -1,3 +1,7 @@
+## Christmas Additions 1.18.2
+
+- **Mario's costume** is Santa by default again (it was the 1985 retro suit). Like every new default, it only applies if you haven't changed the setting yourself.
+
 ## Christmas Additions 1.18.1
 
 - **New default settings** (Allebale's): music at 40%, Christmas things drawn to 6 thousand, the game's characters to 60 thousand, icy water hurts, nozzle boxes wrapped, snow on Rudolph's nose, the 1985 retro suit with a beard, julmust 10% faster, slippery ice, and beaten enemies stay gone.

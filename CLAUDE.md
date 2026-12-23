@@ -322,6 +322,8 @@ Next, in order:
   Level 172 (episode 2 no FLUDD) dropped: Allebale keeps 171 ("with fludd was better").
   1.18.1: his settings the defaults (music 40, draw 6, npc draw 60, cold water, nozzle presents, nose snow, costume 3, beard,
   julmust 10, ice, enemies once), in the option lines and every read.
+  1.18.2 (Dec 23, Allebale): the costume's default Santa (1) again. 1.17.0-1.18.1 were rebuilt from the chat on Dec 23 (never
+  pushed); the rebuilt 1.18.1 .so matched the released one byte for byte (.text, .rodata). Push the source with every release.
 
 ## Later (Allebale, Nov 20: "add later")
 

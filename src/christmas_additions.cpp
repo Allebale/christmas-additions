@@ -4653,7 +4653,7 @@ struct ChristmasAdditions : sms::Mod {
 				retroMario = true, retroMarioLooks = 99, info("Mario wears the retro suit here");
 		}
 		// "retro_look": 0 his own suit's shapes in the 1985 colours (classicSuit), 1 the suit of blocks, 2 off
-		const int look = config().get_int(handle(), "retro_look", 0), chosen = config().get_int(handle(), "costume", 3);
+		const int look = config().get_int(handle(), "retro_look", 0), chosen = config().get_int(handle(), "costume", 1);
 		const bool stageRetro = retroMario && look != 2 && !wardrobePicked;
 		const bool retro = stageRetro || chosen >= 3, blocks = retro && (stageRetro ? look == 1 : chosen == 4);
 		if (blocks && !rCap && SMS_API_HAS(&api(), models))
@@ -11789,7 +11789,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (wardPress && wardNear >= 0) {
 			static const int kOrder[5] = {1, 2, 3, 4, 0};
 			static const char* kSuit[5] = {"His own clothes", "Santa suit", "Elf suit", "Retro suit (1985)", "Retro suit of blocks"};
-			const int now = config().get_int(handle(), "costume", 3);
+			const int now = config().get_int(handle(), "costume", 1);
 			int next = 1;
 			for (int k = 0; k < 5; k++)
 				if (kOrder[k] == now)
@@ -12947,7 +12947,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionChoice("snowfall", "Falling snow", {"Off", "In snowy levels", "Everywhere"}, 1);
 		optionBool("rudolph", "Yoshi is Rudolph the red-nosed reindeer", true);
 		optionBool("rudolph_nose_snow", "A little snow on Rudolph's nose", true);
-		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf", "Retro suit (1985 colours)", "Retro suit of blocks"}, 3);
+		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf", "Retro suit (1985 colours)", "Retro suit of blocks"}, 1); // Santa (Allebale, Dec 23; the retro suit 1.18.1)
 		optionChoice("retro_look", "Mario's retro suit where a level asks for it", {"His own suit in the 1985 colours", "A suit of blocks", "Off"}, 0);
 		optionBool("santa_beard", "A white beard with Mario's costume", true);
 		optionBool("no_moustache", "No Mario moustache", false);
