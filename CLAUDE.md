@@ -316,6 +316,11 @@ Next, in order:
   1.17.1: goatbattle.ogg made again without the mp3's cover picture (a theora stream first: "could not read"; use ffmpeg -vn).
   Level 171 (tools/level171.py): fly-ins of episode 7 onto a red coin (-6196 3056 -405), episode 8 onto the Yule goat.
 
+- **Dec 19, 1.18.0** (Allebale: the second floor's belts an fps nuke): slats as models (slatMesh, kPhases 16 per belt, made when
+  first seen, dropSlats at STAGE_LOADED); machines and items one unseen() look each, then drawRaw; toys past 3000 only their
+  biggest piece; toysTick/bombsTick dt 0 while beltRide (Mario carried, 0.4 s after); the hammer 3.6 s a swing.
+  Level 172 (episode 2 no FLUDD) dropped: Allebale keeps 171 ("with fludd was better").
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer

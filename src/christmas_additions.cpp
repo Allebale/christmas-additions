@@ -6413,6 +6413,8 @@ struct ChristmasAdditions : sms::Mod {
 		bombClock = t;
 		if (dt > 0.1f)
 			dt = 0.1f;
+		if (beltRide > 0)
+			dt = 0;
 		if (bombs.empty() && baubleLooks < 8 && game().find_object && game().object_position) {
 			baubleLooks++;
 			for (int i = 0; i < 64; i++) {
@@ -7167,6 +7169,8 @@ struct ChristmasAdditions : sms::Mod {
 		toyClock = now2;
 		if (dt > 0.1f)
 			dt = 0.1f;
+		if (beltRide > 0) // Mario on a conveyor belt: the enemies stand still (Allebale, Dec 19: the fps there)
+			dt = 0;
 		if (toys.empty() && toyLooks < 8 && game().find_object && game().object_position) {
 			toyLooks++;
 			const char* const kNames[3] = {"Toy soldier %d", "Rocking horse %d", "Jack %d"};
@@ -7384,6 +7388,22 @@ struct ChristmasAdditions : sms::Mod {
 	std::vector<Belt> belts;
 	int beltLooks = 0;
 	double beltClock = -1;
+	static const int kPhases = 16;
+	std::vector<SmsMesh> slatMesh; // each belt's slats at each of kPhases places (made when first seen)
+	float beltRide = 0;              // Mario on a belt (and a moment after): enemies stand still
+	void dropSlats()
+	{
+		for (size_t i = 0; i < slatMesh.size(); i++)
+			if (slatMesh[i] && slatMesh[i] != (SmsMesh)-1 && SMS_API_HAS(&api(), models) && api().models->destroy)
+				api().models->destroy(handle(), slatMesh[i]);
+		slatMesh.clear();
+	}
+	// a model drawn where the caller has already found it in sight (one look for a machine or an item's many parts)
+	void drawRaw(SmsMesh mesh, const float m[3][4])
+	{
+		if (mesh)
+			api().models->draw(mesh, SMS_FRAME_WORLD, 0, m);
+	}
 	void beltsTick(const SmsPlayer& p)
 	{
 		float dt = beltClock < 0 ? 0.0f : (float)(now - beltClock);
@@ -7467,31 +7487,40 @@ struct ChristmasAdditions : sms::Mod {
 			const V mid = add(bt.a, mul(ab, 0.5f));
 			if (tooFar(mid.x, mid.z) && tooFar(bt.a.x, bt.a.z) && tooFar(bt.b.x, bt.b.z))
 				continue;
-			// the slats: dark rubber, running along, a thin pale line between each
-			int stretch = -1;
-			bool hid = false;
-			for (float s = s0 + off; s + kGap * 0.8f < s1; s += kGap) {
-				if ((int)(s / 1000) != stretch) { // each stretch of the belt seen or not
-					stretch = (int)(s / 1000);
-					const V mid2 = add(bt.a, mul(dir, fminf(len, stretch * 1000.0f + 500)));
-					hid = tooFar(mid2.x, mid2.z) || unseen(mid2.x, mid2.y, mid2.z);
-				}
-				if (hid)
-					continue;
-				V da, db;
-				const V a = beltPoint((int)i, s, &da), b = beltPoint((int)i, s + kGap * 0.8f, &db);
-				slat(a, da, b, db);
-			}
-			if (turning && !tooFar(bt.b.x, bt.b.z) && !unseen(bt.b.x, bt.b.y, bt.b.z)) // and round its turn, fanning out
-				for (float u = off; u + kGap * 0.8f < 2 * kTurn; u += kGap) {
-					V a, da, b, db;
-					if (!turnPoint((int)i, nx, u, a, da) || !turnPoint((int)i, nx, u + kGap * 0.8f, b, db))
-						break;
+			// the slats: dark rubber, running along; made once as a model for each of kPhases places along a gap
+			// (Dec 19: built and drawn as triangles every frame they took the frame rate)
+			if (unseen(mid.x, mid.y, mid.z) && unseen(bt.a.x, bt.a.y, bt.a.z) && unseen(bt.b.x, bt.b.y, bt.b.z))
+				continue;
+			const int phase = (int)(off / kGap * kPhases) % kPhases;
+			if (slatMesh.size() < belts.size() * kPhases)
+				slatMesh.resize(belts.size() * kPhases, 0);
+			SmsMesh& mesh = slatMesh[i * kPhases + phase];
+			if (!mesh && SMS_API_HAS(&api(), models) && api().models->create) {
+				c.clear();
+				const float o = phase * kGap / kPhases;
+				for (float s = s0 + o; s + kGap * 0.8f < s1; s += kGap) {
+					V da, db;
+					const V a = beltPoint((int)i, s, &da), b = beltPoint((int)i, s + kGap * 0.8f, &db);
 					slat(a, da, b, db);
 				}
+				if (turning)
+					for (float u = o; u + kGap * 0.8f < 2 * kTurn; u += kGap) {
+						V a, da, b, db;
+						if (!turnPoint((int)i, nx, u, a, da) || !turnPoint((int)i, nx, u + kGap * 0.8f, b, db))
+							break;
+						slat(a, da, b, db);
+					}
+				if (!c.empty())
+					mesh = api().models->create(handle(), &c[0], (int)c.size());
+				if (!mesh)
+					mesh = (SmsMesh)-1; // (none: not tried again)
+			}
+			if (mesh && mesh != (SmsMesh)-1) {
+				const float id[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+				api().models->draw(mesh, SMS_FRAME_WORLD, 0, id);
+			}
 		}
-		if (!c.empty() && SMS_API_HAS(&api(), models) && api().models->draw_triangles)
-			api().models->draw_triangles(&c[0], (int)c.size());
+		beltRide = carried ? 0.4f : fmaxf(0, beltRide - dt);
 	}
 
 	// ==== Santa's Workshop's factory (Dec 3): where a level puts invisible coins named so, on its belts ("Belt N",
@@ -8209,7 +8238,8 @@ struct ChristmasAdditions : sms::Mod {
 		for (size_t i = 0; i < machines.size(); i++) {
 			Machine& mc = machines[i];
 			const V l = localOf(mc, p);
-			const bool seen = !tooFar(mc.at.x, mc.at.z);
+			// (one look for the whole machine: each part looked for itself took the frame rate, Dec 19)
+			const bool seen = !tooFar(mc.at.x, mc.at.z) && !(unseen(mc.at.x, mc.at.y + 400, mc.at.z) && unseen(mc.at.x, mc.at.y + 1200, mc.at.z));
 			const float near2 = (p.position.x - mc.at.x) * (p.position.x - mc.at.x) + (p.position.z - mc.at.z) * (p.position.z - mc.at.z);
 			if (mc.kind == 0) { // ---- the saw: up 1.6 s, down fast, 0.6 s cutting, up again; 3 s
 				const float tt = fmodf(t + mc.phase, 3.0f);
@@ -8220,10 +8250,10 @@ struct ChristmasAdditions : sms::Mod {
 				if (canHurt && !down && fabsf(l.z) < 45 && fabsf(l.x) < 570 && l.y + 160 > cy - 175 && l.y < cy + 175) // (the blades' own size)
 					beltHit(p, add(mc.at, v(0, l.y, 0)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
 				if (seen) {
-					toyFrame(m, mc.at, mc.yaw), draw(mSawHouse, m);
-					toyFrame(m, add(mc.at, v(0, 900, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, 900 - cy, 1)), draw(mRodDown, m);
+					toyFrame(m, mc.at, mc.yaw), drawRaw(mSawHouse, m);
+					toyFrame(m, add(mc.at, v(0, 900, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, 900 - cy, 1)), drawRaw(mRodDown, m);
 					for (int b = -1; b <= 1; b++) // three blades on one shaft, across the belt
-						toyFrame(m, worldOf(mc, v(b * 390.0f, cy, 0)), mc.yaw, 0, v(0, 0, 0), t * 14 + b), draw(mSawBlade, m);
+						toyFrame(m, worldOf(mc, v(b * 390.0f, cy, 0)), mc.yaw, 0, v(0, 0, 0), t * 14 + b), drawRaw(mSawBlade, m);
 				}
 			} else if (mc.kind == 1) { // ---- the press: up, a slam, held, up slowly; 3.2 s
 				const float tt = fmodf(t + mc.phase, 3.2f);
@@ -8234,12 +8264,12 @@ struct ChristmasAdditions : sms::Mod {
 				if (canHurt && !down && tt > 1.4f && tt < 2.3f && fabsf(l.z) < 270 && fabsf(l.x) < 620 && l.y + 160 > b && l.y < b + 150) // (the head's own size)
 					beltHit(p, add(mc.at, v(0, l.y, 0)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
 				if (seen) {
-					toyFrame(m, mc.at, mc.yaw), draw(mPressFrame, m);
-					toyFrame(m, add(mc.at, v(0, b, 0)), mc.yaw), draw(mPressHead, m);
-					toyFrame(m, add(mc.at, v(0, b + 146, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, fmaxf(1, 870 - b - 146), 1)), draw(mRodUp, m);
+					toyFrame(m, mc.at, mc.yaw), drawRaw(mPressFrame, m);
+					toyFrame(m, add(mc.at, v(0, b, 0)), mc.yaw), drawRaw(mPressHead, m);
+					toyFrame(m, add(mc.at, v(0, b + 146, 0)), mc.yaw, 0, v(0, 0, 0), 0, v(1, fmaxf(1, 870 - b - 146), 1)), drawRaw(mRodUp, m);
 				}
-			} else if (mc.kind == 2) { // ---- the hammer: swinging along the belt through its lowest point, 2.6 s a swing to and fro
-				const float a = 1.15f * sinf((t + mc.phase) * 2 * kPi / 2.6f);
+			} else if (mc.kind == 2) { // ---- the hammer: swinging along the belt through its lowest point, 3.6 s a swing to and fro (2.6 till 1.18.0)
+				const float a = 1.15f * sinf((t + mc.phase) * 2 * kPi / 3.6f);
 				const float hz = -900 * sinf(a), hy = 1050 - 900 * cosf(a);
 				if (canHurt && !down && fabsf(l.x) < 600 && fabsf(l.z - hz) < 95 && l.y + 160 > hy - 75 && l.y < hy + 75) // (the mallet's own size)
 					beltHit(p, worldOf(mc, v(0, l.y, hz)), v(sinf(mc.yaw), 0, cosf(mc.yaw)));
@@ -8247,8 +8277,8 @@ struct ChristmasAdditions : sms::Mod {
 					sound(0x3867, mc.at), mc.last = 0;
 				mc.last += dt;
 				if (seen) {
-					toyFrame(m, mc.at, mc.yaw), draw(mHammerG, m);
-					toyFrame(m, add(mc.at, v(0, 1050, 0)), mc.yaw, a), draw(mHammerS, m);
+					toyFrame(m, mc.at, mc.yaw), drawRaw(mHammerG, m);
+					toyFrame(m, add(mc.at, v(0, 1050, 0)), mc.yaw, a), drawRaw(mHammerS, m);
 				}
 			} else if (mc.kind == 3) { // ---- the sprayer: a burst of paint across the belt, 1.1 s of every 2.8
 				const float tt = fmodf(t + mc.phase, 2.8f);
@@ -8256,11 +8286,11 @@ struct ChristmasAdditions : sms::Mod {
 				const int col = (int)((t + mc.phase) / 2.8f) & 3;
 				// (its paint harmless since Dec 17, Allebale: no hurt, no knocking Mario back)
 				if (seen) {
-					toyFrame(m, mc.at, mc.yaw), draw(mSprayPost, m);
+					toyFrame(m, mc.at, mc.yaw), drawRaw(mSprayPost, m);
 					if (on)
 						for (int k = 0; k < 12; k++) {
 							const float f = fmodf(tt * 2.2f + k * 0.23f, 1.0f), sp = (k % 5 - 2) * 0.12f;
-							toyFrame(m, worldOf(mc, v(660 - f * 1320, 140 + sp * 300 * f - 120 * f * f, (k % 7 - 3) * 30.0f * f)), 0), draw(mDrop[col], m);
+							toyFrame(m, worldOf(mc, v(660 - f * 1320, 140 + sp * 300 * f - 120 * f * f, (k % 7 - 3) * 30.0f * f)), 0), drawRaw(mDrop[col], m);
 						}
 				}
 			} else if (mc.kind == 4) { // ---- an assembly: an elf each side at a bench, building what comes past
@@ -8269,17 +8299,17 @@ struct ChristmasAdditions : sms::Mod {
 						const float bob = 1 + 0.03f * sinf(t * 5 + s), turn = 0.25f * sinf(t * 2.3f + s * 1.7f);
 						const float side = mc.yaw + (s < 0 ? kPi / 2 : -kPi / 2); // facing the belt
 						const V at = worldOf(mc, v(s * 770.0f, 0, s * 260.0f));
-						toyFrame(m, worldOf(mc, v(s * 1000.0f, 0, s * 260.0f)), mc.yaw), draw(mBench, m);
+						toyFrame(m, worldOf(mc, v(s * 1000.0f, 0, s * 260.0f)), mc.yaw), drawRaw(mBench, m);
 						V r, u, f;
 						deerFrame(side + turn, 0, r, u, f);
 						const float bm[3][4] = {{r.x, 0, f.x, at.x}, {0, bob, 0, at.y}, {r.z, 0, f.z, at.z}};
 						if (mc.gnomes) { // a gnome instead, rocking as he works, cackling over the wicked toys
 							const float rock = 0.08f * sinf(t * 6 + s);
-							toyFrame(m, at, side + turn, rock, v(0, 0, 0), 0.05f * sinf(t * 4 + s), v(1, bob, 1)), draw(mGnomeWorker, m);
+							toyFrame(m, at, side + turn, rock, v(0, 0, 0), 0.05f * sinf(t * 4 + s), v(1, bob, 1)), drawRaw(mGnomeWorker, m);
 							continue;
 						}
-						draw(mWorker[s > 0], bm);
-						toyFrame(m, add(at, v(0, kElfNeckY * bob, 0)), side + turn * 1.4f, -0.25f + 0.15f * sinf(t * 3 + s)), draw(mWorkerHead[s > 0], m);
+						drawRaw(mWorker[s > 0], bm);
+						toyFrame(m, add(at, v(0, kElfNeckY * bob, 0)), side + turn * 1.4f, -0.25f + 0.15f * sinf(t * 3 + s)), drawRaw(mWorkerHead[s > 0], m);
 					}
 			} else if (mc.kind == 5) { // ---- a magic tree, 15 s: sparkles into the stump, a sprout, growing tier by tier, the
 				// star; an elf with an axe chops four times (chips flying, the tree shaking), it creaks, tips and falls toward
@@ -8305,7 +8335,7 @@ struct ChristmasAdditions : sms::Mod {
 					continue;
 				treeLook(mc, tt, t, [&](int k, const float (*fm)[4]) {
 					SmsMesh const mesh[13] = {mStump, mTrunk, mTier[0], mTier[1], mTier[2], mStar, mWorker[0], mWorker[1], mWorkerHead[0], mWorkerHead[1], mAxe, mChip, mGnomeLumber};
-					draw(mesh[k], fm);
+					drawRaw(mesh[k], fm);
 				});
 				// the felled tree magicked into a log, floating up onto the belt
 				if (tt >= 11.6f && tt < 12.6f && mc.belt >= 0) {
@@ -8315,7 +8345,7 @@ struct ChristmasAdditions : sms::Mod {
 					const V from = add(add(mc.at, mul(fwd, 550)), v(0, 60, 0)), to = mc.drop;
 					const float arc = fmaxf(150.0f, to.y - from.y) + 250;
 					const V at = add(add(from, mul(sub(to, from), ease(k))), v(0, arc * sinf(k * kPi) * 0.6f, 0));
-					toyFrame(m, at, atan2f(dir.x, dir.z), 0, v(0, 58, 0), k * 6, v(fminf(1, k * 2), fminf(1, k * 2), 1)), draw(mLog, m);
+					toyFrame(m, at, atan2f(dir.x, dir.z), 0, v(0, 58, 0), k * 6, v(fminf(1, k * 2), fminf(1, k * 2), 1)), drawRaw(mLog, m);
 					if (haveCam && puffTex)
 						twinkle(glow, cam, at, 260, 8, t);
 				}
@@ -8346,10 +8376,10 @@ struct ChristmasAdditions : sms::Mod {
 				for (int k = 0; k < 11; k++) { // sweets tumbling under the dome
 					const float a = t * (1.3f + 0.35f * (k % 3)) + k * 0.57f, r = 70 + (k * 53) % 170;
 					const float y = 1120 + (k % 4) * 38 + 45 * sinf(t * 3.1f + k * 1.7f);
-					toyFrame(m, worldOf(mc, v(r * cosf(a), y, r * sinf(a))), a * 2, t * 2 + k), draw(mCandyBall[k & 3], m);
+					toyFrame(m, worldOf(mc, v(r * cosf(a), y, r * sinf(a))), a * 2, t * 2 + k), drawRaw(mCandyBall[k & 3], m);
 				}
 				const float len = sqrtf(dot(d, d)), hy = atan2f(d.x, d.z), pt = atan2f(sqrtf(d.x * d.x + d.z * d.z), d.y);
-				toyFrame(m, spout, hy, pt, v(0, 0, 0), 0, v(1, len, 1)), draw(mCandyChute, m);
+				toyFrame(m, spout, hy, pt, v(0, 0, 0), 0, v(1, len, 1)), drawRaw(mCandyChute, m);
 				if (!mc.idle && t5 > 2.0f && t5 < 3.6f) { // the sweet out of the spout, up the chute and off its end
 					V at;
 					if (t5 < 3.4f)
@@ -8358,7 +8388,7 @@ struct ChristmasAdditions : sms::Mod {
 						const float k = (t5 - 3.4f) / 0.2f;
 						at = add(over, v(0, 30 - 230 * k * k, 0));
 					}
-					toyFrame(m, at, hy + t * 2, 0), draw(mCandyItem[mc.color & 3], m);
+					toyFrame(m, at, hy + t * 2, 0), drawRaw(mCandyItem[mc.color & 3], m);
 				}
 				if (haveCam && puffTex)
 					twinkle(glow, cam, worldOf(mc, v(0, 1200, 0)), 320, 6, t, 20);
@@ -8377,11 +8407,11 @@ struct ChristmasAdditions : sms::Mod {
 					toyHit(p, mc.at);
 				if (!seen)
 					continue;
-				toyFrame(m, mc.at, 0), draw(mRim, m);
-				toyFrame(m, v(mc.at.x, surf, mc.at.z), t * 0.3f), draw(mSurf[mc.color], m);
+				toyFrame(m, mc.at, 0), drawRaw(mRim, m);
+				toyFrame(m, v(mc.at.x, surf, mc.at.z), t * 0.3f), drawRaw(mSurf[mc.color], m);
 				for (int k = 0; k < 4; k++) { // bubbles growing and popping
 					const float bt = fmodf(t * 0.8f + k * 0.37f + mc.phase, 1.0f), a = k * 1.9f + mc.phase, r = 80 + k * 70.0f;
-					toyFrame(m, v(mc.at.x + r * cosf(a), surf - 50, mc.at.z + r * sinf(a)), 0, 0, v(0, 0, 0), 0, v(bt * 0.6f, bt * 0.5f, bt * 0.6f)), draw(mBlob[mc.color], m);
+					toyFrame(m, v(mc.at.x + r * cosf(a), surf - 50, mc.at.z + r * sinf(a)), 0, 0, v(0, 0, 0), 0, v(bt * 0.6f, bt * 0.5f, bt * 0.6f)), drawRaw(mBlob[mc.color], m);
 				}
 				// the ladle: resting over the pool, dipping in, over to the belt, tipping, and back
 				const V home = add(mc.at, v(0, 420 + 30 * sinf(t * 1.5f), 0)), over = add(mc.drop, v(0, 380, 0));
@@ -8400,9 +8430,9 @@ struct ChristmasAdditions : sms::Mod {
 					at = add(add(over, mul(sub(home, over), k)), v(0, 200 * sinf(k * kPi), 0));
 				}
 				const float face = atan2f(mc.drop.x - mc.at.x, mc.drop.z - mc.at.z);
-				toyFrame(m, at, face + kPi, tip), draw(mLadle, m);
+				toyFrame(m, at, face + kPi, tip), drawRaw(mLadle, m);
 				if (full)
-					toyFrame(m, add(at, v(0, -10, 0)), 0, 0, v(0, 0, 0), 0, v(0.9f, 0.7f, 0.9f)), draw(mBlob[mc.color], m);
+					toyFrame(m, add(at, v(0, -10, 0)), 0, 0, v(0, 0, 0), 0, v(0.9f, 0.7f, 0.9f)), drawRaw(mBlob[mc.color], m);
 				if (haveCam && puffTex) {
 					twinkle(glow, cam, add(at, v(0, 40, 0)), 160, 5, t, 18);
 					if (tt > 3.8f && tt < 7.5f)
@@ -8472,7 +8502,9 @@ struct ChristmasAdditions : sms::Mod {
 				if (canHurt && !down && fabsf(lx - cx) < bx + 30 && fabsf(lz) < bz + 30 && ly > -120 && ly < bh)
 					it.fall > 0 ? toyHit(p, it.at) : beltHit(p, it.at, dir);
 			}
-			if (!tooFar(it.at.x, it.at.z)) {
+			const float idx = p.position.x - it.at.x, idz = p.position.z - it.at.z;
+			const bool farItem = idx * idx + idz * idz > 3000.0f * 3000.0f; // far off: a toy as its biggest piece only
+			if (!tooFar(it.at.x, it.at.z) && !unseen(it.at.x, it.at.y + 80, it.at.z)) {
 				const float yaw = it.fall > 0 ? atan2f(it.vel.x, it.vel.z) : atan2f(dir.x, dir.z);
 				const float pitch = it.fall > 0 ? it.spin : -atan2f(dir.y, sqrtf(dir.x * dir.x + dir.z * dir.z));
 				// a finished toy fallen over now and then (a tenth; of the gnomes' wicked ones, more), toppling onto its side
@@ -8483,22 +8515,24 @@ struct ChristmasAdditions : sms::Mod {
 				toyFrame(m, at, yaw, pitch, v(0, 0, 0), tipped * kPi / 2 * (it.luck * 100 - floorf(it.luck * 100) < 0.5f ? 1 : -1));
 				if (it.kind == 5) {
 					toyFrame(m, at, yaw + t * 1.5f, 0);
-					draw(mJulmust, m);
+					drawRaw(mJulmust, m);
 				} else if (it.kind == 6)
-					draw(mCandyItem[it.color & 3], m);
+					drawRaw(mCandyItem[it.color & 3], m);
 				else if (it.kind == 0)
-					draw(mLog, m);
+					drawRaw(mLog, m);
 				else if (it.kind == 1)
-					draw(mCut, m);
+					drawRaw(mCut, m);
 				else if (it.kind == 2)
-					draw(mBlob[it.color], m);
+					drawRaw(mBlob[it.color], m);
 				else if (it.kind == 3)
-					draw(mParts[it.color], m);
+					drawRaw(mParts[it.color], m);
 				else {
 					const int n = it.toy == 0 ? 7 : it.toy == 1 ? 5 : 3;
 					const float bn = it.built * n;
 					const int shown = it.built >= 1 ? n : (int)bn;
 					for (int k = 0; k <= shown && k < n; k++) {
+						if (farItem && k != (it.toy == 0 ? 2 : 0) && it.built >= 1)
+							continue;
 						float pm[3][4];
 						memcpy(pm, m, sizeof pm);
 						if (k == shown) { // the next piece, coming from an elf's hands
@@ -8528,7 +8562,7 @@ struct ChristmasAdditions : sms::Mod {
 								memcpy(pm, q, sizeof pm);
 							}
 						}
-						draw(piece, pm);
+						drawRaw(piece, pm);
 					}
 				}
 			}
@@ -13307,7 +13341,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), dropSlats(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), introHud(), fluddTick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });

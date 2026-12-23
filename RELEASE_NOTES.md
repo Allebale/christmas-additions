@@ -1,3 +1,9 @@
+## Christmas Additions 1.18.0
+
+- **Santa's Workshop runs faster**: the conveyor belts' moving slats are made once instead of every frame, the machines and the toys on the belts are each checked once for being in sight, and toys far off are drawn simpler.
+- **Enemies stand still** while Mario rides a conveyor belt.
+- **The hammer** swings slower.
+
 ## Christmas Additions 1.17.1
 
 - **Episode 8**: the goat fight's music now plays (its file could not be read).
