@@ -11351,6 +11351,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	void krampusTick(const SmsPlayer& p)
 	{
+		gameMusic("goatbattle", kpHere && kpState >= 2 && kpState <= 4); // the fight's own music (Allebale's track, Dec 19)
 		if (kpLooks < 60 && !kpHere && game().find_object) {
 			kpLooks++;
 			V g, k;
@@ -11453,7 +11454,7 @@ struct ChristmasAdditions : sms::Mod {
 			} else if (kpSub == 0) { // eyeing him, pawing the ground, its head going down
 				toward(goatYaw, wantYaw, dt * 2.6f), goatSpeed = 0, goatPaw += dt * 9;
 				goatHeadDown = fminf(0.55f, goatHeadDown + dt * 0.9f), goatRear = fmaxf(0, goatRear - dt * 1.5f);
-				if (goatT > 1.3f)
+				if (goatT > 0.6f) // its rest between charges (1.3 s till 1.17.0, Allebale: faster)
 					kpSub = 4, goatT = 0, goatPaw = 0, goatScream();
 			} else if (kpSub == 4) { // screaming: up on its hind legs a moment, then its head down at him
 				toward(goatYaw, wantYaw, dt * 3.0f);
@@ -11550,7 +11551,7 @@ struct ChristmasAdditions : sms::Mod {
 				}
 			}
 			if (krHits >= 3 && krAir == 0 && kpState == 4)
-				kpState = 5, kpT = 0, krMelt = 0, kpShineBring = 3, kpSay("Krampus is beaten!", 4), sound(0x89AC, krAt);
+				kpState = 5, kpT = 0, krMelt = 0, kpShineBring = 3, kpSay("Krampus is beaten! Christmas is saved, Mario!", 5), sound(0x89AC, krAt);
 		} else if (kpState == 5) { // he melts away; the goat stands calm
 			krMelt = fminf(1, krMelt + dt * 0.6f), krAnim = 5;
 			goatSpeed = 0, goatHeadDown = fmaxf(0, goatHeadDown - dt * 0.5f), goatRear = 0;
@@ -11851,7 +11852,9 @@ struct ChristmasAdditions : sms::Mod {
 	double introClock = -1;
 	static const char* const* introLines(int ep)
 	{
-		static const char* const e1[] = {"Mario! The gnomes have taken over Santa's Castle!", "They are up on its roof. We must stop them!", nullptr};
+		static const char* const e1[] = {"Mario! The gnomes have taken over Santa's Castle!", "They are up on its roof. We must stop them!",
+		                                 "Something new: hold L to aim like in a shooter, which makes aiming easier.",
+		                                 "And press D-pad Down for first person. Press it again to go back.", nullptr};
 		static const char* const e2[] = {"The gnomes are off the roof, but they have taken shelter inside Santa's Castle!",
 		                                 "They are wreaking havoc in there. Let's go!", nullptr};
 		static const char* const e3[] = {"Santa is letting you use one of his sleds, as a token of his appreciation!",
@@ -11863,7 +11866,8 @@ struct ChristmasAdditions : sms::Mod {
 		static const char* const e7[] = {"I have picked up a scavenger hunt for red coins!",
 		                                 "They are in the village, the castle, the ice cave and the time device.",
 		                                 "Let's finish the village first, then check all of the others!", nullptr};
-		static const char* const e8[] = {"Is that Shadow Mario dressed as Krampus?", "What is he doing? We should check it out!", nullptr};
+		static const char* const e8[] = {"Is that Shadow Mario dressed as Krampus?", "What is he doing? We should check it out!",
+		                                 "Could Shadow Mario have been behind all the gnomes and the other enemies?", nullptr};
 		static const char* const* all[8] = {e1, e2, e3, e4, e5, e6, e7, e8};
 		return ep >= 1 && ep <= 8 ? all[ep - 1] : nullptr;
 	}

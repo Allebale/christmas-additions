@@ -1,3 +1,12 @@
+## Christmas Additions 1.17.1
+
+- **Episode 8**: the goat fight's music now plays (its file could not be read).
+
+## Christmas Additions 1.17.0
+
+- **Episode 8**: the goat fight has its own music, the goat rests less between charges, and FLUDD says Christmas is saved when Krampus is beaten.
+- **FLUDD**: in episode 1 he also tells you about aiming with L and first person on D-pad Down; in episode 8 he wonders if Shadow Mario was behind it all.
+
 ## Christmas Additions 1.16.0
 
 - **FLUDD tells you what's going on** at the start of every episode in Christmas Mountain.

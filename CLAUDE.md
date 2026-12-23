@@ -309,6 +309,13 @@ Next, in order:
   turned by the marker). Level 169 (tools/level169.py): the Ice Cave's lake pads solid (moved into the solid crystals' part),
   its out-of-bounds plane water (Freezing water hurts), a floor at -6500; episodes 6 and 7 swapped (6 Super Mario Bros, 7 red coins).
 
+- **Dec 19, 1.17.0** (Allebale): music/goatbattle.ogg (his track) while kpState 2..4 (gameMusic); the goat paws 0.6 s; FLUDD's
+  episode 1 lines tell of First Person's L aim and D-pad Down. Level 170 (tools/level170.py): the Workshop's crane out, the 100-coin
+  and red coin Shines of the Workshop and Ice Cave by its start / its episode Shine (were at 0 300 20000), the red coin ones named
+  "Red coin Shine"; requires Christmas Additions 1.17.0, First Person 1.3.2, FLUDD Weapons 1.4.2.
+  1.17.1: goatbattle.ogg made again without the mp3's cover picture (a theora stream first: "could not read"; use ffmpeg -vn).
+  Level 171 (tools/level171.py): fly-ins of episode 7 onto a red coin (-6196 3056 -405), episode 8 onto the Yule goat.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
