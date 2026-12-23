@@ -1,3 +1,7 @@
+## Christmas Additions 1.18.1
+
+- **New default settings** (Allebale's): music at 40%, Christmas things drawn to 6 thousand, the game's characters to 60 thousand, icy water hurts, nozzle boxes wrapped, snow on Rudolph's nose, the 1985 retro suit with a beard, julmust 10% faster, slippery ice, and beaten enemies stay gone.
+
 ## Christmas Additions 1.18.0
 
 - **Santa's Workshop runs faster**: the conveyor belts' moving slats are made once instead of every frame, the machines and the toys on the belts are each checked once for being in sight, and toys far off are drawn simpler.

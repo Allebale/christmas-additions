@@ -320,6 +320,8 @@ Next, in order:
   first seen, dropSlats at STAGE_LOADED); machines and items one unseen() look each, then drawRaw; toys past 3000 only their
   biggest piece; toysTick/bombsTick dt 0 while beltRide (Mario carried, 0.4 s after); the hammer 3.6 s a swing.
   Level 172 (episode 2 no FLUDD) dropped: Allebale keeps 171 ("with fludd was better").
+  1.18.1: his settings the defaults (music 40, draw 6, npc draw 60, cold water, nozzle presents, nose snow, costume 3, beard,
+  julmust 10, ice, enemies once), in the option lines and every read.
 
 ## Later (Allebale, Nov 20: "add later")
 

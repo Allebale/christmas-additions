@@ -3980,7 +3980,7 @@ struct ChristmasAdditions : sms::Mod {
 		SmsPlayer m;
 		memset(&m, 0, sizeof m);
 		m.size = sizeof m;
-		if (!icyGround || (config().get_int(handle(), "ice", 0) == 0 && !hockeyHere) || !player().get || !player().get(&m) || !m.valid ||
+		if (!icyGround || (config().get_int(handle(), "ice", 1) == 0 && !hockeyHere) || !player().get || !player().get(&m) || !m.valid ||
 		    !player().set_position) {
 			skate.have = skate.gliding = false;
 			return;
@@ -4351,7 +4351,7 @@ struct ChristmasAdditions : sms::Mod {
 	bool viewOk = false;
 	void viewUpdate(const SmsCamera* cam)
 	{
-		const int k = setting("draw_distance", 8);
+		const int k = setting("draw_distance", 6);
 		viewFar2 = k > 0 && cam ? (k * 1000.0f) * (k * 1000.0f) : 0;
 		viewOk = cam != 0;
 		if (cam)
@@ -4456,7 +4456,7 @@ struct ChristmasAdditions : sms::Mod {
 			return;
 		draw(antlers, hm);
 		draw(nose, hm);
-		if (config().get_int(handle(), "rudolph_nose_snow", 0))
+		if (config().get_int(handle(), "rudolph_nose_snow", 1))
 			draw(noseSnow, hm);
 		// the nose's glow, facing the camera, pulsing a little
 		if (cam && puffTex) {
@@ -4653,7 +4653,7 @@ struct ChristmasAdditions : sms::Mod {
 				retroMario = true, retroMarioLooks = 99, info("Mario wears the retro suit here");
 		}
 		// "retro_look": 0 his own suit's shapes in the 1985 colours (classicSuit), 1 the suit of blocks, 2 off
-		const int look = config().get_int(handle(), "retro_look", 0), chosen = config().get_int(handle(), "costume", 1);
+		const int look = config().get_int(handle(), "retro_look", 0), chosen = config().get_int(handle(), "costume", 3);
 		const bool stageRetro = retroMario && look != 2 && !wardrobePicked;
 		const bool retro = stageRetro || chosen >= 3, blocks = retro && (stageRetro ? look == 1 : chosen == 4);
 		if (blocks && !rCap && SMS_API_HAS(&api(), models))
@@ -4729,7 +4729,7 @@ struct ChristmasAdditions : sms::Mod {
 		// his own moustache: gone with "No Mario moustache", and under Santa's beard (a white one over it)
 		const bool noTache = config().get_int(handle(), "no_moustache", 0) != 0;
 		if (mario)
-			shaveMoustache(mario, noTache || (suit && costume != 3 && config().get_int(handle(), "santa_beard", 0) != 0));
+			shaveMoustache(mario, noTache || (suit && costume != 3 && config().get_int(handle(), "santa_beard", 1) != 0));
 		// with his moustache gone (and his model the game's own), a mouth where it was
 		if (mario && tacheGone && !tacheLeft && !firstPerson())
 			drawOn(mario, kFaceJoint, sMouth);
@@ -4745,7 +4745,7 @@ struct ChristmasAdditions : sms::Mod {
 				drawOn(mario, kFaceJoint, elf ? eHat : sHat);
 				if (elf)
 					drawOn(mario, kFaceJoint, eEars);
-				if (config().get_int(handle(), "santa_beard", 0)) {
+				if (config().get_int(handle(), "santa_beard", 1)) {
 					// his own moustache goes with the beard (shaveMoustache); a white one unless he is clean shaven
 					drawOn(mario, kFaceJoint, sBeard);
 					if (!noTache)
@@ -6243,7 +6243,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (musicPcm.empty())
 			return;
-		musicVolume = setting("music_volume", 50);
+		musicVolume = setting("music_volume", 40);
 		musicOn     = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop,
 		                                      musicVolume / 100.0f) != 0;
 	}
@@ -6347,7 +6347,7 @@ struct ChristmasAdditions : sms::Mod {
 			return false;
 		zoneTrack = "shine", zoneMusic = true;
 		musicPcm = t->pcm, musicRate = t->rate, musicLoop = t->loop, musicTried = true; // (shine.loop: a frame in its silent end)
-		musicVolume = setting("music_volume", 50);
+		musicVolume = setting("music_volume", 40);
 		musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f) != 0;
 		fanfareT = 7.5f, fanfareClock = api().core->time();
 		return musicOn;
@@ -6387,7 +6387,7 @@ struct ChristmasAdditions : sms::Mod {
 				return;
 			zoneTrack = z.track, zoneMusic = true;
 			musicPcm = t->pcm, musicRate = t->rate, musicLoop = t->loop, musicTried = true; // (christmas.ogg read again when wanted)
-			musicVolume = setting("music_volume", 50);
+			musicVolume = setting("music_volume", 40);
 			musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f) != 0;
 			return;
 		}
@@ -6453,7 +6453,7 @@ struct ChristmasAdditions : sms::Mod {
 			Bomb& b = bombs[i];
 			const V mid = add(b.at, v(0, kBombFootY + kBombR, 0));
 			if (b.gone > 0) {
-				if (!setting("enemies_once", 0)) // (or gone for good this visit)
+				if (!setting("enemies_once", 1)) // (or gone for good this visit)
 					b.gone -= dt;
 				if (b.gone <= 0) { // back home, as new, with a puff
 					Bomb n;
@@ -6768,7 +6768,7 @@ struct ChristmasAdditions : sms::Mod {
 		for (size_t i = 0; i < gingers.size(); i++) {
 			Ginger& g = gingers[i];
 			if (g.gone > 0) { // crumbled: back home after a while (or never, this visit, with "enemies_once")
-				if (!setting("enemies_once", 0))
+				if (!setting("enemies_once", 1))
 					g.gone -= dt;
 				if (g.gone <= 0)
 					g.at = g.target = g.home, g.chasing = false, g.wait = 1, g.wet = 0, g.push = v(0, 0, 0), g.cornered = false;
@@ -7139,7 +7139,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	void breakToy(Toy& t)
 	{
-		t.gone = setting("enemies_once", 0) ? 1e9f : 30.0f;
+		t.gone = setting("enemies_once", 1) ? 1e9f : 30.0f;
 		std::vector<std::pair<SmsMesh, V> > parts;
 		if (t.kind == 0) {
 			parts.push_back(std::make_pair(tsHat, v(0, 200, 0))), parts.push_back(std::make_pair(tsHead, v(0, 140, 0)));
@@ -8090,7 +8090,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (julmust <= 0)
 			return;
 		julmust -= dt;
-		const float more = setting("julmust_speed", 75) / 100.0f;
+		const float more = setting("julmust_speed", 10) / 100.0f;
 		if (more > 0 && p.on_ground && p.forward_speed > 1 && p.status != 0x810446 && player().set_position && game().out_of_walls) {
 			const float extra = fminf(p.forward_speed, 120.0f) * more; // (its speed is a tick's)
 			SmsVec3 want = {p.position.x + sinf(p.yaw / 57.29578f) * extra, p.position.y, p.position.z + cosf(p.yaw / 57.29578f) * extra}, out = want;
@@ -8603,7 +8603,7 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (!cam)
 			return;
-		const int k = setting("npc_draw_distance", 0);
+		const int k = setting("npc_draw_distance", 60);
 		if (npcView.tick(&api(), k * 1000.0f, cam->position, api().core->time(), [this](SmsObject o) {
 			    return o == santaObj || isDeer(o) || isElf(o) || o == hkGoalieObj[0] || o == hkGoalieObj[1];
 		    }))
@@ -10064,7 +10064,7 @@ struct ChristmasAdditions : sms::Mod {
 				return;
 			zoneTrack = name, zoneMusic = true;
 			musicPcm = t->pcm, musicRate = t->rate, musicLoop = t->loop, musicTried = true;
-			musicVolume = setting("music_volume", 50);
+			musicVolume = setting("music_volume", 40);
 			musicOn = api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f) != 0;
 		} else if (!want && zoneTrack == name) {
 			zoneTrack.clear();
@@ -11789,7 +11789,7 @@ struct ChristmasAdditions : sms::Mod {
 		if (wardPress && wardNear >= 0) {
 			static const int kOrder[5] = {1, 2, 3, 4, 0};
 			static const char* kSuit[5] = {"His own clothes", "Santa suit", "Elf suit", "Retro suit (1985)", "Retro suit of blocks"};
-			const int now = config().get_int(handle(), "costume", 1);
+			const int now = config().get_int(handle(), "costume", 3);
 			int next = 1;
 			for (int k = 0; k < 5; k++)
 				if (kOrder[k] == now)
@@ -12730,7 +12730,7 @@ struct ChristmasAdditions : sms::Mod {
 		const double now = api().core->time();
 		if (freezingLooks < 8 && game().find_object)
 			freezingLooks++, freezing = freezing || game().find_object("Freezing water") != nullptr;
-		if (!p.in_water || !(freezing || (christmasLevel && setting("cold_water", 0))) ||
+		if (!p.in_water || !(freezing || (christmasLevel && setting("cold_water", 1))) ||
 		    player().size < offsetof(SmsPlayerApi, hurt) + sizeof(void*) || !player().hurt || p.invincible) {
 			coldSince = -1;
 			return;
@@ -12913,8 +12913,8 @@ struct ChristmasAdditions : sms::Mod {
 		starsTick(p);
 		if (musicOn && !setting("music", 1))
 			musicStop();
-		else if (musicOn && setting("music_volume", 50) != musicVolume) { // the slider moved: the same music, its new volume
-			musicVolume = setting("music_volume", 50);
+		else if (musicOn && setting("music_volume", 40) != musicVolume) { // the slider moved: the same music, its new volume
+			musicVolume = setting("music_volume", 40);
 			api().audio->play_music(&musicPcm[0], (int)(musicPcm.size() / 2), musicRate, musicLoop, musicVolume / 100.0f);
 		}
 		else if (christmasLevel && !musicOn && setting("music", 1) && !musicPcm.empty() && zones.empty())
@@ -12923,7 +12923,7 @@ struct ChristmasAdditions : sms::Mod {
 		zonesTick(p);
 		if (setting("santa", 1))
 			episodeLook(), santaTick(p), deerTick(p), elfTick(p), sleighTick(p);
-		if (setting("nozzle_presents", 0))
+		if (setting("nozzle_presents", 1))
 			nozzleBoxesTick();
 	}
 
@@ -12933,23 +12933,23 @@ struct ChristmasAdditions : sms::Mod {
 		optionBool("presents", "Coins are Christmas presents (in the HUD too)", true);
 		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
 		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
-		optionNumber("music_volume", "Christmas music volume (percent)", 50, 0, 100, 5);
-		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 8, 0, 60, 2);
-		optionNumber("npc_draw_distance", "Draw distance of the game's own characters and enemies (thousands, 0 all)", 0, 0, 60, 1);
-		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", false);
+		optionNumber("music_volume", "Christmas music volume (percent)", 40, 0, 100, 5);
+		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 6, 0, 60, 2);
+		optionNumber("npc_draw_distance", "Draw distance of the game's own characters and enemies (thousands, 0 all)", 60, 0, 60, 1);
+		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", true);
 		optionBool("quick_get_up", "Mario gets up faster after being knocked down", true);
 		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
-		optionBool("nozzle_presents", "Nozzle boxes wrapped as Christmas presents", false);
+		optionBool("nozzle_presents", "Nozzle boxes wrapped as Christmas presents", true);
 		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
 		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
 		optionBool("exit_return", "Back through a level's door, start beside it", true);
 		optionBool("snow_steps", "White footprints and puffs of snow in snowy levels", true);
 		optionChoice("snowfall", "Falling snow", {"Off", "In snowy levels", "Everywhere"}, 1);
 		optionBool("rudolph", "Yoshi is Rudolph the red-nosed reindeer", true);
-		optionBool("rudolph_nose_snow", "A little snow on Rudolph's nose", false);
-		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf", "Retro suit (1985 colours)", "Retro suit of blocks"}, 1);
+		optionBool("rudolph_nose_snow", "A little snow on Rudolph's nose", true);
+		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf", "Retro suit (1985 colours)", "Retro suit of blocks"}, 3);
 		optionChoice("retro_look", "Mario's retro suit where a level asks for it", {"His own suit in the 1985 colours", "A suit of blocks", "Off"}, 0);
-		optionBool("santa_beard", "A white beard with Mario's costume", false);
+		optionBool("santa_beard", "A white beard with Mario's costume", true);
 		optionBool("no_moustache", "No Mario moustache", false);
 		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
 		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
@@ -12958,17 +12958,17 @@ struct ChristmasAdditions : sms::Mod {
 		optionChoice("prompts", "Button prompts for", {"Xbox", "PlayStation", "Switch", "GameCube"}, 0);
 		optionNumber("sled_volume", "Santa's sled sound volume (percent)", 100, 0, 200, 5);
 		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 4); // (Very hard the default: Allebale)
-		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 75, 0, 300, 5);
+		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 10, 0, 300, 5);
 		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
 		optionBool("toys", "Toys come alive and the toy factory's machines run where a level puts them", true);
 		optionBool("gingerbread_chase", "Gingerbread men chase and hit Mario (jump on them)", true);
 		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
 		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
-		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", false);
+		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", true);
 		optionBool("level_hazards", "Lifts, fish, fire jets, falling bridges and Bowser where a level puts them", true);
 		optionBool("brick_blocks", "Brick blocks break easily from below, give their coins, Mario climbs onto them", true);
 		optionBool("teleports", "Teleports where a level names invisible coins Teleport 1 and its exit", true);
-		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", false);
+		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", true);
 
 		// snow: the stage's markers looked for again, its prints and puffs gone with it
 		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) {
