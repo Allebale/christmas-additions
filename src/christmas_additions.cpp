@@ -11824,6 +11824,15 @@ struct ChristmasAdditions : sms::Mod {
 	// The mod's messages (not NPCs' talk) in FLUDD's balloon on the HUD (game->fludd_says, the game's API 1.8 from
 	// Dec 17; Allebale), whether Mario has FLUDD or not; a game without it has them drawn on the screen as before.
 	// Each message's timer is watched (viaFludd): set up again since the last look, a new message, said once.
+	// a stage of Christmas Mountain (one of its markers there): its plain Piantas' lines are the level's own
+	bool mountainStage() const
+	{
+		static const char* const kMarks[] = {"Snow horizon", "Music icecave", "Music workshop", "Music smb-overworld", "Yule goat"};
+		for (const char* m : kMarks)
+			if (game().find_object && game().find_object(m))
+				return true;
+		return false;
+	}
 	// the language its text is in (setting "language", lang.h)
 	void pickLanguage() const
 	{
@@ -13216,8 +13225,30 @@ struct ChristmasAdditions : sms::Mod {
 				e.text = wrap20(raceState == 2 ? N_("You did it! The fastest sled ride ever!") : N_("All gates and back in a minute. Don't crash! GO!"));
 				return;
 			}
-			if (!e.npc || e.what == SMS_TALK_END || !setting("santa", 1))
+			// Christmas Mountain's own lines (its plain Piantas'), in the player's language: the level gives every stage
+			// the same 15, message i the (i mod 15)th (the launcher's applyMessages)
+			const char* levelLine = nullptr;
+			if (e.npc && e.what == SMS_TALK_MESSAGE && (e.message & 0xffff0000u) && lang::now() != lang::EN && mountainStage()) {
+				static const char* const kMountain[15] = {
+				    N_("Merry Christmas! The whole mountain smells of cocoa!"), N_("Brrr! It's SO cold! I miss the beach... but I love snow!"),
+				    N_("The lake is frozen, but the ice floes wobble. Careful!"), N_("Have you seen the ice hotel? Even the beds are ice!"),
+				    N_("The reindeer live in the stable by Santa's castle."), N_("The toboggan run is fast! Hold on to your hat!"),
+				    N_("Gingerbread men run about here. Spray them with water!"),
+				    N_("Gingerbread houses taste best when no one lives in them."),
+				    N_("My toes are frozen and my nose is red. Merry Christmas!"),
+				    N_("In the ice cave the crystals glow all night. So pretty!"),
+				    N_("The baubles on the ground go BOOM! Keep your distance!"),
+				    N_("Warm your hands at the campfires. Just don't sit on them!"),
+				    N_("Eight red coins are hidden all over the mountain. Find them!"),
+				    N_("Happy holidays! May your FLUDD never freeze!"),
+				    N_("The big straw goat? Keep fire away from it. It burns a lot.")};
+				levelLine = wrap20(kMountain[(e.message & 0xffffu) % 15]);
+			}
+			if (!e.npc || e.what == SMS_TALK_END || !setting("santa", 1)) {
+				if (levelLine)
+					e.text = levelLine;
 				return;
+			}
 			if (const char* does = deerTalk(e.npc, e.what == SMS_TALK_START)) { // a reindeer
 				e.text = wrap20(does);
 				return;
@@ -13230,16 +13261,22 @@ struct ChristmasAdditions : sms::Mod {
 				e.text = wrap20(says);
 				return;
 			}
-			if (!santaHere)
+			if (!santaHere) {
+				if (levelLine)
+					e.text = levelLine;
 				return;
+			}
 			if (e.npc != santaObj) { // the same NPC may come as another handle: by its name, or where it stands
 				const char* n = game().object_name ? game().object_name(e.npc) : nullptr;
 				SmsVec3 at;
 				const bool byName = n && !strcmp(n, "Santa");
 				const bool byPlace = !(n && *n) && game().object_position(e.npc, &at) &&
 				                     (at.x - santaAt.x) * (at.x - santaAt.x) + (at.z - santaAt.z) * (at.z - santaAt.z) < 80 * 80;
-				if (!byName && !byPlace)
+				if (!byName && !byPlace) {
+					if (levelLine)
+						e.text = levelLine;
 					return;
+				}
 			}
 			// with gnomes about (on the castle's roof), he asks Mario to chase them off
 			static const char* const kGnomeLines[] = {

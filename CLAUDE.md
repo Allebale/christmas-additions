@@ -333,6 +333,10 @@ Next, in order:
   Ombra, Mario Cień, Mario Sombrio; Piantas: Palma, forestanos, Palmensi, Pianty). Game API (asked: "Yes, change the
   game"): game->language and UTF-8 letters in mods' text (game d04e047 / d78ec41, SDK 7873343). A new line needs T() or
   N_() and a translation in every lang/*.json, then make.py.
+  1.19.1: Christmas Mountain's 15 level lines (its plain Piantas', message id & 0xffff mod 15, the launcher's applyMessages)
+  replaced in SMS_EV_TALK in the player's language (levelLine, mountainStage(): one of its markers there). Level 173
+  (tools/level173.py): names, descriptions, episodes[i].names per language; the launcher (fork 4f22d15) writes name.sv =
+  ... into level.ini and the game (f986d96 / 35c415b) shows the one in its language.
 
 ## Later (Allebale, Nov 20: "add later")
 

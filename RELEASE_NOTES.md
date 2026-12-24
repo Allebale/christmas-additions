@@ -1,3 +1,8 @@
+## Christmas Additions 1.19.1
+
+- **The Piantas' own lines in Christmas Mountain** (the ones at the start and around the mountain) are translated too.
+- **Christmas Mountain's name and episode names** come in all 8 languages. The game shows the ones in its own language. This needs the newest game and launcher; until then they stay in English.
+
 ## Christmas Additions 1.19.0
 
 - **In your language: English, Français, Deutsch, Español, Italiano, Polski, Português (Brasil) and Svenska.** Everything the mod says is translated: Santa, the elves, the Piantas and the reindeer, FLUDD's lines, the hockey, race, Lakitu and Krampus messages, and the settings. A new setting, Language, starts on "Same as the game". The settings in the Mods menu change after a restart. The letters å, ä, ö, é, ñ, ł and so on need the newest game; an older game shows them without their marks.
