@@ -20,6 +20,10 @@
 // Without api->parts the mod does nothing and says so in the log.
 #include <sms_mod.hpp>
 #include "teleports.h"
+#include "lang.h"
+#include "translations.h"
+#include "lang.h"
+#include "translations.h"
 #ifdef _MSC_VER
 #include <io.h>
 #else
@@ -45,6 +49,9 @@
 #include <vector>
 
 namespace {
+
+// text in the player's language (lang.h)
+const char* T(const char* en) { return lang::tr(kTranslations, sizeof kTranslations / sizeof *kTranslations, en); }
 
 // ---------------------------------------------------------------- meshes with their light baked in
 
@@ -5898,16 +5905,16 @@ struct ChristmasAdditions : sms::Mod {
 		bool elf = isElf(npc) || (nm && (!strncmp(nm, "Elf ", 4) || !strncmp(nm, "Sitting elf ", 12) || !strncmp(nm, "Home elf ", 9) || !strncmp(nm, "Door elf ", 9)));
 		for (size_t i = 0; i < elves.size() && !elf && !(nm && *nm); i++)
 			elf = (at.x - elves[i].at.x) * (at.x - elves[i].at.x) + (at.z - elves[i].at.z) * (at.z - elves[i].at.z) < 60 * 60;
-		static const char* const kSanta[] = {"Ooh, my back! Mario? The gnomes came out of nowhere!",
-		                                     "They threw all the food at us, then the bowls!",
-		                                     "Ho... ho... ow. Chase them off, Mario!"};
-		static const char* const kElf[] = {"Owww... a gnome hit me right on the nose with a snowball!",
-		                                   "I can't get up... my head is spinning like a toy top...",
-		                                   "The food is spilled! The cookies were warm!",
-		                                   "Ouch, ouch, ouch... Mario, please make them stop!"};
-		static const char* const kPianta[] = {"Ugh! A gnome hit me with a FULL bowl of porridge!",
-		                                      "My poor head... I just wanted some herring...",
-		                                      "They came down off the roof at once! Help us, Mario!"};
+		static const char* const kSanta[] = {N_("Ooh, my back! Mario? The gnomes came out of nowhere!"),
+		                                     N_("They threw all the food at us, then the bowls!"),
+		                                     N_("Ho... ho... ow. Chase them off, Mario!")};
+		static const char* const kElf[] = {N_("Owww... a gnome hit me right on the nose with a snowball!"),
+		                                   N_("I can't get up... my head is spinning like a toy top..."),
+		                                   N_("The food is spilled! The cookies were warm!"),
+		                                   N_("Ouch, ouch, ouch... Mario, please make them stop!")};
+		static const char* const kPianta[] = {N_("Ugh! A gnome hit me with a FULL bowl of porridge!"),
+		                                      N_("My poor head... I just wanted some herring..."),
+		                                      N_("They came down off the roof at once! Help us, Mario!")};
 		const char* const* lines = isSanta ? kSanta : elf ? kElf : kPianta;
 		const int count = isSanta ? 3 : elf ? 4 : 3;
 		if (start)
@@ -5923,59 +5930,59 @@ struct ChristmasAdditions : sms::Mod {
 		if (!game().find_object || !game().object_position || !game().object_position(npc, &at))
 			return 0;
 		static const char* const kHotelElf[] = {
-		    "We built an ice hotel! Every bed is a block of ice.",
-		    "Mind your step! The hotel floor is as slippery as ice.",
-		    "The second hotel isn't done. We ran out of ice!",
-		    "Our lamps are ice too. At night the hotel glows!"};
+		    N_("We built an ice hotel! Every bed is a block of ice."),
+		    N_("Mind your step! The hotel floor is as slippery as ice."),
+		    N_("The second hotel isn't done. We ran out of ice!"),
+		    N_("Our lamps are ice too. At night the hotel glows!")};
 		static const char* const kHotelPianta[] = {
-		    "My room at the ice hotel is lovely. I can't feel my toes.",
-		    "The elves say ice keeps you warm. Have they ever BEEN warm?",
-		    "Breakfast here is ice cream. Lunch too. And dinner.",
-		    "At home I sleep in a hammock. Here I sleep in a freezer!"};
+		    N_("My room at the ice hotel is lovely. I can't feel my toes."),
+		    N_("The elves say ice keeps you warm. Have they ever BEEN warm?"),
+		    N_("Breakfast here is ice cream. Lunch too. And dinner."),
+		    N_("At home I sleep in a hammock. Here I sleep in a freezer!")};
 		static const char* const kPicnicElf[] = {
-		    "We eat here even when it snows. Cold gingerbread!",
-		    "Try the hockey rink! The Pianta goalies fill the whole goal.",
-		    "The toboggan run is fast! Hold on to your hat!",
-		    "After the toboggan we warm up here with hot cocoa."};
+		    N_("We eat here even when it snows. Cold gingerbread!"),
+		    N_("Try the hockey rink! The Pianta goalies fill the whole goal."),
+		    N_("The toboggan run is fast! Hold on to your hat!"),
+		    N_("After the toboggan we warm up here with hot cocoa.")};
 		static const char* const kPicnicPianta[] = {
-		    "A picnic in the snow! My sandwich froze solid.",
-		    "I scored at the hockey rink! Well, I fell into the goal.",
-		    "I rode the toboggan twice. The second time on purpose!",
-		    "The best seats on the mountain! You can see the rink."};
+		    N_("A picnic in the snow! My sandwich froze solid."),
+		    N_("I scored at the hockey rink! Well, I fell into the goal."),
+		    N_("I rode the toboggan twice. The second time on purpose!"),
+		    N_("The best seats on the mountain! You can see the rink.")};
 		// by the castle once the gnomes are off the roof (a marker "Talk workshop"): glad of that, cross that they are
 		// still in the workshop, glad of the food
 		static const char* const kWorkshopElf[] = {
-		    "The gnomes are off the roof! Now they wreck the workshop.",
-		    "They tipped out all the toy parts! What a mess!",
-		    "At least the Piantas brought a year's worth of food!",
-		    "Santa went in. Help him clean out the workshop, Mario!"};
+		    N_("The gnomes are off the roof! Now they wreck the workshop."),
+		    N_("They tipped out all the toy parts! What a mess!"),
+		    N_("At least the Piantas brought a year's worth of food!"),
+		    N_("Santa went in. Help him clean out the workshop, Mario!")};
 		static const char* const kWorkshopPianta[] = {
-		    "No more snowballs from the roof! I can eat in peace.",
-		    "Now the gnomes wreck the workshop. Those pests!",
-		    "At least the food is safe. Nobody goes hungry here!",
-		    "Pass the shrimp! Gnome chasing is hungry work."};
+		    N_("No more snowballs from the roof! I can eat in peace."),
+		    N_("Now the gnomes wreck the workshop. Those pests!"),
+		    N_("At least the food is safe. Nobody goes hungry here!"),
+		    N_("Pass the shrimp! Gnome chasing is hungry work.")};
 		// the big hockey game's day (a marker "Talk hockey", the whole stage: everyone talks of it, Allebale)
 		static const char* const kHockeyElf[] = {
-		    "The big hockey game is today! Go, elves!",
-		    "Those toy soldiers play rough. Tackle them back!",
-		    "I sharpened every skate. Twice!",
-		    "Talk to the referee at the rink to start the game!"};
+		    N_("The big hockey game is today! Go, elves!"),
+		    N_("Those toy soldiers play rough. Tackle them back!"),
+		    N_("I sharpened every skate. Twice!"),
+		    N_("Talk to the referee at the rink to start the game!")};
 		static const char* const kHockeyPianta[] = {
-		    "Hockey today! I brought my loudest whistle.",
-		    "My cousin is a goalie. He fills the whole goal!",
-		    "Elves against toy soldiers? I bet on the elves!",
-		    "Hurry to the rink, Mario! The game needs you!"};
+		    N_("Hockey today! I brought my loudest whistle."),
+		    N_("My cousin is a goalie. He fills the whole goal!"),
+		    N_("Elves against toy soldiers? I bet on the elves!"),
+		    N_("Hurry to the rink, Mario! The game needs you!")};
 		// the hourglass behind the castle (a marker "Talk hourglass")
 		static const char* const kHourglassElf[] = {
-		    "A giant hourglass appeared behind the castle!",
-		    "Santa says the hourglass leads to another time.",
-		    "Its sand runs and runs, but it never empties!",
-		    "Where does the hourglass go? Only one way to know!"};
+		    N_("A giant hourglass appeared behind the castle!"),
+		    N_("Santa says the hourglass leads to another time."),
+		    N_("Its sand runs and runs, but it never empties!"),
+		    N_("Where does the hourglass go? Only one way to know!")};
 		static const char* const kHourglassPianta[] = {
-		    "Who put a giant hourglass behind the castle?",
-		    "They say the hourglass leads to the past.",
-		    "That hourglass looks older than my grandpa!",
-		    "I won't go near that hourglass. You go, Mario!"};
+		    N_("Who put a giant hourglass behind the castle?"),
+		    N_("They say the hourglass leads to the past."),
+		    N_("That hourglass looks older than my grandpa!"),
+		    N_("I won't go near that hourglass. You go, Mario!")};
 		const char* const kPlaces[] = {"Talk hotel", "Talk picnic", "Talk workshop", "Talk hockey", "Talk hourglass"};
 		const int ep = talkEpisode();
 		static const int kOrder[] = {3, 4, 0, 1, 2}; // (the hockey game first: everyone talks of it)
@@ -6044,31 +6051,31 @@ struct ChristmasAdditions : sms::Mod {
 				return 0;
 		}
 		static const char* const kElfWorried[] = {
-		    "The gnomes won't let us work! How will we make presents?",
-		    "No presents? The children will be so sad on Christmas!",
-		    "My teddy bear is half sewn, and I can't get to it!",
-		    "Every child needs a present. Please help us, Mario!"};
-		static const char* const kElfHappy[] = {"So many presents to wrap! Christmas is coming!",
-		                                         "Merry Christmas, Mario! Want to help us paint toy trains?",
-		                                         "The children are going to love this year's presents!"};
+		    N_("The gnomes won't let us work! How will we make presents?"),
+		    N_("No presents? The children will be so sad on Christmas!"),
+		    N_("My teddy bear is half sewn, and I can't get to it!"),
+		    N_("Every child needs a present. Please help us, Mario!")};
+		static const char* const kElfHappy[] = {N_("So many presents to wrap! Christmas is coming!"),
+		                                         N_("Merry Christmas, Mario! Want to help us paint toy trains?"),
+		                                         N_("The children are going to love this year's presents!")};
 		static const char* const kGrumpy[] = {
-		    "Those gnomes are so mean! They threw snowballs at me all morning!",
-		    "I sat down to eat and a gnome threw a snowball into my surstromming!",
-		    "They are always causing trouble. Someone should teach them a lesson!",
-		    "A gnome stole my shrimp and laughed at me. The nerve!"};
-		static const char* const kCalm[] = {"Ahh, peace and quiet at last. Pass the surstromming!",
-		                                    "Shrimp, herring and lobster. Now THAT is Christmas!"};
+		    N_("Those gnomes are so mean! They threw snowballs at me all morning!"),
+		    N_("I sat down to eat and a gnome threw a snowball into my surstromming!"),
+		    N_("They are always causing trouble. Someone should teach them a lesson!"),
+		    N_("A gnome stole my shrimp and laughed at me. The nerve!")};
+		static const char* const kCalm[] = {N_("Ahh, peace and quiet at last. Pass the surstromming!"),
+		                                    N_("Shrimp, herring and lobster. Now THAT is Christmas!")};
 		// elves sent home from the castle (NPCs named "Home elf N")
-		static const char* const kElfHome[] = {"I miss the castle, helping Santa wrap the presents...",
-		                                        "The gnomes chased us all out. Please help us, Mario!",
-		                                        "My workbench is up there, and my half-painted horse.",
-		                                        "It's cosy by the fire, but I'd rather be making toys."};
+		static const char* const kElfHome[] = {N_("I miss the castle, helping Santa wrap the presents..."),
+		                                        N_("The gnomes chased us all out. Please help us, Mario!"),
+		                                        N_("My workbench is up there, and my half-painted horse."),
+		                                        N_("It's cosy by the fire, but I'd rather be making toys.")};
 		// an elf talking through the gap in a barricaded door (an NPC named "Door elf N"): the elves hiding from the gnomes
 		static const char* const kElfDoor[] = {
-		    "Mario? Shh! We nailed the door shut on the gnomes!",
-		    "They broke the stairs and tore Santa's sack open!",
-		    "All us elves are hiding in here. We're too scared!",
-		    "Chase the gnomes out, then we'll take the boards down!"};
+		    N_("Mario? Shh! We nailed the door shut on the gnomes!"),
+		    N_("They broke the stairs and tore Santa's sack open!"),
+		    N_("All us elves are hiding in here. We're too scared!"),
+		    N_("Chase the gnomes out, then we'll take the boards down!")};
 		const bool g = talkGnomes();
 		if (elf && door) {
 			int& at = elfLine;
@@ -6101,36 +6108,38 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (!d)
 			return 0;
-		static const char* const kDoes[] = {"nuzzles your cap and snorts happily.", "sniffs your pockets for carrots.",
-		                                    "stamps a hoof. It rests for Christmas Eve.",
-		                                    "gives you a friendly lick!", "shakes its antlers and the snow flies off them."};
+		static const char* const kDoes[] = {N_("nuzzles your cap and snorts happily."), N_("sniffs your pockets for carrots."),
+		                                    N_("stamps a hoof. It rests for Christmas Eve."),
+		                                    N_("gives you a friendly lick!"), N_("shakes its antlers and the snow flies off them.")};
 		const int kCount = (int)(sizeof kDoes / sizeof kDoes[0]);
 		if (start)
 			deerLine = (deerLine + 1) % kCount;
 		static char line[160];
-		snprintf(line, sizeof line, "%s %s", d->name, kDoes[deerLine < 0 ? 0 : deerLine]);
+		snprintf(line, sizeof line, T("%s %s"), d->name, T(kDoes[deerLine < 0 ? 0 : deerLine]));
 		return line;
 	}
 
 	// a line wrapped to 20 characters a line: the balloon's curved lines show fewer than its 30
 	static const char* wrap20(const char* text)
 	{
-		static char wrapped[512];
+		static char wrapped[1000];
 		int at = 0, col = 0;
+		text = T(text); // (in the player's language: the lines are the English ones)
 		for (const char* w = text; *w && at < (int)sizeof wrapped - 24;) {
 			while (*w == ' ')
 				w++;
-			int len = 0;
+			int len = 0, letters = 0;
 			while (w[len] && w[len] != ' ')
-				len++;
+				letters += ((unsigned char)w[len] & 0xC0) != 0x80, len++; // (a UTF-8 letter counted once)
 			if (!len)
 				break;
-			if (col > 0 && col + 1 + len > 20)
+			if (col > 0 && col + 1 + letters > 20)
 				wrapped[at++] = '\n', col = 0;
 			else if (col > 0)
 				wrapped[at++] = ' ', col++;
 			for (int k = 0; k < len && at < (int)sizeof wrapped - 2; k++)
-				wrapped[at++] = w[k], col++;
+				wrapped[at++] = w[k];
+			col += letters;
 			w += len;
 		}
 		wrapped[at] = 0;
@@ -8782,7 +8791,7 @@ struct ChristmasAdditions : sms::Mod {
 			SmsVec3 at = {hkC.x - 300, hkIce + 5, hkC.z + hkSide(0) * 260};
 			player().set_position(&at);
 		}
-		hkMsg = "Ready...", hkMsgT = 1.8f;
+		hkMsg = N_("Ready..."), hkMsgT = 1.8f;
 	}
 	// a goalie the level made a Pianta: it put where he is, turned his way, a bigger stick in its hands
 	bool hkPutGoalie(const HPlayer& h)
@@ -9021,9 +9030,9 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		const V mario = hkMarioAt;
 		if (won)
-			hkState = 3, hkMsg = "You won!", hkMsgT = 4, hkShineBring = 3, sound(kSndWin, mario), hkCrowd = 5, hkCrowdCheer = true, hkSound(kHkBuzzer, 0.75f);
+			hkState = 3, hkMsg = N_("You won!"), hkMsgT = 4, hkShineBring = 3, sound(kSndWin, mario), hkCrowd = 5, hkCrowdCheer = true, hkSound(kHkBuzzer, 0.75f);
 		else
-			hkState = 0, hkMsg = "You lost! Talk to the referee to play again", hkMsgT = 4, sound(kSndLose, mario), hkCrowd = 3, hkCrowdCheer = false, hkSound(kHkBuzzer, 0.75f);
+			hkState = 0, hkMsg = N_("You lost! Talk to the referee to play again"), hkMsgT = 4, sound(kSndLose, mario), hkCrowd = 3, hkCrowdCheer = false, hkSound(kHkBuzzer, 0.75f);
 	}
 	void hkMark(V& last, float& t, V at, float speed, float dt)
 	{
@@ -9120,7 +9129,7 @@ struct ChristmasAdditions : sms::Mod {
 					hkByGoalie = true;
 			}
 			if (hkByGoalie && hkPressB) {
-				hkState = 0, hkMsg = "Match over. Talk to the referee to play again", hkMsgT = 4, hkSound(kHkBuzzer, 0.75f);
+				hkState = 0, hkMsg = N_("Match over. Talk to the referee to play again"), hkMsgT = 4, hkSound(kHkBuzzer, 0.75f);
 				hkPressB = false, hkByGoalie = false;
 			}
 			if (hkBtnX && live && !hkFoSwallow)
@@ -9235,7 +9244,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (hkPause > 0) {
 				hkPause -= dt;
 				if (hkPause <= 0) // the faceoff: the puck drops after a moment no one knows
-					hkFo = 1, hkFoT = 1.5f, hkFoCount = 0, hkMsg = btnLine(2, "Faceoff: press %s on Go!"), hkMsgT = 3;
+					hkFo = 1, hkFoT = 1.5f, hkFoCount = 0, hkMsg = btnLine(2, N_("Faceoff: press %s on Go!")), hkMsgT = 3;
 			} else if (hkFo) {
 				// X as it drops wins it (near the dot); too early, or slower than their centre, it's theirs
 				const float dx = mario.x - hkC.x, dz = mario.z - hkC.z;
@@ -9245,11 +9254,11 @@ struct ChristmasAdditions : sms::Mod {
 				if (hkFo == 1) {
 					const int n = (int)ceilf(hkFoT / 0.5f); // 3, 2, 1 counted down to the drop (1.5 s: Allebale)
 					if (n != hkFoCount && n > 0 && n <= 3)
-						hkFoCount = n, snprintf(hkMsgBuf, sizeof hkMsgBuf, "Faceoff: press %s on Go!  %d", btn('B'), n), hkMsg = hkMsgBuf, hkMsgT = 1, sound(kSndHurry, mario);
+						hkFoCount = n, snprintf(hkMsgBuf, sizeof hkMsgBuf, T("Faceoff: press %s on Go!  %d"), btn('B'), n), hkMsg = hkMsgBuf, hkMsgT = 1, sound(kSndHurry, mario);
 					if (foPress && there)
-						win = 2, hkMsg = "Too early!", hkMsgT = 1.2f;
+						win = 2, hkMsg = N_("Too early!"), hkMsgT = 1.2f;
 					else if (hkFoT <= 0)
-						hkFo = 2, hkFoT = (0.35f + 0.25f * frand(itemSeed)) * hkD(1.0f, 0.85f, 0.7f), hkMsg = "Go!", hkMsgT = 0.8f, sound(kSndGo, hkC), hkSound(kHkWhistle, 0.8f);
+						hkFo = 2, hkFoT = (0.35f + 0.25f * frand(itemSeed)) * hkD(1.0f, 0.85f, 0.7f), hkMsg = N_("Go!"), hkMsgT = 0.8f, sound(kSndGo, hkC), hkSound(kHkWhistle, 0.8f);
 				} else if (foPress && there)
 					win = 1;
 				else if (hkFoT <= 0)
@@ -9271,10 +9280,10 @@ struct ChristmasAdditions : sms::Mod {
 					hkHurryLast = (int)hkClock, sound(kSndHurry, mario);
 				if (hkClock <= 0) { // the period over
 					if (hkPeriod < 3) {
-						snprintf(hkMsgBuf, sizeof hkMsgBuf, "End of period %d", hkPeriod), hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndPeriod, mario), hkSound(kHkBuzzer, 0.75f);
+						snprintf(hkMsgBuf, sizeof hkMsgBuf, T("End of period %d"), hkPeriod), hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndPeriod, mario), hkSound(kHkBuzzer, 0.75f);
 						hkPeriod++, hkClock = 60, hkFaceoff(), hkPause = 3.0f, hkOrganT = 2.2f;
 					} else if (hkScore[0] == hkScore[1]) { // tied: overtime, the next goal wins (again till someone scores)
-						hkMsg = "Overtime! Next goal wins", hkMsgT = 3, sound(kSndPeriod, mario), hkSound(kHkBuzzer, 0.75f);
+						hkMsg = N_("Overtime! Next goal wins"), hkMsgT = 3, sound(kSndPeriod, mario), hkSound(kHkBuzzer, 0.75f);
 						hkPeriod++, hkClock = 60, hkFaceoff(), hkPause = 3.0f, hkOrganT = 2.2f;
 					} else
 						hkEnd(hkScore[0] > hkScore[1]);
@@ -9297,7 +9306,7 @@ struct ChristmasAdditions : sms::Mod {
 						const float s = hkSide(g), was = (prev.z - hkG[g].z) * s, is = (hkPuck.z - hkG[g].z) * s, ax = fabsf(hkPuck.x - hkG[g].x);
 						if (was <= 0 && is > 0 && ax < kHkW - 25) {
 							hkScore[1 - g]++;
-							snprintf(hkMsgBuf, sizeof hkMsgBuf, "%s scored!  %d - %d", g ? "The elves" : "The soldiers", hkScore[0], hkScore[1]);
+							snprintf(hkMsgBuf, sizeof hkMsgBuf, g ? T("The elves scored!  %d - %d") : T("The soldiers scored!  %d - %d"), hkScore[0], hkScore[1]);
 							hkMsg = hkMsgBuf, hkMsgT = 2.5f, sound(kSndGoal, hkG[g]), hkCrowd = 3.5f, hkCrowdCheer = g == 1; // (the elves' scoring cheered, the soldiers' booed)
 							hkSound(kHkWhistle, 0.8f), hkHornT = g == 1 ? 0.35f : 0; // the horn for the elves' goals
 							for (int k = 0; k < 6; k++)
@@ -9336,7 +9345,7 @@ struct ChristmasAdditions : sms::Mod {
 								const V goal = hkG[1];
 								hkShootPuck(v(goal.x + (frand(itemSeed) - 0.5f) * 2 * (kHkW - 100) - hkPuck.x, 0, goal.z - hkPuck.z), 3600 + 500 * hkCharge, -2);
 								hkMarioCool = 0.4f, hkCharge = 0, hkSwing = 0.32f, hkSwingPower = 0.8f, hkFoSwallow = true, addPuff(add(hkPuck, v(0, 30, 0)), 40);
-								hkMsg = "One-timer!", hkMsgT = 1.0f;
+								hkMsg = N_("One-timer!"), hkMsgT = 1.0f;
 							} else
 								hkOwner = -2;
 						}
@@ -9368,7 +9377,7 @@ struct ChristmasAdditions : sms::Mod {
 								hkShootPuck(v(og.x + (frand(itemSeed) - 0.5f) * 2 * (kHkW - 100) - hkPuck.x, 0, og.z - hkPuck.z), 3400, (int)i);
 								hp[i].cool = 0.5f, hp[i].wind = 0, addPuff(add(hkPuck, v(0, 30, 0)), 35);
 								if (hp[i].team == 0)
-									hkMsg = "One-timer!", hkMsgT = 1.0f;
+									hkMsg = N_("One-timer!"), hkMsgT = 1.0f;
 								break;
 							}
 							hkOwner = (int)i, hkLastTouch = (int)i, hp[i].cool = 0.3f;
@@ -9792,9 +9801,9 @@ struct ChristmasAdditions : sms::Mod {
 		if (hkState == 1) {
 			const int t = (int)ceilf(fmaxf(0, hkClock));
 			if (hkPeriod > 3)
-				snprintf(buf, sizeof buf, "Overtime   %d:%02d   Elves %d - %d Soldiers", t / 60, t % 60, hkScore[0], hkScore[1]);
+				snprintf(buf, sizeof buf, T("Overtime   %d:%02d   Elves %d - %d Soldiers"), t / 60, t % 60, hkScore[0], hkScore[1]);
 			else
-				snprintf(buf, sizeof buf, "Period %d   %d:%02d   Elves %d - %d Soldiers", hkPeriod, t / 60, t % 60, hkScore[0], hkScore[1]);
+				snprintf(buf, sizeof buf, T("Period %d   %d:%02d   Elves %d - %d Soldiers"), hkPeriod, t / 60, t % 60, hkScore[0], hkScore[1]);
 			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
 			// the boost: a bar, grey while it rests
 			const float bw = 120, bx = cw / 2 - bw / 2, by = 44, f = hkBoostCool > 0 ? 1 - hkBoostCool / 4.0f : hkStamina / 2.0f; // (resting: filling back up)
@@ -9804,10 +9813,10 @@ struct ChristmasAdditions : sms::Mod {
 			}
 			hkPuckArrow(dr, cw, ch);
 			if (hkByGoalie)
-				dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, btnLine(0, "%s   End the match"));
+				dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, btnLine(0, N_("%s   End the match")));
 		}
 		if (hkMsgT > 0 && !viaFludd(hkMsg, hkMsgT, hkSaidT))
-			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, hkMsg);
+			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, T(hkMsg));
 	}
 
 	// ==== the snowmobile race (a level's "Race start" and "Race gate N" markers, its "Snowmobile" surfing Blooper
@@ -9842,7 +9851,7 @@ struct ChristmasAdditions : sms::Mod {
 	}
 	void raceArm()
 	{
-		raceState = 1, nextGate = 0, raceTime = 60, offSled = 0, ridden = false, raceText = "Go!", raceMsg = 1.5f;
+		raceState = 1, nextGate = 0, raceTime = 60, offSled = 0, ridden = false, raceText = N_("Go!"), raceMsg = 1.5f;
 		sound(0x3867, raceStart.at);
 	}
 	// out of the race (crashed, off the snowmobile, or out of time): Mario lost, the episode starts over
@@ -10190,16 +10199,16 @@ struct ChristmasAdditions : sms::Mod {
 				ridden = true;
 			offSled = !ridden || riding ? 0 : offSled + dt;
 			if (raceTime <= 0)
-				raceLose("Time's up!");
+				raceLose(N_("Time's up!"));
 			else if (offSled > 0.5f)
-				raceLose("Crashed!");
+				raceLose(N_("Crashed!"));
 			else if (nextGate < (int)gates.size()) {
 				const Gate& g = gates[nextGate];
 				const float dx = pos.x - g.at.x, dz = pos.z - g.at.z;
 				if (dx * dx + dz * dz < 650 * 650 && fabsf(pos.y - g.at.y) < 600)
 					nextGate++, sound(0x3867, pos), addPuff(add(g.at, v(0, 200, 0)), 40);
 			} else if (nearStart < 700 * 700 && ((sideWas < 0) != (side < 0) || nearStart < 500 * 500)) { // home (over the line either way: a track may come back from in front of it): the Shine comes down at the line
-				raceState = 2, raceText = "You won!", raceMsg = 4.0f, shineBring = 3.0f;
+				raceState = 2, raceText = N_("You won!"), raceMsg = 4.0f, shineBring = 3.0f;
 			}
 		}
 		// won: the Shine comes to Mario (a Blooper can't be got off, and one riding past it misses it), touched and his. Not if he got off it.
@@ -10223,17 +10232,17 @@ struct ChristmasAdditions : sms::Mod {
 		float cw = 640, ch = 480;
 		if (dr->canvas)
 			dr->canvas(&cw, &ch);
-		char buf[64];
+		char buf[128];
 		if (raceState == 1) {
 			const int t = (int)ceilf(raceTime);
-			snprintf(buf, sizeof buf, "%d:%02d   Gate %d of %d", t / 60, t % 60, nextGate < (int)gates.size() ? nextGate + 1 : (int)gates.size(), (int)gates.size());
+			snprintf(buf, sizeof buf, T("%d:%02d   Gate %d of %d"), t / 60, t % 60, nextGate < (int)gates.size() ? nextGate + 1 : (int)gates.size(), (int)gates.size());
 			if (nextGate >= (int)gates.size())
-				snprintf(buf, sizeof buf, "%d:%02d   To the finish!", t / 60, t % 60);
+				snprintf(buf, sizeof buf, T("%d:%02d   To the finish!"), t / 60, t % 60);
 			dr->text(cw / 2, 18, 22, raceTime < 30 ? SMS_RGBA(255, 90, 80, 255) : SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
 		}
 		if (raceMsg > 0)
 			if (!viaFludd(raceText, raceMsg, raceSaidT))
-				dr->text(cw / 2, ch * 0.3f, 30, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, raceText);
+				dr->text(cw / 2, ch * 0.3f, 30, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, T(raceText));
 	}
 
 	// one gingerbread man drawn: walking (his limbs swinging), hit by water (trembling, melting lower and wider
@@ -11127,7 +11136,7 @@ struct ChristmasAdditions : sms::Mod {
 			const V d = sub(mario, lkStart);
 			if (d.x * d.x + d.z * d.z < 2000.0f * 2000.0f && fabsf(d.y) < 800) {
 				lkState = 1, lkHits = 0, lkS = lkProgress(lkStart), lkSwoopIn = 7, lkDrop = 2, lkBottleIn = 10;
-				lkMsg = "Lakitu Racer! Stomp him when he swoops low", lkMsgT = 4;
+				lkMsg = N_("Lakitu Racer! Stomp him when he swoops low"), lkMsgT = 4;
 				sound(0x89AC, lkAt);
 			}
 		} else if (lkState == 1) {
@@ -11171,11 +11180,11 @@ struct ChristmasAdditions : sms::Mod {
 					if (player().set_velocity) { SmsVec3 up = {p.velocity.x, 55, p.velocity.z}; player().set_velocity(&up); }
 					sound(0x89A6, lkAt), addPuff(lkAt, 70);
 					if (lkHits >= 3) {
-						lkState = 2, lkFall = 0, lkMsg = "Lakitu beaten!", lkMsgT = 4, sound(0x89AC, lkAt), lkShineBring = 3;
+						lkState = 2, lkFall = 0, lkMsg = N_("Lakitu beaten!"), lkMsgT = 4, sound(0x89AC, lkAt), lkShineBring = 3;
 						spinies.clear();
 					} else {
 						static char buf[48];
-						snprintf(buf, sizeof buf, "%d more!", 3 - lkHits), lkMsg = buf, lkMsgT = 1.5f;
+						snprintf(buf, sizeof buf, T("%d more!"), 3 - lkHits), lkMsg = buf, lkMsgT = 1.5f;
 					}
 				} else if (lkHurtT <= 0)
 					hazardHit(p, lkAt);
@@ -11352,7 +11361,7 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		static char buf[32];
 		if (krHits < 3)
-			snprintf(buf, sizeof buf, "%d more!", 3 - krHits), kpSay(buf, 1.5f);
+			snprintf(buf, sizeof buf, T("%d more!"), 3 - krHits), kpSay(buf, 1.5f);
 	}
 	int firesLeft() const
 	{
@@ -11443,7 +11452,7 @@ struct ChristmasAdditions : sms::Mod {
 		// ---- what happens
 		if (kpState == 0) { // waiting: the goat standing, Krampus lurking by it
 			if (krHere && flat(mario, goatHome) < 3200 && fabsf(mario.y - goatHome.y) < 1500)
-				kpState = 1, kpT = 0, kpSay("Krampus!", 2.5f), sound(0x89AC, krAt);
+				kpState = 1, kpT = 0, kpSay(N_("Krampus!"), 2.5f), sound(0x89AC, krAt);
 		} else if (kpState == 1) { // he creeps up and sets it alight, and runs off laughing
 			const V side = add(goatAt, v(cosf(goatYaw) * 330 * kGoatSize, 0, -sinf(goatYaw) * 330 * kGoatSize));
 			if (kpT < 2.0f) {
@@ -11459,7 +11468,7 @@ struct ChristmasAdditions : sms::Mod {
 						kFires[i].hp = 1, addPuff(through34(g, kFires[i].at), 80);
 					}
 				if (kpT > 2.2f && kpT - dt <= 2.2f)
-					kpSay("He set the Yule goat on fire!", 3);
+					kpSay(N_("He set the Yule goat on fire!"), 3);
 			} else {
 				krAnim = kpT < 4.4f ? 3 : 2, krGait += dt * 9;
 				if (kpT >= 4.4f) {
@@ -11468,7 +11477,7 @@ struct ChristmasAdditions : sms::Mod {
 				}
 				goatRear = fminf(0.45f, goatRear + dt * 1.2f);
 				if (kpT > 5.6f)
-					kpState = 2, kpSub = 0, goatT = 0, kpCycle = 0, kpSay("It thinks it was you! Put the fire out with FLUDD. When it screams, it charges: dodge it!", 5);
+					kpState = 2, kpSub = 0, goatT = 0, kpCycle = 0, kpSay(N_("It thinks it was you! Put the fire out with FLUDD. When it screams, it charges: dodge it!"), 5);
 			}
 		} else if (kpState == 2) { // the goat raging at Mario like a bull (Allebale, Dec 18): it screams, charges, and he dodges
 			krAnim = fmodf(t, 5.0f) < 1.6f ? 3 : 0, toward(krYaw, atan2f(mario.x - krAt.x, mario.z - krAt.z), dt * 3);
@@ -11533,7 +11542,7 @@ struct ChristmasAdditions : sms::Mod {
 					kFires[i].hp = fminf(1, kFires[i].hp + dt * 0.04f);
 			if (firesLeft() == 0) {
 				kpState = 3, kpT = 0, goatSpeed = 0, goatRear = 0, stompR = -1;
-				kpSay("The fire is out! The goat knows it was Krampus!", 4), sound(0x89AC, goatAt);
+				kpSay(N_("The fire is out! The goat knows it was Krampus!"), 4), sound(0x89AC, goatAt);
 			}
 				} else if (kpState == 3 || kpState == 4) { // the goat after Krampus; Mario sprays him or jumps on him while he's down
 			// Krampus: laughing on his perch at first; then knocked flying, down a while, up and staggering off
@@ -11585,7 +11594,7 @@ struct ChristmasAdditions : sms::Mod {
 				}
 			}
 			if (krHits >= 3 && krAir == 0 && kpState == 4)
-				kpState = 5, kpT = 0, krMelt = 0, kpShineBring = 3, kpSay("Krampus is beaten! Christmas is saved, Mario!", 5), sound(0x89AC, krAt);
+				kpState = 5, kpT = 0, krMelt = 0, kpShineBring = 3, kpSay(N_("Krampus is beaten! Christmas is saved, Mario!"), 5), sound(0x89AC, krAt);
 		} else if (kpState == 5) { // he melts away; the goat stands calm
 			krMelt = fminf(1, krMelt + dt * 0.6f), krAnim = 5;
 			goatSpeed = 0, goatHeadDown = fmaxf(0, goatHeadDown - dt * 0.5f), goatRear = 0;
@@ -11687,16 +11696,16 @@ struct ChristmasAdditions : sms::Mod {
 		const SmsDrawApi* dr = api().draw;
 		float cw = 640, ch = 480;
 		if (dr->canvas) dr->canvas(&cw, &ch);
-		char buf[48];
+		char buf[128];
 		if (kpState == 2) {
-			snprintf(buf, sizeof buf, "Fires left   %d / %d", firesLeft(), kKpFires);
+			snprintf(buf, sizeof buf, T("Fires left   %d / %d"), firesLeft(), kKpFires);
 			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 200, 120, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
 		} else if (kpState == 3 || kpState == 4) {
-			snprintf(buf, sizeof buf, "Krampus   %d / 3", krHits);
+			snprintf(buf, sizeof buf, T("Krampus   %d / 3"), krHits);
 			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
 		}
 		if (kpMsgT > 0 && !viaFludd(kpMsg, kpMsgT, kpSaidT))
-			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, kpMsg);
+			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, T(kpMsg));
 	}
 	// The wardrobes (see wardrobeShape): found once a stage; Mario in front of one (within 260 of its doors, facing it) sees
 	// "B  Change suit", and B (taken from the game there) puts the next suit on him: Santa, an elf, the 1985 suit, the suit of
@@ -11707,7 +11716,7 @@ struct ChristmasAdditions : sms::Mod {
 	int wardLooks = 0, wardNear = -1;
 	bool wardPress = false, wardHeldB = false, wardrobePicked = false;
 	float wardMsgT = 0;
-	char wardMsg[48] = "";
+	char wardMsg[128] = "";
 	SmsMesh mWardrobe[3] = {};
 	double wardClock = -1;
 	void wardrobesTick(const SmsPlayer& p)
@@ -11788,7 +11797,7 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		if (wardPress && wardNear >= 0) {
 			static const int kOrder[5] = {1, 2, 3, 4, 0};
-			static const char* kSuit[5] = {"His own clothes", "Santa suit", "Elf suit", "Retro suit (1985)", "Retro suit of blocks"};
+			static const char* kSuit[5] = {N_("His own clothes"), N_("Santa suit"), N_("Elf suit"), N_("Retro suit (1985)"), N_("Retro suit of blocks")};
 			const int now = config().get_int(handle(), "costume", 1);
 			int next = 1;
 			for (int k = 0; k < 5; k++)
@@ -11802,7 +11811,7 @@ struct ChristmasAdditions : sms::Mod {
 			wardrobePicked = true;
 			Wardrobe& w = wardrobes[wardNear];
 			w.shake = 0.5f;
-			snprintf(wardMsg, sizeof wardMsg, "%s", kSuit[next]), wardMsgT = 2;
+			snprintf(wardMsg, sizeof wardMsg, "%s", T(kSuit[next])), wardMsgT = 2;
 			for (int k = 0; k < 8; k++) {
 				const float a = 2 * kPi * k / 8;
 				addPuff(v(p.position.x + 70 * cosf(a), p.position.y + 40 + 25 * (k & 1), p.position.z + 70 * sinf(a)), 40);
@@ -11815,8 +11824,13 @@ struct ChristmasAdditions : sms::Mod {
 	// The mod's messages (not NPCs' talk) in FLUDD's balloon on the HUD (game->fludd_says, the game's API 1.8 from
 	// Dec 17; Allebale), whether Mario has FLUDD or not; a game without it has them drawn on the screen as before.
 	// Each message's timer is watched (viaFludd): set up again since the last look, a new message, said once.
+	// the language its text is in (setting "language", lang.h)
+	void pickLanguage() const
+	{
+		const bool has = SMS_API_HAS(&game(), language) && game().language;
+		lang::choose(setting("language", 0), has ? game().language() : nullptr, has);
+	}
 	bool fluddBalloon() const { return game().size >= offsetof(SmsGameApi, fludd_says) + sizeof(void*) && game().fludd_says; }
-	char fluddText[160] = "";
 	float fluddFor = 0;
 	bool fluddWaiting = false;
 	// the game's buttons named as on the player's controller (setting "prompts", as Map Teleport's): the port reads the
@@ -11824,48 +11838,66 @@ struct ChristmasAdditions : sms::Mod {
 	const char* btn(char game) const
 	{
 		switch (setting("prompts", 0)) {
-		case 1: return game == 'A' ? "X" : game == 'B' ? "O" : game == 'X' ? "Square" : "Triangle";
+		case 1: return game == 'A' ? "X" : game == 'B' ? "O" : game == 'X' ? T("Square") : T("Triangle");
 		case 2: return game == 'A' ? "B" : game == 'B' ? "A" : game == 'X' ? "Y" : "X";
 		default: return game == 'A' ? "A" : game == 'B' ? "B" : game == 'X' ? "X" : "Y";
 		}
 	}
-	char btnText[3][64];
+	char btnText[3][160];
 	const char* btnLine(int slot, const char* fmt) // fmt with one %s: the game's B
 	{
-		snprintf(btnText[slot], sizeof btnText[slot], fmt, btn('B'));
+		snprintf(btnText[slot], sizeof btnText[slot], T(fmt), btn('B'));
 		return btnText[slot];
 	}
 	void fluddSay(const char* text, float secs)
 	{
-		// wrapped to the balloon: 28 letters a line, 3 lines
-		std::string out, line;
-		int lines = 1;
-		std::string word;
-		auto put = [&](const std::string& w) {
-			if (!line.empty() && line.size() + 1 + w.size() > 28) {
-				if (lines == 3)
-					return;
-				out += line + "\n", line.clear(), lines++;
-			}
-			line += (line.empty() ? "" : " ") + w;
+		// in the player's language, wrapped to the balloon: 28 letters a line, 3 lines a balloon; a longer one (a
+		// translation) said in balloons one after another
+		text = T(text);
+		std::vector<std::string> lines;
+		std::string line, word;
+		int lineLetters = 0, wordLetters = 0;
+		auto put = [&]() {
+			if (!line.empty() && lineLetters + 1 + wordLetters > 28)
+				lines.push_back(line), line.clear(), lineLetters = 0;
+			line += (line.empty() ? "" : " ") + word, lineLetters += (lineLetters ? 1 : 0) + wordLetters;
+			word.clear(), wordLetters = 0;
 		};
 		for (const char* q = text;; q++) {
 			if (*q == ' ' || *q == 0) {
 				if (!word.empty())
-					put(word), word.clear();
+					put();
 				if (*q == 0)
 					break;
 			} else
-				word += *q;
+				word += *q, wordLetters += ((unsigned char)*q & 0xC0) != 0x80;
 		}
-		out += line;
-		snprintf(fluddText, sizeof fluddText, "%s", out.c_str());
-		fluddFor = secs, fluddWaiting = true;
+		if (!line.empty())
+			lines.push_back(line);
+		fluddPages.clear();
+		for (size_t i = 0; i < lines.size(); i += 3) {
+			std::string page = lines[i];
+			for (size_t k = i + 1; k < i + 3 && k < lines.size(); k++)
+				page += "\n" + lines[k];
+			fluddPages.push_back(page);
+		}
+		fluddFor = fluddPages.size() > 1 ? fmaxf(2.5f, secs / (float)fluddPages.size()) : secs;
+		fluddPage = 0, fluddNextAt = -1, fluddWaiting = !fluddPages.empty();
 		fluddTick();
 	}
+	std::vector<std::string> fluddPages;
+	size_t fluddPage = 0;
+	double fluddNextAt = -1;
 	void fluddTick()
 	{
-		if (fluddWaiting && fluddBalloon() && game().fludd_says(fluddText, fluddFor))
+		if (!fluddWaiting || !fluddBalloon())
+			return;
+		const double tnow = api().core->time();
+		if (fluddNextAt >= 0 && tnow < fluddNextAt)
+			return;
+		if (fluddPage < fluddPages.size() && game().fludd_says(fluddPages[fluddPage].c_str(), fluddFor))
+			fluddPage++, fluddNextAt = tnow + fluddFor;
+		if (fluddPage >= fluddPages.size())
 			fluddWaiting = false;
 	}
 	// true when FLUDD says it (so it is not drawn): `t` the message's timer, `lastT` this message's last look
@@ -11886,22 +11918,22 @@ struct ChristmasAdditions : sms::Mod {
 	double introClock = -1;
 	static const char* const* introLines(int ep)
 	{
-		static const char* const e1[] = {"Mario! The gnomes have taken over Santa's Castle!", "They are up on its roof. We must stop them!",
-		                                 "Something new: hold L to aim like in a shooter, which makes aiming easier.",
-		                                 "And press D-pad Down for first person. Press it again to go back.", nullptr};
-		static const char* const e2[] = {"The gnomes are off the roof, but they have taken shelter inside Santa's Castle!",
-		                                 "They are wreaking havoc in there. Let's go!", nullptr};
-		static const char* const e3[] = {"Santa is letting you use one of his sleds, as a token of his appreciation!",
-		                                 "He has made a little challenge for you, too.", nullptr};
-		static const char* const e4[] = {"Mario! The gnomes have taken over Santa's ice cave!", nullptr};
-		static const char* const e5[] = {"We have been invited to play a friendly ice hockey match...",
-		                                 "...against some of the enemies who have turned good!", nullptr};
-		static const char* const e6[] = {"I have picked up something that looks like a time device.", "We should check it out!", nullptr};
-		static const char* const e7[] = {"I have picked up a scavenger hunt for red coins!",
-		                                 "They are in the village, the castle, the ice cave and the time device.",
-		                                 "Let's finish the village first, then check all of the others!", nullptr};
-		static const char* const e8[] = {"Is that Shadow Mario dressed as Krampus?", "What is he doing? We should check it out!",
-		                                 "Could Shadow Mario have been behind all the gnomes and the other enemies?", nullptr};
+		static const char* const e1[] = {N_("Mario! The gnomes have taken over Santa's Castle!"), N_("They are up on its roof. We must stop them!"),
+		                                 N_("Something new: hold L to aim like in a shooter, which makes aiming easier."),
+		                                 N_("And press D-pad Down for first person. Press it again to go back."), nullptr};
+		static const char* const e2[] = {N_("The gnomes are off the roof, but they have taken shelter inside Santa's Castle!"),
+		                                 N_("They are wreaking havoc in there. Let's go!"), nullptr};
+		static const char* const e3[] = {N_("Santa is letting you use one of his sleds, as a token of his appreciation!"),
+		                                 N_("He has made a little challenge for you, too."), nullptr};
+		static const char* const e4[] = {N_("Mario! The gnomes have taken over Santa's ice cave!"), nullptr};
+		static const char* const e5[] = {N_("We have been invited to play a friendly ice hockey match..."),
+		                                 N_("...against some of the enemies who have turned good!"), nullptr};
+		static const char* const e6[] = {N_("I have picked up something that looks like a time device."), N_("We should check it out!"), nullptr};
+		static const char* const e7[] = {N_("I have picked up a scavenger hunt for red coins!"),
+		                                 N_("They are in the village, the castle, the ice cave and the time device."),
+		                                 N_("Let's finish the village first, then check all of the others!"), nullptr};
+		static const char* const e8[] = {N_("Is that Shadow Mario dressed as Krampus?"), N_("What is he doing? We should check it out!"),
+		                                 N_("Could Shadow Mario have been behind all the gnomes and the other enemies?"), nullptr};
 		static const char* const* all[8] = {e1, e2, e3, e4, e5, e6, e7, e8};
 		return ep >= 1 && ep <= 8 ? all[ep - 1] : nullptr;
 	}
@@ -11938,7 +11970,7 @@ struct ChristmasAdditions : sms::Mod {
 		float cw = 640, ch = 480;
 		if (dr->canvas) dr->canvas(&cw, &ch);
 		if (!viaFludd(lines[introPart], introT, introSaidT))
-			dr->text(cw / 2, ch * 0.3f, 22, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, lines[introPart]);
+			dr->text(cw / 2, ch * 0.3f, 22, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, T(lines[introPart]));
 	}
 	void wardrobeHud()
 	{
@@ -11948,9 +11980,9 @@ struct ChristmasAdditions : sms::Mod {
 		float cw = 640, ch = 480;
 		if (dr->canvas) dr->canvas(&cw, &ch);
 		if (wardMsgT > 0 && !viaFludd(wardMsg, wardMsgT, wardSaidT))
-			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, wardMsg);
+			dr->text(cw / 2, ch * 0.3f, 26, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, T(wardMsg));
 		else
-			dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, btnLine(1, "%s   Change suit"));
+			dr->text(cw / 2, ch * 0.78f, 22, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, btnLine(1, N_("%s   Change suit")));
 	}
 	void lakituHud()
 	{
@@ -11961,11 +11993,11 @@ struct ChristmasAdditions : sms::Mod {
 		if (dr->canvas) dr->canvas(&cw, &ch);
 		if (lkState == 1) {
 			char buf[48];
-			snprintf(buf, sizeof buf, "Lakitu Racer   %d / 3", lkHits);
+			snprintf(buf, sizeof buf, T("Lakitu Racer   %d / 3"), lkHits);
 			dr->text(cw / 2, 18, 20, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, buf);
 		}
 		if (lkMsgT > 0 && !viaFludd(lkMsg, lkMsgT, lkSaidT))
-			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, lkMsg);
+			dr->text(cw / 2, ch * 0.3f, 28, SMS_RGBA(255, 230, 90, 255), SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, T(lkMsg));
 	}
 	// a level without FLUDD: an object named "No FLUDD" there (Super Mario Bros); he has it back leaving
 	int noFluddLooks = 0;
@@ -12929,46 +12961,55 @@ struct ChristmasAdditions : sms::Mod {
 
 	int load() override
 	{
-		optionBool("santa_hats", "Santa hats on Piantas", true);
-		optionBool("presents", "Coins are Christmas presents (in the HUD too)", true);
-		optionBool("stars", "Shines are Christmas stars (in the HUD too)", true);
-		optionBool("music", "Christmas music in Christmas levels (made with AI)", true);
-		optionNumber("music_volume", "Christmas music volume (percent)", 40, 0, 100, 5);
-		optionNumber("draw_distance", "Draw distance of the Christmas things (thousands, 0 all)", 6, 0, 60, 2);
-		optionNumber("npc_draw_distance", "Draw distance of the game's own characters and enemies (thousands, 0 all)", 60, 0, 60, 1);
-		optionBool("cold_water", "Icy water in Christmas levels hurts Mario", true);
-		optionBool("quick_get_up", "Mario gets up faster after being knocked down", true);
-		optionBool("santa", "Santa, his reindeer, elves and sleigh where a level puts them", true);
-		optionBool("nozzle_presents", "Nozzle boxes wrapped as Christmas presents", true);
-		optionBool("winter_clothes", "Winter colours on Piantas' clothes", true);
-		optionBool("snowmen", "Strollin' Stu stacks are snowmen", true);
-		optionBool("exit_return", "Back through a level's door, start beside it", true);
-		optionBool("snow_steps", "White footprints and puffs of snow in snowy levels", true);
-		optionChoice("snowfall", "Falling snow", {"Off", "In snowy levels", "Everywhere"}, 1);
-		optionBool("rudolph", "Yoshi is Rudolph the red-nosed reindeer", true);
-		optionBool("rudolph_nose_snow", "A little snow on Rudolph's nose", true);
-		optionChoice("costume", "Mario's costume", {"His own clothes", "Santa", "Elf", "Retro suit (1985 colours)", "Retro suit of blocks"}, 1); // Santa (Allebale, Dec 23; the retro suit 1.18.1)
-		optionChoice("retro_look", "Mario's retro suit where a level asks for it", {"His own suit in the 1985 colours", "A suit of blocks", "Off"}, 0);
-		optionBool("santa_beard", "A white beard with Mario's costume", true);
-		optionBool("no_moustache", "No Mario moustache", false);
-		optionBool("christmas_fludd", "FLUDD wrapped for Christmas", true);
-		optionBool("snowball_fludd", "FLUDD throws snowballs", false);
-		optionBool("gingerbread", "Gingerbread men walk about where a level puts them", true);
-		optionChoice("race_ride", "What Mario rides in the sled race", {"Santa's sled and reindeer", "A snowmobile"}, 0);
-		optionChoice("prompts", "Button prompts for", {"Xbox", "PlayStation", "Switch", "GameCube"}, 0);
-		optionNumber("sled_volume", "Santa's sled sound volume (percent)", 100, 0, 200, 5);
-		optionChoice("hockey_difficulty", "Ice hockey difficulty", {"Very easy", "Easy", "Normal", "Hard", "Very hard"}, 4); // (Very hard the default: Allebale)
-		optionNumber("julmust_speed", "How much faster julmust makes Mario run (percent)", 10, 0, 300, 5);
-		optionBool("hidden_unseen", "Christmas things behind walls and floors are not drawn (faster)", true);
-		optionBool("toys", "Toys come alive and the toy factory's machines run where a level puts them", true);
-		optionBool("gingerbread_chase", "Gingerbread men chase and hit Mario (jump on them)", true);
-		optionBool("baubles", "Bauble Bob-ombs walk about where a level puts them", true);
-		optionBool("baubles_chase", "Bauble Bob-ombs light up, chase Mario and explode (jump on them)", true);
-		optionBool("ice", "Ice ground in a level marked Icy ground is slippery", true);
-		optionBool("level_hazards", "Lifts, fish, fire jets, falling bridges and Bowser where a level puts them", true);
-		optionBool("brick_blocks", "Brick blocks break easily from below, give their coins, Mario climbs onto them", true);
-		optionBool("teleports", "Teleports where a level names invisible coins Teleport 1 and its exit", true);
-		optionBool("enemies_once", "Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads", true);
+		// the language first: the options' words are in it (another chosen shows in them after a restart)
+		pickLanguage();
+		{
+			std::vector<const char*> names;
+			names.push_back(T("Same as the game"));
+			for (int i = 1; i <= lang::COUNT; i++)
+				names.push_back(lang::shown(lang::kChoices[i]));
+			optionChoice("language", T("Language (the Mods menu changes after a restart)"), names, 0);
+		}
+		optionBool("santa_hats", T("Santa hats on Piantas"), true);
+		optionBool("presents", T("Coins are Christmas presents (in the HUD too)"), true);
+		optionBool("stars", T("Shines are Christmas stars (in the HUD too)"), true);
+		optionBool("music", T("Christmas music in Christmas levels (made with AI)"), true);
+		optionNumber("music_volume", T("Christmas music volume (percent)"), 40, 0, 100, 5);
+		optionNumber("draw_distance", T("Draw distance of the Christmas things (thousands, 0 all)"), 6, 0, 60, 2);
+		optionNumber("npc_draw_distance", T("Draw distance of the game's own characters and enemies (thousands, 0 all)"), 60, 0, 60, 1);
+		optionBool("cold_water", T("Icy water in Christmas levels hurts Mario"), true);
+		optionBool("quick_get_up", T("Mario gets up faster after being knocked down"), true);
+		optionBool("santa", T("Santa, his reindeer, elves and sleigh where a level puts them"), true);
+		optionBool("nozzle_presents", T("Nozzle boxes wrapped as Christmas presents"), true);
+		optionBool("winter_clothes", T("Winter colours on Piantas' clothes"), true);
+		optionBool("snowmen", T("Strollin' Stu stacks are snowmen"), true);
+		optionBool("exit_return", T("Back through a level's door, start beside it"), true);
+		optionBool("snow_steps", T("White footprints and puffs of snow in snowy levels"), true);
+		optionChoice("snowfall", T("Falling snow"), {T("Off"), T("In snowy levels"), T("Everywhere")}, 1);
+		optionBool("rudolph", T("Yoshi is Rudolph the red-nosed reindeer"), true);
+		optionBool("rudolph_nose_snow", T("A little snow on Rudolph's nose"), true);
+		optionChoice("costume", T("Mario's costume"), {T("His own clothes"), T("Santa"), T("Elf"), T("Retro suit (1985 colours)"), T("Retro suit of blocks")}, 1); // Santa (Allebale, Dec 23; the retro suit 1.18.1)
+		optionChoice("retro_look", T("Mario's retro suit where a level asks for it"), {T("His own suit in the 1985 colours"), T("A suit of blocks"), T("Off")}, 0);
+		optionBool("santa_beard", T("A white beard with Mario's costume"), true);
+		optionBool("no_moustache", T("No Mario moustache"), false);
+		optionBool("christmas_fludd", T("FLUDD wrapped for Christmas"), true);
+		optionBool("snowball_fludd", T("FLUDD throws snowballs"), false);
+		optionBool("gingerbread", T("Gingerbread men walk about where a level puts them"), true);
+		optionChoice("race_ride", T("What Mario rides in the sled race"), {T("Santa's sled and reindeer"), T("A snowmobile")}, 0);
+		optionChoice("prompts", T("Button prompts for"), {"Xbox", "PlayStation", "Switch", "GameCube"}, 0);
+		optionNumber("sled_volume", T("Santa's sled sound volume (percent)"), 100, 0, 200, 5);
+		optionChoice("hockey_difficulty", T("Ice hockey difficulty"), {T("Very easy"), T("Easy"), T("Normal"), T("Hard"), T("Very hard")}, 4); // (Very hard the default: Allebale)
+		optionNumber("julmust_speed", T("How much faster julmust makes Mario run (percent)"), 10, 0, 300, 5);
+		optionBool("hidden_unseen", T("Christmas things behind walls and floors are not drawn (faster)"), true);
+		optionBool("toys", T("Toys come alive and the toy factory's machines run where a level puts them"), true);
+		optionBool("gingerbread_chase", T("Gingerbread men chase and hit Mario (jump on them)"), true);
+		optionBool("baubles", T("Bauble Bob-ombs walk about where a level puts them"), true);
+		optionBool("baubles_chase", T("Bauble Bob-ombs light up, chase Mario and explode (jump on them)"), true);
+		optionBool("ice", T("Ice ground in a level marked Icy ground is slippery"), true);
+		optionBool("level_hazards", T("Lifts, fish, fire jets, falling bridges and Bowser where a level puts them"), true);
+		optionBool("brick_blocks", T("Brick blocks break easily from below, give their coins, Mario climbs onto them"), true);
+		optionBool("teleports", T("Teleports where a level names invisible coins Teleport 1 and its exit"), true);
+		optionBool("enemies_once", T("Beaten gingerbread men and bauble Bob-ombs stay gone till the level loads"), true);
 
 		// snow: the stage's markers looked for again, its prints and puffs gone with it
 		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) {
@@ -13141,11 +13182,11 @@ struct ChristmasAdditions : sms::Mod {
 		// talking to Santa: his lines in the game's own balloon, the next one each message
 		on<SmsEvTalk>(SMS_EV_TALK, [this](SmsEvTalk& e) {
 			static const char* const kLines[] = {
-			    "Ho ho ho! Merry Christmas, Mario!", "Have you been good this year? I have a feeling you have!",
-			    "Those presents are all for you. Go on, grab them!",
-			    "The gingerbread men are naughty. Spray them and they melt!",
-			    "Mind the baubles, they go off with a bang!",
-			    "Rudolph is a good friend of yours, isn't he? Ho ho ho!"};
+			    N_("Ho ho ho! Merry Christmas, Mario!"), N_("Have you been good this year? I have a feeling you have!"),
+			    N_("Those presents are all for you. Go on, grab them!"),
+			    N_("The gingerbread men are naughty. Spray them and they melt!"),
+			    N_("Mind the baubles, they go off with a bang!"),
+			    N_("Rudolph is a good friend of yours, isn't he? Ho ho ho!")};
 			const int kCount = (int)(sizeof kLines / sizeof kLines[0]);
 			if (talkLogs < 12) { // what talks there were (for finding why Santa might not talk)
 				talkLogs++;
@@ -13162,7 +13203,7 @@ struct ChristmasAdditions : sms::Mod {
 						hkStart();
 					return;
 				}
-				e.text = wrap20(hkState == 3 ? "What a game! Well played, Mario!" : btnLine(2, "Hockey! Elves vs soldiers, 3 periods. %s shoots. Win it!"));
+				e.text = wrap20(hkState == 3 ? N_("What a game! Well played, Mario!") : btnLine(2, N_("Hockey! Elves vs soldiers, 3 periods. %s shoots. Win it!")));
 				return;
 			}
 			if (e.npc && raceElfAt(e.npc)) {
@@ -13172,7 +13213,7 @@ struct ChristmasAdditions : sms::Mod {
 					return;
 				}
 				// (short and wrapped: the balloon shows three lines of 20; Allebale: the long one ran off it)
-				e.text = wrap20(raceState == 2 ? "You did it! The fastest sled ride ever!" : "All gates and back in a minute. Don't crash! GO!");
+				e.text = wrap20(raceState == 2 ? N_("You did it! The fastest sled ride ever!") : N_("All gates and back in a minute. Don't crash! GO!"));
 				return;
 			}
 			if (!e.npc || e.what == SMS_TALK_END || !setting("santa", 1))
@@ -13202,27 +13243,27 @@ struct ChristmasAdditions : sms::Mod {
 			}
 			// with gnomes about (on the castle's roof), he asks Mario to chase them off
 			static const char* const kGnomeLines[] = {
-			    "Mario! Thank goodness! The gnomes on the castle roof pelted me with snowballs!",
-			    "They tipped my sleigh over too! My elves are too scared to go to the workshop.",
-			    "Please chase the gnomes off the roof, so my elves can make presents again!",
-			    "Or else there will be no presents this Christmas! Ho... ho... oh dear."};
+			    N_("Mario! Thank goodness! The gnomes on the castle roof pelted me with snowballs!"),
+			    N_("They tipped my sleigh over too! My elves are too scared to go to the workshop."),
+			    N_("Please chase the gnomes off the roof, so my elves can make presents again!"),
+			    N_("Or else there will be no presents this Christmas! Ho... ho... oh dear.")};
 			// with the gnomes in the workshop (a marker "Talk workshop"), he asks Mario's help to clean it out
 			static const char* const kWorkshopLines[] = {
-			    "Mario, you did it! The gnomes are off the roof. Ho ho ho!",
-			    "But now they're turning my workshop upside down!",
-			    "Help me clean out the workshop, so my elves can work!",
-			    "Christmas Eve is coming. I'm counting on you, Mario!"};
+			    N_("Mario, you did it! The gnomes are off the roof. Ho ho ho!"),
+			    N_("But now they're turning my workshop upside down!"),
+			    N_("Help me clean out the workshop, so my elves can work!"),
+			    N_("Christmas Eve is coming. I'm counting on you, Mario!")};
 			// on the hockey game's day (a marker "Talk hockey"), he talks of it
 			static const char* const kHockeyLines[] = {
-			    "Ho ho ho! Hockey day! My elves need you, Mario!",
-			    "I made those toy soldiers. Now they want to win!",
-			    "Score one for old Santa, Mario! Ho ho ho!",
-			    "Talk to the referee at the rink to start the game."};
+			    N_("Ho ho ho! Hockey day! My elves need you, Mario!"),
+			    N_("I made those toy soldiers. Now they want to win!"),
+			    N_("Score one for old Santa, Mario! Ho ho ho!"),
+			    N_("Talk to the referee at the rink to start the game.")};
 			// once the workshop is clean (a marker "Santa thanks"), he thanks Mario between his usual lines
 			static const char* const kThanks[] = {
-			    "Thank you, Mario! My workshop is clean again!",
-			    "My elves are back at work, all thanks to you!",
-			    "You saved Christmas, Mario! Ho ho ho!"};
+			    N_("Thank you, Mario! My workshop is clean again!"),
+			    N_("My elves are back at work, all thanks to you!"),
+			    N_("You saved Christmas, Mario! Ho ho ho!")};
 			// (the marker first: in Santa's Workshop the gnomes are there too, inside it)
 			const bool workshop = game().find_object("Talk workshop") != 0, hockey = !workshop && markerNow("Talk hockey") != 0;
 			const bool thanks = !workshop && !hockey && markerNow("Santa thanks") != 0, gnomes = !workshop && !hockey && !thanks && talkGnomes();
@@ -13343,7 +13384,7 @@ struct ChristmasAdditions : sms::Mod {
 		});
 		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), dropSlats(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
-		on(SMS_EV_DRAW, [this](SmsEvent&) { raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), introHud(), fluddTick(); });
+		on(SMS_EV_DRAW, [this](SmsEvent&) { pickLanguage(), raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), introHud(), fluddTick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
 		info("loaded: Santa hats, winter clothes, snowmen, Rudolph, Santa Mario and Christmas FLUDD");

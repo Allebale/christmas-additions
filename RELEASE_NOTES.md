@@ -1,3 +1,8 @@
+## Christmas Additions 1.19.0
+
+- **In your language: English, Français, Deutsch, Español, Italiano, Polski, Português (Brasil) and Svenska.** Everything the mod says is translated: Santa, the elves, the Piantas and the reindeer, FLUDD's lines, the hockey, race, Lakitu and Krampus messages, and the settings. A new setting, Language, starts on "Same as the game". The settings in the Mods menu change after a restart. The letters å, ä, ö, é, ñ, ł and so on need the newest game; an older game shows them without their marks.
+- A FLUDD line too long for his balloon is now said in two balloons, one after the other, instead of being cut off.
+
 ## Christmas Additions 1.18.2
 
 - **Mario's costume** is Santa by default again (it was the 1985 retro suit). Like every new default, it only applies if you haven't changed the setting yourself.

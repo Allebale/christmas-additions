@@ -325,6 +325,15 @@ Next, in order:
   1.18.2 (Dec 23, Allebale): the costume's default Santa (1) again. 1.17.0-1.18.1 were rebuilt from the chat on Dec 23 (never
   pushed); the rebuilt 1.18.1 .so matched the released one byte for byte (.text, .rodata). Push the source with every release.
 
+- **Dec 24, 1.19.0** (Allebale): the mod in 8 languages (src/lang.h, the same as Map Teleport 1.5.0's): T("English") for
+  formats and at the sinks (wrap20, fluddSay, the HUD's message lines), N_("...") marks lines translated where they are
+  used; lang/<code>.json (fr de es it pl pt sv) made into src/translations.h by tools/lang/make.py (lists what is missing,
+  checks %d/%s). Setting "language" (0 the game's: game->language, else SMS_LANGUAGE). Each language's names as its game
+  has them (FLUDD: J.E.T., Dreckweg 08/17, ACUAC, SPLAC 3000; Shadow Mario: Antimario, Mario Morgana, Mario Oscuro, Mario
+  Ombra, Mario Cień, Mario Sombrio; Piantas: Palma, forestanos, Palmensi, Pianty). Game API (asked: "Yes, change the
+  game"): game->language and UTF-8 letters in mods' text (game d04e047 / d78ec41, SDK 7873343). A new line needs T() or
+  N_() and a translation in every lang/*.json, then make.py.
+
 ## Later (Allebale, Nov 20: "add later")
 
 - **Ice weapon**: now FLUDD Weapons' own Ice goop weapon (1.4.2), beside its Black goop; this mod no longer
