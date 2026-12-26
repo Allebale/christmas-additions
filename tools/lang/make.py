@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The mod's translations: every T("...") and N_("...") in src/*.cpp, and lang/<code>.json (English -> the
-language's text) for French, German, Spanish, Italian, Polish, Brazilian Portuguese and Swedish, made into
+language's text) for French, German, Spanish, Italian, Polish, Brazilian Portuguese, Swedish, Danish and Norwegian, made into
 src/translations.h (lang.h reads it). Lists what has no translation yet, and lines whose %d, %s... differ
 from the English. Run from the mod's folder: python3 tools/lang/make.py [--missing CODE]"""
 import glob
@@ -9,7 +9,7 @@ import os
 import re
 import sys
 
-CODES = ['fr', 'de', 'es', 'it', 'pl', 'pt', 'sv']
+CODES = ['fr', 'de', 'es', 'it', 'pl', 'pt', 'sv', 'da', 'nb']
 LIT = r'"((?:[^"\\]|\\.)*)"'
 
 

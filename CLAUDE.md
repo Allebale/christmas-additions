@@ -337,6 +337,8 @@ Next, in order:
   replaced in SMS_EV_TALK in the player's language (levelLine, mountainStage(): one of its markers there). Level 173
   (tools/level173.py): names, descriptions, episodes[i].names per language; the launcher (fork 4f22d15) writes name.sv =
   ... into level.ini and the game (f986d96 / 35c415b) shows the one in its language.
+  1.19.2 (Dec 26): Danish and Norwegian (lang/da.json, nb.json; lang.h's DA, NB, "no" as nb), as the launcher's new
+  Dansk and Norsk (bokmål) packs (Santa Julemanden / Julenissen, elves nisser). Level 174 (tools/level174.py): names.da/nb.
 
 ## Later (Allebale, Nov 20: "add later")
 

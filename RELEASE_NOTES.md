@@ -1,3 +1,8 @@
+## Christmas Additions 1.19.2
+
+- **In Dansk and Norsk (bokmål) too**, the launcher's new Danish and Norwegian languages: everything the mod says, its settings, and Christmas Mountain's Piantas' lines. The Language setting has them, and "Same as the game" follows the game into them.
+- **Christmas Mountain's name and episode names** in Danish and Norwegian as well (level 174).
+
 ## Christmas Additions 1.19.1
 
 - **The Piantas' own lines in Christmas Mountain** (the ones at the start and around the mountain) are translated too.

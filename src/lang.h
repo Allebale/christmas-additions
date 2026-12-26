@@ -1,5 +1,5 @@
 // The mod's text in the player's language (Allebale, Dec 24): English, French, German, Spanish, Italian,
-// Polish, Brazilian Portuguese and Swedish, the languages the launcher has packs for. The setting "language":
+// Polish, Brazilian Portuguese, Swedish, Danish and Norwegian (bokmål), the languages the launcher has packs for. The setting "language":
 // 0 the game's own (game->language), else one of them. T("English text") is the text in the language chosen
 // (the English as it is when the table has none). A game without game->language shows letters beyond ASCII
 // as '?': there the letters are given without their marks. The table: translations.h, made by
@@ -14,27 +14,30 @@
 #define N_(s) s
 
 namespace lang {
-enum { EN, FR, DE, ES, IT, PL, PT, SV, COUNT };
+enum { EN, FR, DE, ES, IT, PL, PT, SV, DA, NB, COUNT };
 
 struct Entry {
 	const char* en;
-	const char* t[COUNT - 1]; // fr, de, es, it, pl, pt-br, sv
+	const char* t[COUNT - 1]; // fr, de, es, it, pl, pt-br, sv, da, nb
 };
 
 // the setting's choices: the game's own, then each language in its own words
 static const char* const kChoices[COUNT + 1] = {"Same as the game", "English",  "Français",           "Deutsch", "Español",
-                                                "Italiano",         "Polski",   "Português (Brasil)", "Svenska"};
+                                                "Italiano",         "Polski",   "Português (Brasil)", "Svenska",
+                                                "Dansk",            "Norsk (bokmål)"};
 
 inline char tolowerAscii(char ch) { return ch >= 'A' && ch <= 'Z' ? (char)(ch + 32) : ch; }
 
 inline int fromCode(const char* c)
 {
-	static const char* const kCodes[COUNT] = {"en", "fr", "de", "es", "it", "pl", "pt", "sv"};
+	static const char* const kCodes[COUNT] = {"en", "fr", "de", "es", "it", "pl", "pt", "sv", "da", "nb"};
 	if (!c)
 		return EN;
 	for (int i = 0; i < COUNT; i++)
 		if (tolowerAscii(c[0]) == kCodes[i][0] && tolowerAscii(c[1]) == kCodes[i][1])
 			return i;
+	if (tolowerAscii(c[0]) == 'n' && tolowerAscii(c[1]) == 'o') // Norwegian as "no"
+		return NB;
 	return EN;
 }
 
