@@ -17,6 +17,7 @@ static void shine(long id) { SmsEvShineSetup e; memset(&e, 0, sizeof e); e.objec
 static void loaded() { ready = 1; SmsEvStage e; memset(&e, 0, sizeof e); send(SMS_EV_STAGE_LOADED, &e, sizeof e); }
 int main()
 {
+	setvbuf(stdout, 0, _IONBF, 0);
 	static uint64_t mem[24][256];
 	static SmsApi api;
 	for (auto& t : mem) for (auto& f : t) f = (uint64_t)(void*)stub;
@@ -28,6 +29,8 @@ int main()
 	auto* c = (SmsCoreApi*)api.core; auto* g = (SmsGameApi*)api.game;
 	c->subscribe = f_sub, c->mod_dir = (decltype(c->mod_dir))f_text, c->mod_id = (decltype(c->mod_id))f_text;
 	g->state = (decltype(g->state))f_state, g->object_name = (decltype(g->object_name))f_text;
+	auto* parts = (SmsPartsApi*)*(uint64_t**)((char*)&api + offsetof(SmsApi, models) + sizeof(void*));
+	parts->magic = SMS_PARTS_MAGIC, parts->size = sizeof *parts;
 	auto* mod = new ChristmasAdditions(nullptr, &api);
 	mod->load();
 	coin(1), coin(2), shine(10), loaded();
