@@ -351,6 +351,11 @@ Next, in order:
   replaced in SMS_EV_TALK in the player's language (levelLine, mountainStage(): one of its markers there). Level 173
   (tools/level173.py): names, descriptions, episodes[i].names per language; the launcher (fork 4f22d15) writes name.sv =
   ... into level.ini and the game (f986d96 / 35c415b) shows the one in its language.
+  1.21.0 (Dec 29): fi, uk, ru, ko, hi, ar, ja. The last six's letters are the mod's own, as Map Teleport's (src/letters.h, letter_tables.h,
+  mod/letters, tools/lang/letters.py: the same files): say() in place of dr->text; viaFludd() is false in them (drawn on the screen); wrap20()
+  gives the balloon "..." and talkHud() draws the line in a box low on the screen (talk() is the SMS_EV_TALK handler). The game's
+  port_text_for_game has only Latin letters. TM() for the Mods menu's text (English in those six; not in their lang/*.json).
+  tests/languages_test.cpp + tools/lang/preview.py make pictures.
   1.19.2 (Dec 26): Danish and Norwegian (lang/da.json, nb.json; lang.h's DA, NB, "no" as nb), as the launcher's new
   Dansk and Norsk (bokmål) packs (Santa Julemanden / Julenissen, elves nisser). Level 174 (tools/level174.py): names.da/nb.
 

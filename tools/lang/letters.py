@@ -1,0 +1,120 @@
+"""The letters the game's font for mods lacks (Ukrainian, Russian, Korean, Hindi, Arabic, Japanese): each language's own, from the
+free fonts in fonts/ (OFL), into one picture (mod/letters/<code>.png, white on nothing) and a table (src/letter_tables.h,
+drawn by src/letters.h). Hindi and Arabic letters join and change shape: their words are shaped here (HarfBuzz) and
+written as private characters, U+E000 on, one a shaped letter, an Arabic word's from left to right as it is drawn.
+Japanese has no spaces: U+200B between its phrases (budoux), where a line may be broken.
+make.py calls it. Needs uharfbuzz, freetype-py, budoux and Pillow."""
+import os
+import re
+
+import freetype
+import uharfbuzz as hb
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT = {'uk': 'nunito-800', 'ru': 'nunito-800', 'ko': 'nanum-gothic-800', 'hi': 'noto-sans-devanagari-700', 'ar': 'cairo-700', 'ja': 'mplus-rounded-1c-800'}
+SHAPED = {'hi': '[\u0900-\u097f\u200c\u200d]', 'ar': '[\u0600-\u06ff]'}
+BREAK = '\u200b'
+MARKS = '、。，．・：！？…「」『』（）'   # Japanese marks: as wide as their ink, not a whole letter
+EM = 44        # the letters' size in the picture
+PAD = 3
+# how the letters sit in the game's text: its capitals are 7 of the line's 12 high, their foot 8 down
+SCALE = {'uk': 10.2, 'ru': 10.2, 'ko': 10.4, 'hi': 10.6, 'ar': 11.0, 'ja': 10.4}   # font units an em, of the line's 12
+BASE = {'uk': 8.4, 'ru': 8.4, 'ko': 8.6, 'hi': 8.8, 'ar': 8.0, 'ja': 8.6}
+
+
+class Letters:
+    def __init__(self, code):
+        self.code = code
+        path = os.path.join(HERE, 'fonts', FONT[code] + '.ttf')
+        self.ft = freetype.Face(path)
+        self.ft.set_pixel_sizes(0, EM)
+        self.hb = hb.Font(hb.Face(hb.Blob.from_file_path(path)))
+        self.upem = self.hb.face.upem
+        self.units = {}     # (glyph, dx, dy, advance) in font units: its private character
+        self.plain = set(map(chr, range(32, 127)))
+
+    def shape(self, text):
+        """A line for the table: its Hindi or Arabic words shaped."""
+        rx = SHAPED.get(self.code)
+        if self.code == 'ja':
+            import budoux
+            text = re.sub('(?<=[。！？])(?=[^。！？」）])', BREAK, BREAK.join(budoux.load_default_japanese_parser().parse(text)))
+            text = re.sub(BREAK + '+', BREAK, text)
+            text = re.sub(BREAK + '(?=[ 、。！？…」）ー])|(?<=[ 「（])' + BREAK, '', text)
+            text = re.sub('(?<=[ -~])' + BREAK + '(?=[ -~])', '', text)     # (not in %d, a Latin word)
+        if not rx:
+            self.plain |= set(text)
+            return text
+        out = ''
+        for piece in re.split(r'(%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%]| )', text):
+            if not re.search(rx, piece):
+                self.plain |= set(piece)
+                out += piece
+                continue
+            buf = hb.Buffer()
+            buf.add_str(piece)
+            buf.guess_segment_properties()
+            hb.shape(self.hb, buf)
+            for i, p in zip(buf.glyph_infos, buf.glyph_positions):
+                assert i.codepoint, (self.code, piece)
+                key = (i.codepoint, p.x_offset, p.y_offset, p.x_advance)
+                out += self.units.setdefault(key, chr(0xE000 + len(self.units)))
+        return out
+
+    def draw(self, out):
+        """The picture, and the table's rows: character, its place in it, where it is drawn from the pen, its advance."""
+        items = [(ord(c), self.ft.get_char_index(c), 0, 0, None) for c in sorted(self.plain) if c != '\n']
+        items += [(ord(u), g, dx, dy, adv) for (g, dx, dy, adv), u in self.units.items()]
+        cells = []
+        for cp, g, dx, dy, adv in items:
+            if chr(cp) == BREAK:
+                cells.append((cp, None, 0, 0, 0))
+                continue
+            assert g, (self.code, hex(cp))
+            self.ft.load_glyph(g, freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING)
+            s, b = self.ft.glyph, self.ft.glyph.bitmap
+            k = EM / self.upem
+            if adv is None:
+                adv = self.hb.get_glyph_h_advance(g)
+            im = Image.frombytes('L', (b.pitch, b.rows), bytes(b.buffer)).crop((0, 0, b.width, b.rows)) if b.rows else None
+            if self.code == 'ja' and chr(cp) in MARKS:
+                dx = (EM * 0.06 - s.bitmap_left) / k
+                adv = (b.width + EM * (0.34 if chr(cp) in '、。，．：！？' else 0.16)) / k
+            cells.append((cp, im, s.bitmap_left + dx * k, s.bitmap_top + dy * k, adv * k))
+        w = 1024
+        pos, x, y, row = {}, 0, 0, 0
+        for c in sorted(cells, key=lambda c: -(c[1].height if c[1] else 0)):
+            if not c[1]:
+                continue
+            cw, ch = c[1].width + 2 * PAD, c[1].height + 2 * PAD
+            if x + cw > w:
+                x, y, row = 0, y + row, 0
+            pos[c[0]] = (x, y, cw, ch)
+            x, row = x + cw, max(row, ch)
+        h = -(-(y + row) // 16) * 16
+        a = Image.new('L', (w, h), 0)
+        rows = []
+        for cp, im, left, top, adv in cells:
+            px, py, cw, ch = pos.get(cp, (0, 0, 0, 0))
+            if im:
+                a.paste(im, (px + PAD, py + PAD))
+            rows.append('{0x%X, %d, %d, %d, %d, %.1ff, %.1ff, %.1ff}' % (cp, px, py, cw, ch, left - PAD, -top - PAD, adv))
+        white = Image.new('L', (w, h), 255)
+        Image.merge('RGBA', (white, white, white, a)).save(out, optimize=True)
+        return w, h, rows
+
+
+def tables(made, path):
+    s = ['// Made by tools/lang/letters.py: the letters in mod/letters/<code>.png.', '#pragma once', '#include "letters.h"', '',
+         'namespace letters {']
+    for code, l in made.items():
+        w, h, rows = l.draw('mod/letters/%s.png' % code)
+        s.append('static const Letter k_%s[] = {' % code)
+        for i in range(0, len(rows), 4):
+            s.append('    ' + ', '.join(rows[i:i + 4]) + ',')
+        s += ['};', 'static const Set kSet_%s = {"letters/%s.png", %d, %d, k_%s, sizeof k_%s / sizeof *k_%s, %.4ff, %.2ff, %s};'
+              % (code, code, w, h, code, code, code, SCALE[code] / 12 / EM, BASE[code] / 12, 'true' if code == 'ar' else 'false')]
+        print('%s: %d letters, %d x %d' % (code, len(rows), w, h))
+    s.append('} // namespace letters')
+    open(path, 'w', encoding='utf-8').write('\n'.join(s) + '\n')

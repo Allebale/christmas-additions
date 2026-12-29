@@ -1,3 +1,8 @@
+## Christmas Additions 1.21.0
+
+- **In Suomi, Ukrainian, Russian, Korean, Hindi, Arabic and Japanese too**, the launcher's new languages: everything the mod says and Christmas Mountain's Piantas' lines. "Same as the game" follows the game into them.
+- In the last six, FLUDD's lines are shown on the screen and what Santa, the elves and the others say is shown in a box at the bottom, as the game's speech balloons lack their letters. The settings in the Mods menu stay in English in those six.
+
 ## Christmas Additions 1.20.1
 
 - Fixed a crash when a level started, after one where Brutal Mario's "More enemies" had made more of them: their coins stayed on the mod's list when their level was gone.
