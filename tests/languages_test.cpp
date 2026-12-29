@@ -32,7 +32,15 @@ static void f_region(SmsImage, float x, float y, float w, float h, float u0, flo
 	if (shot) fprintf(shot, "G %f %f %f %f %f %f %f %f %u\n", x, y, w, h, u0, v0, u1, v1, (unsigned)c);
 }
 static SmsImage f_load(SmsMod*, const char* p) { assert(strstr(p, "letters/")); return noPicture ? 0 : 7; }
-static int f_says(const char*, float) { said++; return 1; }
+static bool packOn; // a game whose balloons show the language pack's letters
+static FILE* balloons;
+static int f_says(const char* t, float)
+{
+	if (!t) return packOn;
+	said++;
+	if (balloons) fprintf(balloons, "F %s\x01", t);
+	return 1;
+}
 int main()
 {
 	static uint64_t mem[4][512];
@@ -43,11 +51,12 @@ int main()
 	c->log = (decltype(c->log))f_log, c->time = f_time, g->language = f_lang, g->fludd_says = f_says, cf->get_int = (decltype(cf->get_int))f_int;
 	d->canvas = f_canvas, d->text = f_text, d->rect = f_rect, d->image_region = f_region, d->image_load = f_load;
 	api.core = c, api.game = g, api.draw = d, api.config = cf;
-	for (int fail = 0; fail < 2; fail++)
+	for (int fail = 0; fail < 3; fail++) // 0 the mod draws its letters, 1 its picture missing, 2 the game's balloons show them
 		for (const char* one : {"en", "sv", "fi", "uk", "ru", "ko", "hi", "ar", "ja", "zh"}) {
-			code = std::string(one) + "-eclipse", noPicture = fail != 0;
+			code = std::string(one) + "-eclipse", noPicture = fail == 1, packOn = fail == 2;
 			ChristmasAdditions* mod = new ChristmasAdditions(nullptr, &api);
-			const bool own = strstr("uk ru ko hi ar ja zh", one) && !fail;
+			const bool own = strstr("uk ru ko hi ar ja zh", one) && fail != 1;
+			balloons = fail == 2 && own ? fopen(("/tmp/cb-" + std::string(one) + ".txt").c_str(), "w") : 0;
 			auto start = [&]() { mod->pickLanguage(); if (letterSet()) mod->lettersFor(letterSet()); };
 			// every line the mod has, as FLUDD's and as an NPC's
 			for (size_t i = 0; i < sizeof kTranslations / sizeof *kTranslations; i++) {
@@ -56,7 +65,13 @@ int main()
 				if (strchr(en, '%'))
 					continue;
 				const char* t = mod->wrap20(en);
-				if (own && letters::own(*letterSet(), T(en)))
+				if (own && packOn) {
+					assert(t != mod->kTalkDots);
+					fprintf(balloons, "N %s\x01", t);
+					float last = 0;
+					assert(mod->viaFludd(en, 1, last)); // FLUDD's
+					while (mod->fluddWaiting) mod->fluddNextAt = -1, mod->fluddTick();
+				} else if (own && letters::own(*letterSet(), T(en)))
 					assert(t == mod->kTalkDots && mod->talkNext == T(en));
 				else
 					assert(t != mod->kTalkDots);
@@ -65,7 +80,7 @@ int main()
 					mod->say(d, 427, 144, 28, 0xFFFFFFFF, SMS_TEXT_CENTER | SMS_TEXT_OUTLINE, T(en));
 				}
 			}
-			shot = fail ? 0 : fopen(("/tmp/ca-" + std::string(one) + ".txt").c_str(), "w");
+			shot = fail == 1 ? 0 : fopen(((fail ? "/tmp/cp-" : "/tmp/ca-") + std::string(one) + ".txt").c_str(), "w");
 			texts = regions = said = 0;
 			start();
 			mod->hockeyHere = true, mod->hkState = 1, mod->hkPeriod = 2, mod->hkClock = 42, mod->hkScore[0] = 3, mod->hkScore[1] = 1, mod->hkByGoalie = false;
@@ -78,8 +93,9 @@ int main()
 			mod->talkHud();
 			mod->fluddTick();
 			if (shot) fclose(shot), shot = 0;
-			printf("%s%s: %d texts, %d letters, FLUDD's balloon %d, NPC \"%s\"\n", one, fail ? " (no picture)" : "", texts, regions, said, e.text);
-			assert(own ? regions > 100 && !said : !regions && said);
+			printf("%s%s: %d texts, %d letters, FLUDD's balloon %d, NPC \"%s\"\n", one, fail == 1 ? " (no picture)" : fail ? " (in the balloons)" : "", texts, regions, said, e.text);
+			assert(own && !packOn ? regions > 100 && !said : own ? said : !regions && said);
+			if (balloons) fclose(balloons), balloons = 0;
 			delete mod;
 		}
 	puts("ok");

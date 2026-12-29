@@ -91,7 +91,7 @@ inline std::string laidOut(const std::string& s)
 	auto arabic = [](const std::string& w) {
 		for (const char* t = w.c_str(); *t;) {
 			const uint32_t cp = next(t);
-			if (cp >= 0xE000 && cp < 0xF900)
+			if ((cp >= 0xE000 && cp < 0xF900) || (cp >= 0x600 && cp < 0x700) || (cp >= 0xFB50 && cp < 0xFF00)) // (balloon.h's: joined letters)
 				return true;
 		}
 		return false;

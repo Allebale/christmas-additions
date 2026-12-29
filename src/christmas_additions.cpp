@@ -24,6 +24,7 @@
 #include "lang.h"
 #include "translations.h"
 #include "letter_tables.h"
+#include "balloon_letters.h"
 #include "lang.h"
 #include "translations.h"
 #ifdef _MSC_VER
@@ -67,6 +68,20 @@ const letters::Set* letterSet()
 	case lang::AR: return &letters::kSet_ar;
 	case lang::JA: return &letters::kSet_ja;
 	case lang::ZH: return &letters::kSet_zh;
+	}
+	return nullptr;
+}
+// the letters of the language's pack, for the game's speech balloons (balloon.h)
+const balloon::Set* packSet()
+{
+	switch (lang::now()) {
+	case lang::UK: return &balloon::kSet_uk;
+	case lang::RU: return &balloon::kSet_ru;
+	case lang::KO: return &balloon::kSet_ko;
+	case lang::HI: return &balloon::kSet_hi;
+	case lang::AR: return &balloon::kSet_ar;
+	case lang::JA: return &balloon::kSet_ja;
+	case lang::ZH: return &balloon::kSet_zh;
 	}
 	return nullptr;
 }
@@ -6170,6 +6185,12 @@ struct ChristmasAdditions : sms::Mod {
 		text = T(text); // (in the player's language: the lines are the English ones)
 		if (const letters::Set* set = letterSet()) // letters the balloon's font lacks: talkHud draws the line
 			if (letters::own(*set, text) && lettersFor(set)) {
+				std::vector<std::string> lines; // (in the pack's letters, where the game can show those)
+				if (packLines(text, 258, 30, lines)) {
+					for (size_t i = 0; i < lines.size() && at + lines[i].size() + 2 < sizeof wrapped; i++)
+						at += snprintf(wrapped + at, sizeof wrapped - at, "%s%s", i ? "\n" : "", lines[i].c_str());
+					return wrapped;
+				}
 				talkNext = text;
 				return kTalkDots;
 			}
@@ -12261,6 +12282,14 @@ struct ChristmasAdditions : sms::Mod {
 		say(dr, cw / 2, foot, size, SMS_RGBA(255, 255, 255, 255), SMS_TEXT_CENTER | SMS_TEXT_SHADOW, talkLine.c_str(), w - 40, true);
 	}
 	bool fluddBalloon() const { return game().size >= offsetof(SmsGameApi, fludd_says) + sizeof(void*) && game().fludd_says; }
+	// the text in lines for a balloon of the game's, in the language pack's own letters; false when the game or the pack can't
+	bool packLines(const char* text, int most, int mostLetters, std::vector<std::string>& lines) const
+	{
+		const balloon::Set* set = packSet();
+		return set && fluddBalloon() && game().fludd_says(nullptr, 0) == 1 && balloon::lines(*set, balloon::kPlain, text, most, mostLetters, lines);
+	}
+	std::string packAsked; // the message packCan is about
+	bool packCan = false;
 	float fluddFor = 0;
 	bool fluddWaiting = false;
 	// the game's buttons named as on the player's controller (setting "prompts", as Map Teleport's): the port reads the
@@ -12285,6 +12314,8 @@ struct ChristmasAdditions : sms::Mod {
 		// translation) said in balloons one after another
 		text = T(text);
 		std::vector<std::string> lines;
+		if (letterSet() && packLines(text, 350, 100, lines))
+			text = "";
 		std::string line, word;
 		int lineLetters = 0, wordLetters = 0;
 		auto put = [&]() {
@@ -12333,8 +12364,15 @@ struct ChristmasAdditions : sms::Mod {
 	// true when FLUDD says it (so it is not drawn): `t` the message's timer, `lastT` this message's last look
 	bool viaFludd(const char* text, float t, float& lastT)
 	{
-		if (!fluddBalloon() || (letterSet() && lettersFor(letterSet()))) // (the balloon's font lacks those letters: drawn)
+		if (!fluddBalloon())
 			return false;
+		if (letterSet() && lettersFor(letterSet()) && text && text[0]) { // (letters the balloon's font may lack: then drawn)
+			std::vector<std::string> lines;
+			if (packAsked != text)
+				packAsked = text, packCan = packLines(T(text), 350, 100, lines);
+			if (!packCan)
+				return false;
+		}
 		if (t > lastT + 0.01f && text && text[0])
 			fluddSay(text, t);
 		lastT = t;

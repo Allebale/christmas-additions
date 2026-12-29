@@ -80,11 +80,14 @@ def main():
                 print('%s: %r has %s, the English %s' % (code, t, specs(t), specs(s)))
                 bad += 1
     import letters
-    made = {}
+    made, raw = {}, {}
     for code in letters.FONT:
         made[code] = letters.Letters(code)
+        raw[code] = {k: tables[code][k] for k in en if tables[code].get(k)}
         tables[code] = {k: made[code].shape(tables[code][k]) for k in en if tables[code].get(k)}
     letters.tables(made, 'src/letter_tables.h')
+    import balloon
+    balloon.table(raw, made, 'src/balloon_letters.h')
     lines = ['// Made by tools/lang/make.py from lang/*.json: edit those, not this.', '#pragma once',
              '#include "lang.h"', '', 'static const lang::Entry kTranslations[] = {']
     for s in en:

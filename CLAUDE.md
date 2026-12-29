@@ -361,6 +361,11 @@ Next, in order:
   launcher wrote them as name.zh, which an older game shows as ?????). Those seven only in letters their packs' fonts have
   (sms-languages' letters.json; Arabic stored shaped and turned round): the launcher writes them as name_ru, episode0_zh and puts the
   pack's letters.txt in mods/languages/<code> (src/language-letters.js), the game's port_text_in_letters() reads it.
+  1.21.1 (Dec 30, Allebale: "why isn't it in his speech bubble"): those seven in the game's own balloons: src/balloon.h +
+  balloon_letters.h (tools/lang/balloon.py, pack_letters.json: the letters both packs of a language have, their widths): packLines(),
+  258 wide and 30 letters for NPCs (3 lines), 350 for FLUDD. The game answers fludd_says(nullptr, 0) == 1 when it can (its
+  port_text_for_game uses the pack's letters.txt); else as in 1.21.0. New lines: only letters in pack_letters.json (make.py lists
+  others; "gnome" is badmash in Hindi, Krampus 克兰普斯, the goat an animal of straw in Chinese for that).
   1.19.2 (Dec 26): Danish and Norwegian (lang/da.json, nb.json; lang.h's DA, NB, "no" as nb), as the launcher's new
   Dansk and Norsk (bokmål) packs (Santa Julemanden / Julenissen, elves nisser). Level 174 (tools/level174.py): names.da/nb.
 
