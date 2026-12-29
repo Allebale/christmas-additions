@@ -1,4 +1,5 @@
-# Level 178 from 177: the level's name, description and episode names in the launcher's newer languages
+# Level 179 from 177 (178 had them all in names: an older launcher wrote them for a game that showed ?????)
+# The level: the level's name, description and episode names in the launcher's newer languages
 # (Allebale, Dec 29). Arabic as the game draws it (shaped, right to left turned): sms-languages' make.py does it.
 import json, sys
 sys.path[:0] = ['/home/claude/sms-languages/tools/world', '/home/claude/sms-languages/tools', '/home/claude/sms-languages/builder/translation-kit']
@@ -24,8 +25,9 @@ if __name__ == '__main__' and len(sys.argv) > 2:
     for code, t in NAMES.items():
         if code == 'ar':
             t = [shown(x) for x in t]
-        L['names'][code] = t[0]
+        key = 'names' if code == 'fi' else 'packNames'
+        L.setdefault(key, {})[code] = t[0]
         for e, n in zip(L['episodes'], t[1:]):
-            e['names'][code] = n
+            e.setdefault(key, {})[code] = n
     L['descriptions']['fi'] = DESCRIPTION_FI
     json.dump(L, open(sys.argv[2], 'w'), separators=(',', ':'), ensure_ascii=False)
