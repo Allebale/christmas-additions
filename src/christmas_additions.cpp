@@ -6179,6 +6179,14 @@ struct ChristmasAdditions : sms::Mod {
 	std::vector<ShineSeen> shinesSeen;
 	bool shinesStageLive = false, hudStar = false;
 	int shineSetups = 0, coinSetups = 0; // made since the last stage loaded
+	bool inPlay() // (not while a stage loads)
+	{
+		SmsGameState st;
+		memset(&st, 0, sizeof st);
+		st.size = sizeof st;
+		game().state(&st);
+		return st.stage_ready != 0;
+	}
 	// a stage loaded with no Shines (or coins) of its own: the last stage's are gone
 	void staleAfterLoad()
 	{
@@ -13683,9 +13691,10 @@ struct ChristmasAdditions : sms::Mod {
 		});
 		on(SMS_EV_STAGE_LEAVING, [this](SmsEvent&) { musicStop(), fanfareT = 0, christmasLevel = false, stageMusic = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(); });
 		on<SmsEvShineSetup>(SMS_EV_SHINE_SETUP, [this](SmsEvShineSetup& e) {
-			if (shinesStageLive) // the first of a new stage's
+			const bool now = inPlay(); // (made while playing: one more of this stage's)
+			if (shinesStageLive && !now) // the first of a new stage's
 				shinesSeen.clear(), shinesStageLive = false;
-			shineSetups++;
+			shineSetups += now ? 0 : 1;
 			if (e.object && shinesSeen.size() < 256) {
 				ShineSeen sh = {e.object, e.collected != 0, false};
 				shinesSeen.push_back(sh);
@@ -13719,11 +13728,15 @@ struct ChristmasAdditions : sms::Mod {
 			info("the 8 red coins: their Shine brought out");
 		});
 		on<SmsEvItemSetup>(SMS_EV_ITEM_SETUP, [this](SmsEvItemSetup& e) {
-			if (!teleportMod()) // (left to the Teleport Markers mod when it's loaded)
+			if (!teleportMod() && !inPlay()) // (left to the Teleport Markers mod when it's loaded)
 				teleports.coin(&api(), e.object, e.position);
-			if (coinsStageLive) // the first of a new stage's: the last one's are gone
+			// one made while playing (Brutal Mario's more enemies bring coins of their own) is one more of this stage's:
+			// taken for a new stage's first, the next stage's were added to a list with this one's in it, gone, and
+			// hiding their models crashed the game
+			const bool now = inPlay();
+			if (coinsStageLive && !now) // the first of a new stage's: the last one's are gone
 				coinsSeen.clear(), coinsStageLive = false;
-			coinSetups++;
+			coinSetups += now ? 0 : 1;
 			if (e.kind >= SMS_ITEM_COIN && e.kind <= SMS_ITEM_BLUE_COIN && coinsSeen.size() < 4096) {
 				CoinSeen c = {e.object, e.kind == SMS_ITEM_COIN ? 0 : e.kind == SMS_ITEM_RED_COIN ? 1 : 2, false, -1, false};
 				coinsSeen.push_back(c);
