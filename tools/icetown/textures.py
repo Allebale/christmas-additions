@@ -132,6 +132,16 @@ def ice():
                 for oy in (-N * S, 0, N * S): d.line((x + ox, y + oy, x2 + ox, y2 + oy), fill=150, width=3)
             x, y = x2, y2
     c = np.asarray(im.filter(ImageFilter.GaussianBlur(1.4)).resize((N, N), Image.LANCZOS), float); v = 214 + 34 * n + c * .32; return img(np.stack([v * .90, v * .985, np.minimum(v * 1.06, 255)], -1))
+def rock(n=512):
+    # frosted cave rock with no mark that shows again and again: broad soft patches, ledges, grain, a little frost
+    global N
+    old, N = N, n
+    try:
+        w = 26 * noise(51, (3, 6)); v = 26 * noise(52, (3, 6)); y, x = np.mgrid[0:n, 0:n]; warp = lambda a: a[(y + v).astype(int) % n, (x + w).astype(int) % n]
+        big = warp(noise(53, (3, 5, 9, 17), (1, .8, .6, .4))); ridge = 1 - abs(warp(noise(54, (4, 8, 16, 32), (1, .6, .4, .25)))) * 2.6; fine = noise(55, (32, 64, 128, 256), (.7, .7, .6, .5)); gy, gx = np.gradient(big * 40 + ridge * 16 + fine * 5, axis=(0, 1)); lit = np.clip(-(gx * .5 + gy * .85), -2.4, 2.4)
+        k = 150 + 34 * big + 13 * lit + 10 * fine + 10 * np.clip(ridge, 0, 1) ** 3; f = np.clip(warp(noise(56, (5, 11, 23, 47), (1, .8, .6, .5))) - .28, 0, 1) * 60
+        return img(np.stack([k * .84 + f, k * .95 + f, k * 1.10 + f], -1))
+    finally: N = old
 ALL = dict(water=water, ice=ice, plaster=plaster, stone=stone, shingles=shingles, planks=planks, snow=snow, trim=trim)
 if __name__ == '__main__':
     S = Image.new('RGB', (N * 6, N * 2), (60, 80, 120))

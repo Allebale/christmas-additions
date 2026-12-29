@@ -42,12 +42,15 @@ def build(S, log=print):
         dn = max(60, min(y - low + 60, y - (WATER - 500))); light = np.array((.96, .98, 1.04)); k = Kit(solid, deco1 if len(feet) % 2 == 0 else deco2, light); k.hide = lambda q, i=i: any(o != i and b < q[1] < b + TOP[l] and f.contains(sg.Point(q[0], q[2])) for f, b, l, o in allf) or any(q[1] < h < q[1] + 900 for h in G.ys(q[0], q[2])) and not any(q[1] - 2600 < h < q[1] for h in G.ys(q[0], q[2])); k.at(pos, yaw, 100 + i)
         kw = dict(storeys=two.get(i, 1)) if p['label'] == 'Brown-roofed house' else {}; KIND[p['label']](k, dn, var=i, **kw); feet.append(footpoly(p)); log(p['label'], pos, 'down', round(dn))
     return solid, deco1, deco2, feet, fl, G
-def walkways(fl, feet, G, solid, deco, log=print):
+def walkways(fl, feet, G, solid, deco, log=print, things=None):
     # the floors, joined where they meet at one height: planks on beams, edges in snow, posts with lanterns and lights between them
     byy = {}
     for p in fl:
         sx, _, sz = p.get('size') or (1600, 100, 1600); s = p.get('scale') or 1; s = s if isinstance(s, list) else [s] * 3; c = p['position']; a = [world(c, p.get('yaw') or 0, x * sx / 2 * s[0], z * sz / 2 * s[2]) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; byy.setdefault(round(c[1]), []).append(sg.Polygon(a))
-    k = Kit(solid, deco, np.array((.95, .97, 1.05))); k.at((0, 0, 0), 0, 7); houses = so.unary_union(feet); wood = (.98, .92, .88)
+    decks = [(y, so.unary_union(ps)) for y, ps in byy.items()]; things = things or G
+    def clear(q, y, up=440, r=70):  # nothing of the cave (ice, hills, crystals) nor another deck where a post, a light or the snow would be
+        return not any(-12 < h - y < up for a, b in ((0, 0), (r, 0), (-r, 0), (0, r), (0, -r)) for h in things.ys(q[0] + a, q[2] + b)) and not any(5 < d - y < up + 100 and U.intersects(sg.Point(q[0], q[2])) for d, U in decks) and any(h < y + 1 for h in G.ys(q[0], q[2]))
+    k = Kit(solid, deco, np.array((.95, .97, 1.05))); k.at((0, 0, 0), 0, 7); houses = so.unary_union(feet); near_houses = houses.buffer(150); wood = (.98, .92, .88)
     import shapely
     for y, ps in sorted(byy.items()):
         U = so.unary_union([q.buffer(24, join_style=2) for q in ps]).buffer(-24, join_style=2).simplify(2)
@@ -61,12 +64,12 @@ def walkways(fl, feet, G, solid, deco, log=print):
                 for i in range(n):
                     a, b = r[i], r[(i + 1) % n]; L = math.dist(a, b); d = (b - a) / L; out = np.array([d[1], -d[0]])  # ring ccw in (x, z): outside to the right
                     f = lambda t, h, o=0.: (a[0] + d[0] * t + out[0] * o, h, a[1] + d[1] * t + out[1] * o)
-                    k.face(solid, 'planks', [f(L, y - 100), f(0, y - 100), f(0, y), f(L, y)], (.72, .66, .66)); m = max(1, round(L / 800)); free = lambda t: not houses.buffer(150).contains(sg.Point(f(t, 0)[0], f(t, 0)[2]))
+                    k.face(solid, 'planks', [f(L, y - 100), f(0, y - 100), f(0, y), f(L, y)], (.72, .66, .66)); m = max(1, round(L / 800)); free = lambda t, up=440: not near_houses.contains(sg.Point(f(t, 0)[0], f(t, 0)[2])) and clear(f(t, 0, -46), y, up)
                     # snow along the edge, broken where houses stand
                     sn = max(1, round(L / 260)); w = [k.r.uniform(30, 150) for _ in range(sn + 1)]
                     for q in range(sn):
                         t0, t1 = L * q / sn, L * (q + 1) / sn
-                        if not (free(t0) and free(t1)): continue
+                        if not (free(t0, 60) and free(t1, 60) and free((t0 + t1) / 2, 60)): continue
                         A, B, C, D = f(t0, y + 1, 8), f(t1, y + 1, 8), f(t1, y + 1, -w[q + 1]), f(t0, y + 1, -w[q]); hh = lambda P_, h: (P_[0], P_[1] + h, P_[2]); A2, B2, C2, D2 = hh(f(t0, y, 0), 22), hh(f(t1, y, 0), 22), hh(f(t1, y, -w[q + 1] * .7), 20), hh(f(t0, y, -w[q] * .7), 20)
                         k.face(deco, 'snow', [B2, A2, D2, C2], WHITE); lo = (.80, .87, .99); k.face(deco, 'snow', [B, A, A2, B2], lo); k.face(deco, 'snow', [D, C, C2, D2], lo)
                     for q in range(m): 
@@ -83,5 +86,5 @@ def walkways(fl, feet, G, solid, deco, log=print):
                     if q < len(posts):
                         k.box(deco, 'planks', c[0] - 15, c[0] + 15, y, y + 330, c[2] - 15, c[2] + 15, (.66, .5, .44), bottom=False); k.lantern(c + (0, 368, 0), 30)
                         k.blob(c + (0, 418, 0), 22, (1, 1, 1))
-                    if last is not None and math.dist(last, c) < 1300: k.garland(last + (0, 325, 0), c + (0, 325, 0), 70)
+                    if last is not None and math.dist(last, c) < 1300 and all(clear(last + (c - last) * w, y) for w in (.12, .25, .38, .5, .62, .75, .88)): k.garland(last + (0, 325, 0), c + (0, 325, 0), 70)
                     last = c
