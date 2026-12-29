@@ -20,6 +20,7 @@
 // Without api->parts the mod does nothing and says so in the log.
 #include <sms_mod.hpp>
 #include "teleports.h"
+#include "weapon_hits.h"
 #include "lang.h"
 #include "translations.h"
 #include "lang.h"
@@ -4983,6 +4984,13 @@ struct ChristmasAdditions : sms::Mod {
 		}
 		return hit;
 	}
+	// FLUDD Weapons' shots, bursts and goop on one of this mod's enemies (weapon_hits.h): `kind` and `i` tell it
+	// from the others
+	WeaponHits weapons;
+	WeaponHits::Taken shotAt(int kind, size_t i, V at, float rad, float lo, float hi, float dt, float tough = 1)
+	{
+		return weapons.take((uint32_t)kind << 16 | (uint32_t)(i & 0xFFFF), at.x, at.y, at.z, rad, lo, hi, dt, api().core->time(), tough);
+	}
 	// Mario hit from `from`: a point of health, knocked off his feet away from it, facing it
 	void knockMario(const SmsPlayer& p, V from, float push, float up)
 	{
@@ -6501,6 +6509,18 @@ struct ChristmasAdditions : sms::Mod {
 				player().set_velocity(&up);
 				continue;
 			}
+			// FLUDD Weapons on it: its glass breaks (a hit that does not beat it pushes it along)
+			{
+				const WeaponHits::Taken w = shotAt(1, i, b.at, 55, 0, 2.2f * kBombR + kBombFootY + 30, dt);
+				if (w.defeated) {
+					b.shatter = 0.001f, b.fuse = 0;
+					sound(0x3857, mid); // MSD_SE_OBJ_GLASS_BREAK
+					addPuff(mid, 30);
+					continue;
+				}
+				if (w.hit)
+					b.push.x += w.wayX * 500, b.push.z += w.wayZ * 500;
+			}
 			// water on it: its fuse out, and it sits a while, shaking it off
 			float wx = 0, wz = 0;
 			if (sprayHit(b.at, 60, 0, 2.2f * kBombR + kBombFootY + 30, &wx, &wz)) {
@@ -6790,6 +6810,31 @@ struct ChristmasAdditions : sms::Mod {
 				else if (show[i])
 					drawGinger(g, 0);
 				continue;
+			}
+			// FLUDD Weapons on him: he crumbles (fire goop melts him; a gnome falls apart), thrown back by a hit that
+			// does not beat him
+			{
+				const WeaponHits::Taken w = shotAt(2, i, g.at, 48, 0, 215, dt);
+				if (w.defeated) {
+					if (w.weapon == 5 && g.kind == 0) { // fire goop
+						g.dying = 0.001f, g.dieKind = 1;
+						sound(0x283A, g.at); // MSD_SE_EN_MAMEGESO_MELT
+						addPuddle(g.at, 95, 25, 1.2f, kDough, 230, g.seed);
+					} else {
+						g.dying = 0.001f, g.dieKind = 0;
+						addPuff(add(g.at, v(0, 90, 0)), 50);
+						sound(0x2803, g.at); // MSD_SE_EN_COMMON_DEAD
+					}
+					if (g.kind == 1)
+						gnomed(g.at);
+					continue;
+				}
+				if (w.hit) {
+					g.push.x += w.wayX * 600, g.push.z += w.wayZ * 600;
+					g.hurt = 0.25f, g.chasing = true;
+					if (g.kind == 1)
+						g.cornered = true;
+				}
 			}
 			// FLUDD's water on him: the game's flying drops passing through him (each used up on him)
 			bool hitNow = false;
@@ -7155,7 +7200,9 @@ struct ChristmasAdditions : sms::Mod {
 			parts.push_back(std::make_pair(tsBody, v(0, 90, 0)));
 			for (int s = 0; s < 2; s++)
 				parts.push_back(std::make_pair(tsLeg[s], v(s ? 9 : -9, 30, 0))), parts.push_back(std::make_pair(tsArm[s], v(s ? 28 : -28, 95, 10)));
-		} else {
+		} else if (t.kind == 1)
+			parts.push_back(std::make_pair(horseMesh, v(0, 120, 0)));
+		else {
 			parts.push_back(std::make_pair(jHead, v(0, 50, 0))), parts.push_back(std::make_pair(jSpring, v(0, 50, 0))), parts.push_back(std::make_pair(jBox, v(0, 60, 0)));
 		}
 		const float base = t.kind == 2 ? t.at.y : t.at.y;
@@ -7221,6 +7268,19 @@ struct ChristmasAdditions : sms::Mod {
 			}
 			const float dx = p.position.x - t.at.x, dz = p.position.z - t.at.z, dy = p.position.y - t.at.y, d2 = dx * dx + dz * dz, d = sqrtf(d2);
 			t.cool -= dt, t.phase += dt, t.hiss -= dt;
+			{ // FLUDD Weapons on it: in pieces
+				const WeaponHits::Taken w = t.kind == 0   ? shotAt(3, i, t.at, 45, 10, 240, dt)
+				                            : t.kind == 1 ? shotAt(3, i, t.at, 110, 0, 330, dt, 2)
+				                                          : shotAt(3, i, t.at, 75, 0, 300, dt);
+				if (w.defeated) {
+					breakToy(t);
+					sound(0x2803, t.at); // MSD_SE_EN_COMMON_DEAD
+					addPuff(add(t.at, v(0, 100, 0)), 60);
+					continue;
+				}
+				if (w.hit && t.kind != 1 && t.actKind != 2)
+					t.dizzy = 1.5f, t.actKind = 0;
+			}
 			if (t.kind == 0) { // ---- a toy soldier
 				if (toySprayed(t.at, 50, 20, 240)) {
 					if (t.dizzy <= 0)
@@ -10929,7 +10989,8 @@ struct ChristmasAdditions : sms::Mod {
 	// of reach till then). Lakitu flies ahead of Mario round the track on his cloud, dropping Spinies onto it (they walk
 	// at Mario; touching one hurts); every so often he swoops low and slow in front of him: stomped then, he is hit, three
 	// times and he is beaten and the Shine comes to Mario. Julmust bottles appear on the track ahead now and then.
-	struct Spiny { V at; float vy, life; bool down; float back; };
+	struct Spiny { V at; float vy, life; bool down; float back; uint32_t id; };
+	uint32_t spinyIds = 0;
 	struct RaceBottle { V at; float life; };
 	std::vector<V> lkPath;
 	std::vector<float> lkLen;   // the length round to each point
@@ -11162,7 +11223,7 @@ struct ChristmasAdditions : sms::Mod {
 			lkYaw = atan2f(nx.x - pt.x, nx.z - pt.z) + kPi; // (looking back at Mario)
 			// Spinies: dropped while he is high
 			if (lkSwoop <= 0 && (lkDrop -= dt) <= 0 && spinies.size() < 12) { // (more of them, Allebale)
-				Spiny sp = {lkAt, 0, 9, false, 0};
+				Spiny sp = {lkAt, 0, 9, false, 0, 0};
 				spinies.push_back(sp), lkDrop = 1.1f;
 			}
 			// a julmust bottle on the track ahead now and then
@@ -11174,10 +11235,13 @@ struct ChristmasAdditions : sms::Mod {
 			// stomped from above as he swoops; touched otherwise, it hurts
 			if (lkHurtT > 0) lkHurtT -= dt;
 			const float dx = mario.x - lkAt.x, dz = mario.z - lkAt.z, dy = mario.y - lkAt.y;
-			if (dx * dx + dz * dz < 150 * 150 && dy > -80 && dy < 230 && lkHurtT <= 0) {
-				if (p.velocity.y < 0 && dy > 30) {
+			// (FLUDD Weapons: two defeats' worth of shots is a stomp)
+			const bool shotDown = shotAt(4, 0, lkAt, 130, -80, 170, dt, 2).defeated && lkHurtT <= 0;
+			const bool stomped  = dx * dx + dz * dz < 150 * 150 && dy > -80 && dy < 230 && p.velocity.y < 0 && dy > 30;
+			if ((shotDown || (dx * dx + dz * dz < 150 * 150 && dy > -80 && dy < 230)) && lkHurtT <= 0) {
+				if (shotDown || stomped) {
 					lkHits++, lkHurtT = 1.5f, lkSwoop = fminf(lkSwoop, 0.8f);
-					if (player().set_velocity) { SmsVec3 up = {p.velocity.x, 55, p.velocity.z}; player().set_velocity(&up); }
+					if (stomped && player().set_velocity) { SmsVec3 up = {p.velocity.x, 55, p.velocity.z}; player().set_velocity(&up); }
 					sound(0x89A6, lkAt), addPuff(lkAt, 70);
 					if (lkHits >= 3) {
 						lkState = 2, lkFall = 0, lkMsg = N_("Lakitu beaten!"), lkMsgT = 4, sound(0x89AC, lkAt), lkShineBring = 3;
@@ -11203,6 +11267,10 @@ struct ChristmasAdditions : sms::Mod {
 			Spiny& sp = spinies[i];
 			sp.life -= dt;
 			bool gone = sp.life <= 0;
+			if (sp.id == 0)
+				sp.id = ++spinyIds;
+			if (shotAt(5, sp.id, sp.at, 55, -10, 90, dt).defeated)
+				gone = true, addPuff(sp.at, 60), sound(0x2803, sp.at); // FLUDD Weapons on it
 			if (!sp.down) {
 				sp.vy -= 2400 * dt, sp.at.y += sp.vy * dt;
 				const float fl = lkFloor(sp.at, -1e9f);
@@ -11588,7 +11656,7 @@ struct ChristmasAdditions : sms::Mod {
 					SmsVec3 up = {p.velocity.x, 55, p.velocity.z};
 					player().set_velocity(&up);
 				}
-				if (stomp || krSoak >= (krDownT > 0 ? 14 : 26)) {
+				if (stomp || shotAt(6, 0, krAt, 80, 0, 190, dt, 2).defeated || krSoak >= (krDownT > 0 ? 14 : 26)) {
 					krHits++, krSoak = 0, kpHurtT = 0.8f, addPuff(add(krAt, v(0, 80, 0)), 90), sound(0x89A6, krAt), krHitSay();
 					krVel = add(mul(norm(v(hx == 0 ? 1 : -hx, 0, -hz)), 500), v(0, 900, 0)), krAt.y += 5, krAir = 1, krDownT = 0;
 				}
@@ -11610,6 +11678,13 @@ struct ChristmasAdditions : sms::Mod {
 		V fireAt[kKpFires];
 		for (int i = 0; i < kKpFires; i++)
 			fireAt[i] = through34(gm, kFires[i].at);
+		if (kpState == 2) // FLUDD Weapons' shots put them out too (they are water): two defeats' worth each
+			for (int f = 0; f < kKpFires; f++)
+				if (kFires[f].hp > 0) {
+					const WeaponHits::Taken w = shotAt(7, (size_t)f, fireAt[f], 200, -200, 200, 0, 2);
+					if (w.defeated && w.weapon != 5) // (not with fire goop)
+						kFires[f].hp = 0, addPuff(fireAt[f], 140), sound(0x3857, fireAt[f]);
+				}
 		if (SMS_API_HAS(&api(), water) && (kpState == 2 || kpState == 4)) {
 			const int n = api().water->count();
 			for (int i = 0; i < n; i++) {
@@ -13419,11 +13494,18 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), dropSlats(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { weapons.clear(); dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), dropSlats(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { pickLanguage(), raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), introHud(), fluddTick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
 		on<SmsEvWaterLand>(SMS_EV_WATER_LAND, [this](SmsEvWaterLand& e) -> int { return onWaterLand(e); });
+		if (core().event_id) { // FLUDD Weapons' shots, bursts and goop on this mod's enemies (weapon_hits.h)
+			weapons.api       = &api();
+			weapons.mod       = handle();
+			weapons.goopEvent = core().event_id("fludd-weapons.goop_at");
+			on<WeaponHits::Shot>(core().event_id("fludd-weapons.shot"), [this](WeaponHits::Shot& e) { weapons.onShot(e, core().time()); });
+			on<WeaponHits::Blast>(core().event_id("fludd-weapons.blast"), [this](WeaponHits::Blast& e) { weapons.onBlast(e, core().time()); });
+		}
 		info("loaded: Santa hats, winter clothes, snowmen, Rudolph, Santa Mario and Christmas FLUDD");
 		return 0;
 	}
