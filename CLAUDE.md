@@ -357,6 +357,9 @@ Next, in order:
   port_text_for_game has only Latin letters. TM() for the Mods menu's text (English in those six; not in their lang/*.json).
   tests/languages_test.cpp + tools/lang/preview.py make pictures.
   And zh (Dec 29, simplified): names as sms-languages' zh pack has them (tools/world/text/zh.txt); U+200B between words by jieba.
+  Level 178 (Dec 29, tools/level178.py): names.fi, uk, ru, ko, hi, ar, ja, zh. The last seven only in letters their packs' fonts have
+  (sms-languages' letters.json; Arabic stored shaped and turned round): the launcher writes them as name_ru, episode0_zh and puts the
+  pack's letters.txt in mods/languages/<code> (src/language-letters.js), the game's port_text_in_letters() reads it.
   1.19.2 (Dec 26): Danish and Norwegian (lang/da.json, nb.json; lang.h's DA, NB, "no" as nb), as the launcher's new
   Dansk and Norsk (bokmål) packs (Santa Julemanden / Julenissen, elves nisser). Level 174 (tools/level174.py): names.da/nb.
 
