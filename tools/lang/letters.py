@@ -47,7 +47,10 @@ class Letters:
             import logging
             import jieba
             jieba.setLogLevel(logging.ERROR)
-            jieba.add_word('快躲开')
+            for w in ('快躲开 马力欧 影子马力欧 德尔菲诺 皮安塔 诺奇 比安科 里科 杰拉多 皮纳 西雷娜 科罗纳 埃尔托 拉克里玛 兰西亚 斯佩特罗 '
+                      '太阳精灵 太阳之门 吞食花 花毛毛 跳镜怪 酷霸王 小酷霸王 叠罗汉怪 翘翘鸭 泡泡鱼 害羞幽灵 害羞幽灵王 大牙鳗 大墨鱼 沙鸟 耀西 '
+                      '碧姬 黛西号 扔人专家 屁股重击 球盖姆 坎卜斯 鲁道夫 姜饼人 地精 圣诞老人 冰球场 精灵队 士兵队 红硬币 蓝硬币 冰酒店 蒸汽波').split():
+                jieba.add_word(w, 10000000)     # (names, never broken)
             # (a %d, a Latin word and its marks in one piece)
             text = BREAK.join(w for p in re.split(r'([ -~]+)', text) if p for w in ([p] if p.isascii() else jieba.cut(p)))
             text = re.sub(BREAK + '(?=[ 、。，：！？…”）])|(?<=[ “（])' + BREAK, '', text)
