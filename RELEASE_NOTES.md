@@ -1,3 +1,8 @@
+## Christmas Additions 1.20.0
+
+- **Cave trolls** in Christmas Mountain's Ice Cave: big and slow, with a club. They come at Mario when they see him and bring the club down on him, so get out of the way when they lift it. Jump on one three times to beat him, or spray him until he freezes and then jump on him once. Any level can have them: invisible coins named "Cave troll 1", "Cave troll 2" and so on. A setting turns them off.
+- **FLUDD Weapons hit this mod's own enemies**, the trolls too.
+
 ## Christmas Additions 1.19.2
 
 - **In Dansk and Norsk (bokmål) too**, the launcher's new Danish and Norwegian languages: everything the mod says, its settings, and Christmas Mountain's Piantas' lines. The Language setting has them, and "Same as the game" follows the game into them.

@@ -8,6 +8,8 @@ from kit import Mesh, Kit, WHITE
 def model(S, start): return next(m for m in S['models'] if m['label'].startswith(start))
 def piece(S, m): return next(p for p in S['pieces'] if p['kind'] == 'model' and p['ref'] == m['id'])
 def tris(p): return arr(p, 'position', '<f4', 3)[arr(p, 'index', '<u4', 3)].astype(float)
+def lists(S):  # the level's things: its own list, and each episode's of its own (the Ice Cave's episode plays with its own)
+    return [S['added']] + [e['added'] for e in S['episodes'] if 'added' in e]
 def boundary(p, step=1.):
     # the open edges' closed lines, as corner numbers in the order that closes them
     P = arr(p, 'position', '<f4', 3); I = arr(p, 'index', '<u4', 3); key = {}; rep = []; K = []
@@ -203,7 +205,7 @@ def crystals(S):
     i = 'model-1cec7a150176'; S['models'].append(L.model(i, 'Ice Cave: crystal walls (hidden)', False)); S['models'][-1].pop('separate'); S['pieces'].append(dict(uid='p1cec7a15', kind='model', ref=i, label='Ice Cave: crystal walls (hidden)', position=[0, 0, 0], yaw=0, scale=1, solid=True, ground='ice', hidden=True)); print('crystal walls', len(solids), 'crystals', L.tris(), 'faces')
     for p in shade['parts']:
         T = tris(p); c = T.mean(1); d = np.min([np.linalg.norm((c - o) - ((c - o) @ x)[:, None] * x, axis=1) + 1e6 * (abs((c - o) @ x) > w) for (o, x, _), w in zip(gone, (900, 900, 3600, 3600))], 0); nn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nn = nn[:, 1] / np.maximum(np.linalg.norm(nn, axis=1), 1e-9); flat_ = (np.ptp(T[..., 1], axis=1) < 2) & (nn > .9); drop(p, (d > 440) | flat_)
-    for x in S['added']:
+    for x in [x for A in lists(S) for x in A]:
         q = x['transform']['position']
         stuck = lambda u, w: any(H.distance(sg.Point(u, w)) < 60 and y - 60 < q[1] < z for H, y, z in inside)
         if q[1] < 9000 and any(H.contains(sg.Point(q[0], q[2])) and y - 60 < q[1] < z for H, y, z in inside):  # what stood inside one: beside it
@@ -244,15 +246,27 @@ def camps(S):
     M = {m['id']: m for m in S['models']}; G = town.Ground(town.tris_of(M, S['pieces'], lambda p: p.get('solid') and 'town' not in p['label'])); x, z = -2180, 9600
     y = min(max(h for h in G.ys(x + a * 160, z + b * 160) if h < 200) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1), (0, 0)))
     shift(S, (-2295, 53, 9935), (-2055, 306, 10175), (-2175, 53, 10055), 45, (x + 2175, y - 4 - 53, z - 10055))
-    k = 72 / 110; elf = {a.get('name'): a['transform'] for a in S['added']}
-    shift(S, (-1965, 53, 9750), (-1485, 99, 9860), (-1725, 99, 9805), 0, (-205, -25, -35), (290 / 480, 100 / 46, k)); elf['Sitting elf 3']['position'] = [-1930, 74, 9754]  # (clear of the tent, whose side it went through)
-    shift(S, (6640, 1600, -2735), (7160, 1646, -2625), (6900, 1646, -2680), 0, (0, 0, 0), (1, 1, k)); elf['Sitting elf 1']['position'] = [6900, 1646, -2696]
-    shift(S, (7040, 1600, -3155), (7560, 1646, -3045), (7300, 1646, -3100), 90, (0, 0, 0), (1, 1, k)); elf['Sitting elf 2']['position'] = [7284, 1646, -3100]
+    k = 72 / 110
+    def seat(name, at):
+        for L in lists(S): t = next(a['transform'] for a in L if a.get('name') == name); t['position'] = at
+    shift(S, (-1965, 53, 9750), (-1485, 99, 9860), (-1725, 99, 9805), 0, (-205, -25, -35), (290 / 480, 100 / 46, k)); seat('Sitting elf 3', [-1930, 74, 9754])  # (clear of the tent, whose side it went through)
+    shift(S, (6640, 1600, -2735), (7160, 1646, -2625), (6900, 1646, -2680), 0, (0, 0, 0), (1, 1, k)); seat('Sitting elf 1', [6900, 1646, -2696])
+    shift(S, (7040, 1600, -3155), (7560, 1646, -3045), (7300, 1646, -3100), 90, (0, 0, 0), (1, 1, k)); seat('Sitting elf 2', [7284, 1646, -3100])
+def enemies(S):
+    # the mod's cave trolls on the broad decks and toy soldiers in pairs, where no enemy was within 2000 (Allebale, Dec 29)
+    import copy
+    trolls = [(9000, -3357, 3000, 270), (10600, -3357, -1800, 270), (-6000, -3009, -6900, 45), (-10200, -3009, -4000, 90), (-13400, -32, 3800, 90), (-5800, -3009, -11800, 0)]
+    men = [(10400, -3357, 8000, 225), (4900, -3357, 6400, 180), (2600, -3009, -10400, 0), (-1800, -3009, -10200, 0), (10000, -3357, -8600, 315), (2200, -2640, 9600, 180), (-12200, -3009, -400, 90), (8600, -3357, -5000, 270)]
+    for A in lists(S):
+        like = next(a for a in A if (a.get('name') or '').startswith('Gingerbread ')); put = lambda uid, name, x, y, z, turn: A.append(dict(copy.deepcopy(like), uid=uid, name=name, transform=dict(position=[round(x), y, round(z)], rotation=[0, turn, 0], scale=[1, 1, 1])))
+        for i, (x, y, z, t) in enumerate(trolls): put('l176-troll-%d' % i, 'Cave troll %d' % (i + 1), x, y, z, t)
+        for i, (x, y, z, t) in enumerate(men):
+            for s in (0, 1): d = 110 * (1 if s else -1); put('l176-soldier-%d-%d' % (i, s), 'Toy soldier %d' % (2 * i + s + 1), x + d * math.cos(math.radians(t)), y, z - d * math.sin(math.radians(t)), t)
 def run(S):
     cavern(S); path = slide(S); slide_sides(S, path); print('floes', floes(S)); water(S); print('shadows', shadows(S, path)); g = holes.GL()
     for turn in range(2):
         old = {m['id'] for m in S['models'] if 'town' not in m['label']}; f, i = holes.seen(g, S, 3, 350, seed=turn + 1, maxbad=.15, closed=True); f = {k: v for k, v in f.items() if k[0] in old and 'lake' not in next(m['label'] for m in S['models'] if m['id'] == k[0])}
         if turn == 0: print('caps', holes.fix(S, f)[0])
         else: print('backs', holes.backs(S, {k: v for k, v in f.items() if not next(m['label'] for m in S['models'] if m['id'] == k[0]).startswith(('Ice Cave: the cavern', 'Ice Cave: shadows'))}))
-    camps(S); crystals(S); platforms(S); walls(S)
+    camps(S); crystals(S); platforms(S); walls(S); enemies(S)
     for m in S['models']: holes.tidy(m); m['label'] = m['label'][:60]

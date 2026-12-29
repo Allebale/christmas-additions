@@ -1716,6 +1716,22 @@ const Rgb kElfSkin = {244, 204, 170}, kElfCheek = {236, 140, 130}, kElfHair = {1
           kElfBell = {240, 196, 64}, kElfStripe = {206, 30, 42}, kElfBelt = {30, 28, 30}, kElfWhite = {248, 248, 250};
 const Rgb kElfCoat[2] = {{34, 140, 66}, {200, 32, 44}}, kElfTrim[2] = {{206, 32, 44}, {34, 140, 66}};
 const float kElfSeat = 46, kElfNeckY = 104, kElfSitNeckY = 100; // the head a little down over the neck (it floated over it, Allebale)
+#include "cave_troll.h"
+// the six pieces' frames in a pose (body, head, legs, arms): leaning by `bend` about the hips' middle, the pieces above them
+// carried with it, each turned about its own joint
+void trollPose(float f[6][3][4], V at, float lift, float yaw, float bend, float roll, float sway, float walk, float armL, float armR, float headYaw, V up)
+{
+	const V hips = v(0, 100, 0), fwd = v(sinf(yaw), 0, cosf(yaw)), base = add(at, v(0, lift, 0));
+	auto carried = [&](V joint) { // how far a joint on the leaning body has moved, in the world
+		const float y = joint.y - hips.y, z = joint.z - hips.z, cb = cosf(bend), sb = sinf(bend);
+		return add(mul(fwd, y * sb + z * cb - z), v(0, y * cb - z * sb - y, 0));
+	};
+	toyFrame(f[0], base, yaw, bend, hips, roll + sway, up);
+	toyFrame(f[1], add(base, carried(kTrollNeck)), yaw + headYaw * 0.6f, bend * 0.5f, kTrollNeck, roll + sway, up);
+	toyFrame(f[2], at, yaw, -0.55f * walk, kTrollHipL, 0, up), toyFrame(f[3], at, yaw, 0.55f * walk, kTrollHipR, 0, up);
+	toyFrame(f[4], add(base, carried(kTrollArmL)), yaw, armL + 0.4f * walk + bend * 0.5f, kTrollArmL, roll + sway, up);
+	toyFrame(f[5], add(base, carried(kTrollArmR)), yaw, armR - 0.25f * walk + bend * 0.5f, kTrollArmR, roll + sway, up);
+}
 // a leg along points (hip to ankle): green thigh-high tights, then a striped stocking, then a curly shoe
 static void elfLeg(Mesh& m, V hip, V knee, V ankle, V toe, Rgb coat)
 {
@@ -7449,6 +7465,236 @@ struct ChristmasAdditions : sms::Mod {
 		}
 	}
 
+	// ==== the cave trolls: where a level puts invisible coins named "Cave troll N" (Christmas Mountain's Ice Cave). They
+	// lumber about their place, come at Mario when they see him and bring the club down on him. Jumped on, one is stunned;
+	// the third time he falls to pieces. Water freezes him by and by: frozen through, one jump shatters him.
+	struct Troll {
+		V home, at, target;
+		float yaw = 0, phase = 0, gait = 0, act = 0, cool = 1, wait = 0, stun = 0, soak = 0, frozen = 0, dry = 0, hiss = 0, gone = 0, vy = 0, seen = 0;
+		int actKind = 0; // 1 the club going up and down, 2 roaring
+		int hits   = 0;
+		bool chasing = false, struck = false;
+		unsigned seed = 1;
+	};
+	std::vector<Troll> trolls;
+	int trollLooks = 0;
+	double trollClock = -1;
+	SmsMesh trBody = 0, trHead = 0, trLeg[2] = {}, trArm[2] = {}, trIce = 0;
+	static void trollIceBlock(Mesh& m) // the ice round a frozen one: a rough block (drawn see-through as frost: its edges)
+	{
+		for (int k = 0; k < 9; k++) {
+			const float a = 2 * kPi * k / 9, r = 84 + 12 * (k % 2);
+			trollSpike(m, v(sinf(a) * r, -4, cosf(a) * r), v(sinf(a) * 14, 120 + 60.0f * ((k * 5) % 3), cosf(a) * 14), 34);
+		}
+	}
+	void breakTroll(Troll& t)
+	{
+		t.gone = setting("enemies_once", 1) ? 1e9f : 60.0f;
+		const SmsMesh parts[6] = {trBody, trHead, trLeg[0], trLeg[1], trArm[0], trArm[1]};
+		const V pivots[6]      = {v(0, 160, 0), kTrollNeck, kTrollHipL, kTrollHipR, kTrollArmL, kTrollArmR};
+		for (int i = 0; i < 6; i++) {
+			Bit b;
+			b.mesh = parts[i], b.pivot = pivots[i];
+			const float a = frand(t.seed) * 2 * kPi, out = 160 + frand(t.seed) * 260;
+			b.at  = add(t.at, v(0, 60, 0));
+			b.vel = v(sinf(a) * out, 450 + frand(t.seed) * 400, cosf(a) * out);
+			b.yaw = t.yaw, b.spin = (frand(t.seed) - 0.5f) * 8, b.pitch = 0, b.pspin = (frand(t.seed) - 0.5f) * 10, b.life = 2.2f;
+			bits.push_back(b);
+		}
+		for (int i = 0; i < 4; i++)
+			addPuff(add(t.at, v((frand(t.seed) - 0.5f) * 140, 60 + i * 60.0f, (frand(t.seed) - 0.5f) * 140)), 90);
+		sound(0x2803, t.at), sound(0x280B, t.at); // MSD_SE_EN_COMMON_DEAD, MSD_SE_EN_PAKKUN_DOWN_VO
+		dropCoin(t.at);
+	}
+	// a step to a place, kept out of walls and off edges and steep rises; false when it can't go on
+	bool trollStep(Troll& t, V to, float speed, float turn, float dt)
+	{
+		float dy = atan2f(to.x - t.at.x, to.z - t.at.z) - t.yaw;
+		while (dy > kPi) dy -= 2 * kPi;
+		while (dy < -kPi) dy += 2 * kPi;
+		t.yaw += dy * fminf(dt * turn, 1);
+		if (fabsf(dy) > 0.9f)
+			speed *= 0.25f;
+		SmsVec3 want = {t.at.x + sinf(t.yaw) * speed * dt, t.at.y + 80, t.at.z + cosf(t.yaw) * speed * dt}, out = want;
+		if (game().out_of_walls)
+			game().out_of_walls(&want, 85.0f, &out, nullptr);
+		SmsGround gr;
+		memset(&gr, 0, sizeof gr);
+		gr.size = sizeof gr;
+		SmsVec3 edge = {out.x + sinf(t.yaw) * 130, t.at.y + 120, out.z + cosf(t.yaw) * 130};
+		if (game().ground && (!game().ground(&edge, &gr) || fabsf(gr.floor - t.at.y) > 110))
+			return false;
+		const float mx = out.x - t.at.x, mz = out.z - t.at.z, moved = sqrtf(mx * mx + mz * mz);
+		t.at.x = out.x, t.at.z = out.z;
+		const float g = groundBelow(t.at, 110);
+		if (fabsf(g - t.at.y) < 120)
+			t.at.y += (g - t.at.y) * fminf(dt * 14, 1);
+		t.gait += dt * 5; // (eased down again in the tick)
+		const float before = t.phase;
+		t.phase += moved * 0.0135f;
+		if (floorf(t.phase / kPi) != floorf(before / kPi)) // a heavy foot down
+			sound(0x2839, t.at), addPuff(add(t.at, v(cosf(t.yaw) * 36, 6, -sinf(t.yaw) * 36)), 22);
+		return moved > speed * dt * 0.3f;
+	}
+	void trollsTick(const SmsPlayer& p)
+	{
+		float dt = trollClock < 0 ? 0.0f : (float)(now - trollClock);
+		trollClock = now;
+		if (dt > 0.1f)
+			dt = 0.1f;
+		if (trolls.empty() && trollLooks < 8 && game().find_object && game().object_position) {
+			trollLooks++;
+			for (int i = 1; i <= 24; i++) {
+				char name[24];
+				snprintf(name, sizeof name, "Cave troll %d", i);
+				SmsObject o = game().find_object(name);
+				SmsVec3 at;
+				if (!o || !game().object_position(o, &at))
+					continue;
+				Troll t;
+				t.home = v(at.x, at.y, at.z), t.home.y = groundBelow(t.home), t.at = t.target = t.home, t.seed = 5231u * (unsigned)(i + 3);
+				t.yaw = objectYaw(v(at.x, at.y, at.z)) * kPi / 180, t.wait = frand(t.seed) * 2, t.phase = frand(t.seed) * 3;
+				trolls.push_back(t);
+			}
+			if (!trolls.empty()) {
+				trollLooks = 99, info("%d cave trolls here", (int)trolls.size());
+				if (!trBody) {
+					void (*const kBuild[7])(Mesh&) = {trollBody, trollHead, trollLegL, trollLegR, trollArmL, trollArmR, trollIceBlock};
+					SmsMesh* const kInto[7]         = {&trBody, &trHead, &trLeg[0], &trLeg[1], &trArm[0], &trArm[1], &trIce};
+					for (int k = 0; k < 7; k++) {
+						Mesh mm;
+						kBuild[k](mm);
+						*kInto[k] = makeSmooth(mm);
+					}
+				}
+			}
+		}
+		if (trolls.empty())
+			return;
+		const bool canHurt = SMS_API_HAS(&api(), player) && player().size >= offsetof(SmsPlayerApi, hurt) + sizeof(void*) && player().hurt;
+		const bool down = (p.status & 0xFFFF0u) == 0x208B0u;
+		float m[3][4];
+		for (size_t i = 0; i < trolls.size(); i++) {
+			Troll& t = trolls[i];
+			if (t.gone > 0) {
+				t.gone -= dt;
+				if (t.gone <= 0)
+					t.at = t.target = t.home, t.hits = 0, t.stun = t.soak = t.frozen = 0, t.actKind = 0, t.chasing = false;
+				continue;
+			}
+			const float dx = p.position.x - t.at.x, dz = p.position.z - t.at.z, dy = p.position.y - t.at.y, d = sqrtf(dx * dx + dz * dz);
+			t.cool -= dt, t.hiss -= dt, t.dry -= dt, t.seen += dt;
+			t.gait = fmaxf(0, fminf(1, t.gait) - dt * 2.5f);
+			{ // FLUDD Weapons on him: he takes three times a gingerbread man's
+				const WeaponHits::Taken w = shotAt(8, i, t.at, 95, 0, 300, dt, 3);
+				if (w.defeated) {
+					breakTroll(t);
+					continue;
+				}
+				if (w.hit)
+					t.chasing = true;
+			}
+			if (toySprayed(t.at, 100, 10, 300) && t.frozen <= 0) { // water: ice growing on him, slower and slower
+				t.soak += dt * 2, t.dry = 3, t.chasing = true;
+				if (t.hiss <= 0)
+					sound(0x291E, t.at), t.hiss = 0.35f;
+				if (t.soak >= 4)
+					t.frozen = 6, t.soak = 4, t.actKind = 0, sound(0x3867, t.at), addPuff(add(t.at, v(0, 120, 0)), 110);
+			}
+			if (t.dry <= 0 && t.frozen <= 0 && t.soak > 0)
+				t.soak = fmaxf(0, t.soak - dt * 0.5f);
+			// jumped on
+			if (d < 105 && dy > 190 && dy < 345 && p.velocity.y < 0 && !down) {
+				t.hits += t.frozen > 0 ? 3 : 1;
+				SmsVec3 up = p.velocity;
+				up.y = 34;
+				player().set_velocity(&up);
+				if (t.hits >= 3) {
+					breakTroll(t);
+					continue;
+				}
+				t.stun = 1.6f, t.actKind = 0, t.chasing = true, t.cool = 1.0f;
+				sound(0x280A, t.at), addPuff(add(t.at, v(0, 280, 0)), 60); // MSD_SE_EN_PAKKUN_DAMAGE_VO
+			}
+			const float slow = 1 - 0.75f * fminf(t.soak / 4, 1);
+			float armR = 0, armL = 0, bend = 0, roll = 0, squash = 0, headYaw = 0;
+			if (t.frozen > 0) {
+				t.frozen -= dt;
+				if (t.frozen < 1.2f)
+					roll = 0.03f * sinf(t.seen * 60); // shaking loose
+				if (t.frozen <= 0)
+					t.soak = 0, addPuff(add(t.at, v(0, 120, 0)), 90), sound(0x2808, t.at);
+			} else if (t.stun > 0) {
+				t.stun -= dt;
+				squash = 0.22f * fmaxf(0, (t.stun - 1.2f) / 0.4f), roll = 0.12f * sinf(t.seen * 9), bend = 0.25f;
+			} else if (t.actKind == 1) { // the club: up (time to get away), down, and slowly back
+				t.act += dt * slow;
+				const float a = t.act;
+				if (a < 0.75f) {
+					const float k = a / 0.75f, e = k * k * (3 - 2 * k);
+					armR = -2.5f * e, bend = -0.18f * e, armL = -0.5f * e;
+					float w = atan2f(dx, dz) - t.yaw;
+					while (w > kPi) w -= 2 * kPi;
+					while (w < -kPi) w += 2 * kPi;
+					t.yaw += w * fminf(dt * 2.5f, 1);
+				} else if (a < 0.90f) {
+					const float k = (a - 0.75f) / 0.15f;
+					armR = -2.5f + 2.95f * k, bend = -0.18f + 0.58f * k, armL = -0.5f + 0.9f * k;
+				} else
+					armR = 0.45f * (1 - fminf(1, fmaxf(0, a - 1.4f) / 0.6f)), bend = 0.40f * (1 - fminf(1, fmaxf(0, a - 1.4f) / 0.6f)), armL = 0.4f * (1 - fminf(1, fmaxf(0, a - 1.4f) / 0.6f));
+				if (a >= 0.88f && !t.struck) {
+					t.struck = true;
+					const V hit = add(t.at, v(sinf(t.yaw) * 215 + cosf(t.yaw) * 70, 0, cosf(t.yaw) * 215 - sinf(t.yaw) * 70));
+					sound(0x2857, hit); // MSD_SE_EN_BOMBHEI_LAND: a thud
+					for (int k = 0; k < 8; k++)
+						addPuff(add(hit, v(sinf(k * 0.785f) * 70, 12, cosf(k * 0.785f) * 70)), 46);
+					const float hx = p.position.x - hit.x, hz = p.position.z - hit.z;
+					if (canHurt && !down && hx * hx + hz * hz < 165 * 165 && fabsf(p.position.y - hit.y) < 130)
+						toyHit(p, t.at);
+				}
+				if (a > 2.0f)
+					t.actKind = 0, t.cool = 1.2f + frand(t.seed);
+			} else if (t.actKind == 2) { // seen Mario: a roar, arms out
+				t.act += dt;
+				const float k = sinf(fminf(t.act / 0.9f, 1) * kPi);
+				armR = -0.9f * k, armL = -0.9f * k, bend = -0.22f * k, roll = 0.02f * sinf(t.act * 50) * k;
+				if (t.act > 0.9f)
+					t.actKind = 0;
+			} else {
+				const float hx = t.at.x - t.home.x, hz = t.at.z - t.home.z, home = sqrtf(hx * hx + hz * hz);
+				if (!t.chasing && canHurt && d < 1500 && fabsf(dy) < 350)
+					t.chasing = true, t.actKind = 2, t.act = 0, sound(0x2808, t.at); // MSD_SE_EN_PAKKUN_SHOOT_VO
+				if (t.chasing && (d > 2400 || fabsf(dy) > 700 || home > 2200))
+					t.chasing = false, t.target = t.home, t.wait = 0;
+				if (t.chasing) {
+					if (d < 290 && fabsf(dy) < 160 && t.cool <= 0 && !down)
+						t.actKind = 1, t.act = 0, t.struck = false, sound(0x3867, t.at);
+					else if (d > 190)
+						trollStep(t, v(p.position.x, p.position.y, p.position.z), 300 * slow, 3.2f, dt);
+				} else if (t.wait > 0)
+					t.wait -= dt, headYaw = 0.5f * sinf(t.seen * 0.8f);
+				else if (fabsf(t.target.x - t.at.x) + fabsf(t.target.z - t.at.z) < 60 || !trollStep(t, t.target, 130 * slow, 2.0f, dt)) {
+					const float a = frand(t.seed) * 2 * kPi, r = 120 + frand(t.seed) * 380;
+					t.target = v(t.home.x + r * sinf(a), t.home.y, t.home.z + r * cosf(a)), t.wait = 1 + frand(t.seed) * 3;
+				}
+			}
+			if (tooFar(t.at.x, t.at.z) || unseen(t.at.x, t.at.y + 150, t.at.z)) // (one look for all of him)
+				continue;
+			const bool still = t.frozen > 0;
+			const float walk = still ? 0 : t.gait * sinf(t.phase), breath = still ? 0 : 0.012f * sinf(t.seen * 2), sway = still ? 0 : 0.06f * t.gait * cosf(t.phase);
+			const V up = v(1 + 0.4f * squash, 1 - squash + breath, 1 + 0.4f * squash);
+			float f[6][3][4];
+			trollPose(f, t.at, still ? 0 : 6 * t.gait * fabsf(cosf(t.phase)), t.yaw, bend, roll, sway, walk, armL, armR, headYaw, up);
+			const SmsMesh parts[6] = {trBody, trHead, trLeg[0], trLeg[1], trArm[0], trArm[1]};
+			for (int k = 0; k < 6; k++)
+				drawRaw(parts[k], f[k]);
+			if (t.soak > 0.4f) { // the ice on him, growing up from his feet
+				const float k = fminf(t.soak / 4, 1);
+				toyFrame(m, t.at, t.yaw, 0, v(0, 0, 0), roll, v(0.75f + 0.25f * k, k, 0.75f + 0.25f * k)), drawRaw(trIce, m);
+			}
+		}
+	}
+
 	// ==== conveyor belts: where a level puts invisible coins named "Belt N" (its start) and "Belt N end" (its end),
 	// the belt's top drawn there, its slats running from the start to the end; Mario standing on it is carried along
 	struct Belt {
@@ -13010,6 +13256,8 @@ struct ChristmasAdditions : sms::Mod {
 		// bauble Bob-ombs: where a level puts invisible coins named "Bauble N"
 		if (setting("baubles", 1))
 			bombsTick(p);
+		if (setting("cave_trolls", 1)) // the Ice Cave's trolls (before the toys: their broken pieces fly with the toys')
+			trollsTick(p);
 		if (setting("toys", 1)) // Santa's Workshop's toys, alive
 			toysTick(p);
 		beltsTick(p);
@@ -13085,6 +13333,7 @@ struct ChristmasAdditions : sms::Mod {
 		optionChoice("hockey_difficulty", T("Ice hockey difficulty"), {T("Very easy"), T("Easy"), T("Normal"), T("Hard"), T("Very hard")}, 4); // (Very hard the default: Allebale)
 		optionNumber("julmust_speed", T("How much faster julmust makes Mario run (percent)"), 10, 0, 300, 5);
 		optionBool("hidden_unseen", T("Christmas things behind walls and floors are not drawn (faster)"), true);
+		optionBool("cave_trolls", T("Cave trolls guard the places where a level puts them"), true);
 		optionBool("toys", T("Toys come alive and the toy factory's machines run where a level puts them"), true);
 		optionBool("gingerbread_chase", T("Gingerbread men chase and hit Mario (jump on them)"), true);
 		optionBool("baubles", T("Bauble Bob-ombs walk about where a level puts them"), true);
@@ -13494,7 +13743,7 @@ struct ChristmasAdditions : sms::Mod {
 			if (api().player && api().player->get && api().player->get(&p) && teleports.tick(&api(), p))
 				sound(0x3867, v(p.position.x, p.position.y, p.position.z));
 		});
-		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { weapons.clear(); dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), dropSlats(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
+		on(SMS_EV_STAGE_LOADED, [this](SmsEvent&) { weapons.clear(); dropBodies(); bowsers.clear(), fireballs.clear(), bowserClock = -1, bricks.clear(), brickLook = -10, climbT = -1; coinsStageLive = true, shinesStageLive = true, staleAfterLoad(), christmasLevel = christmasMarkers(), christmasLevel ? musicStart() : musicStop(), epLooked = false, santaHere = false, santaObj = 0, santaLooks = 0, santaLookedAt = -10, deer.clear(), deerLooks = 0, elves.clear(), elfLooks = 0, sleighs.clear(), sleighLooks = 0, gnomeLooks = 0, gnomeStage = false, wrapped.clear(), tintedBoxes.clear(), wrapWait = 0, coinModelHidden[0] = coinModelHidden[1] = coinModelHidden[2] = false; dressed.clear(), snowy.clear(), bare.clear(), wasUnder.clear(), bombs.clear(), baubleLooks = 0, bombClock = -1, floes.clear(), floeLooks = 0, floeClock = -1, fires.clear(), fireLooks = 0, firesLoose = false, gingers.clear(), gnomeSnow.clear(), gingerLooks = 0, gates.clear(), raceLooks = 0, raceState = 0, nextGate = 0, raceMsg = 0, shineBring = 0, sledObj = 0, raceShine = 0, sledHidden = false, sledRiding = false, trolls.clear(), trollLooks = 0, trollClock = -1, toys.clear(), bits.clear(), corks.clear(), toyLooks = 0, toyClock = -1, belts.clear(), dropSlats(), beltLooks = 0, beltClock = -1, julmusts.clear(), julmustLooks = 0, icicles.clear(), icicleLooks = 0, hockeyHere = false, hockeyLooks = 0, hkState = 0, hkMsgT = 0, hp.clear(), marks.clear(), freezing = false, freezingLooks = 0, machines.clear(), items.clear(), factoryLooks = 0, factoryClock = -1, puddles.clear(), gingerCoins.clear(), nextCoin = 0, lifts.clear(), fishes.clear(), jets.clear(), bridges.clear(), hazardLooks = 0, zones.clear(), zoneLooks = 0, zoneTrack.clear(), plainCoinLooks = 0, plainCoins = false, retroLooks = 0, retroHere = false, noFluddLooks = 0, lavaLooks = 0, lavaBurns = false, doors.clear(), doorLooks = 0, lkPath.clear(), lkLen.clear(), lkLooks = 0, lkState = 0, spinies.clear(), lkBottles.clear(), lkClock = -1, lkShine = 0, lkShineBring = 0, lkMsgT = 0, lkGround = 0, spinyRest = 0, photoLooks = 0, photoHere = false, retroMarioLooks = 0, retroMario = false, horizonLooks = 0, horizonHere = false, redCoinsGot = 0, dropTrack(), trainLooks = 0, trainClock = -1, kpLooks = 0, kpHere = false, kpState = 0, kpGoHome = false, krHits = 0, krMelt = 0, kpShineBring = 0, stompR = -1, kpMsgT = 0, goatRear = 0, goatHeadDown = 0, goatSpeed = 0, goatPaw = 0, krAir = 0, krDownT = 0, krVel = v(0, 0, 0), kpClock = -1, wardLooks = 0, wardNear = -1, wardrobePicked = false, wardMsgT = 0, wardClock = -1, fluddWaiting = false, hkSaidT = raceSaidT = lkSaidT = kpSaidT = wardSaidT = 0; }); // the tints (and what was hidden) went with the old stage
 		on(SMS_EV_TICK, [this](SmsEvent&) { tick(); });
 		on(SMS_EV_DRAW, [this](SmsEvent&) { pickLanguage(), raceHud(), hockeyHud(), lakituHud(), krampusHud(), wardrobeHud(), introHud(), fluddTick(); });
 		on<SmsEvWaterEmit>(SMS_EV_WATER_EMIT, [this](SmsEvWaterEmit& e) -> int { return onWaterEmit(e); });
@@ -13562,6 +13811,32 @@ int main(int argc, char** argv)
 		}
 		fclose(o.f);
 		return 0;
+	}
+	{ // the cave troll (as he stands); with "troll": his poses too, for checking, not shipped
+		const float pose[5][6] = {{0, 0, 0, 0, 0, 0}, {-0.18f, 0, 0, -0.5f, -2.5f, 0}, {0.40f, 0, 0, 0.4f, 0.45f, 0}, {0, 0.06f, 1, 0, 0, 0.4f}, {0, 0, 0, 0, 0, 0}}; // bend, roll, walk, arms, head
+		const int n = argc > 2 && std::string(argv[2]) == "troll" ? 5 : 1;
+		for (int q = 0; q < n; q++) {
+			char name[32];
+			snprintf(name, sizeof name, q ? "/troll-pose-%d.obj" : "/cave-troll.obj", q);
+			Obj o = {fopen((dir + name).c_str(), "w"), 0};
+			if (!o.f)
+				return 1;
+			fprintf(o.f, "# Christmas Additions: cave-troll.obj (made by tools/editor-models.sh)\n");
+			void (*const kBuild[6])(Mesh&) = {trollBody, trollHead, trollLegL, trollLegR, trollArmL, trollArmR};
+			float f[6][3][4], t[3][4];
+			trollPose(f, v(0, 0, 0), 0, 0, pose[q][0], pose[q][1], pose[q][1], pose[q][2], pose[q][3], pose[q][4], pose[q][5], v(1, 1, 1));
+			for (int k = 0; k < 6; k++) {
+				Mesh a;
+				kBuild[k](a), o.add(a, f[k]);
+			}
+			if (q == 4) {
+				Mesh a;
+				ChristmasAdditions::trollIceBlock(a), toyFrame(t, v(0, 0, 0), 0), o.add(a, t);
+			}
+			fclose(o.f);
+		}
+		if (n > 1)
+			return 0;
 	}
 	if (argc > 2 && std::string(argv[2]) == "krampus") { // (episode 8's goat and Krampus in a few poses, for checking: not shipped)
 		Obj o = {fopen((dir + "/krampus.obj").c_str(), "w"), 0};

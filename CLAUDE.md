@@ -331,6 +331,14 @@ Next, in order:
   the slide one smooth closed trough, ice floes, own water picture, the hard dark shadow plates out; holes.py finds faces seen from behind.
   Only 5 (4 with a river) models get files of their own: big ones first in S['models']. Needs moderngl, shapely, mapbox_earcut.
 
+- **Levels 176 and 177** (Dec 29, Allebale; the same tools/level175.py): things are moved in EVERY list (cave_fix.lists: an episode has an
+  'added' of its own, and the Ice Cave's episode plays with it; 176 moved them in the base list only). Crystals solid by a hidden model of
+  upright walls (slanting faces don't stop Mario), the two crystal bridges end level with the snow, the floating plates are hanging
+  floes, the cave's walls own rock picture (walls()), lights only where nothing of the cave stands (town.py clear()).
+- **1.20.0, cave trolls** (Dec 29): invisible coins "Cave troll N" (src/cave_troll.h the looks and trollPose; trollsTick): walk by
+  their place, see Mario from 1500, a club blow (0.75 s up); 3 jumps, or 4 of water freezes them 6 s (then 1 jump); shots 3 times a
+  gingerbread man's. Setting cave_trolls. tests/troll_test.cpp runs one in a made-up game. Level 177: 6 trolls, 16 toy soldiers.
+
 - **Dec 24, 1.19.0** (Allebale): the mod in 8 languages (src/lang.h, the same as Map Teleport 1.5.0's): T("English") for
   formats and at the sinks (wrap20, fluddSay, the HUD's message lines), N_("...") marks lines translated where they are
   used; lang/<code>.json (fr de es it pl pt sv) made into src/translations.h by tools/lang/make.py (lists what is missing,
