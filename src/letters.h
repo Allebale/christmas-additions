@@ -1,8 +1,8 @@
-// Text in the letters the game's font for mods lacks: Ukrainian, Russian, Korean, Hindi, Arabic and Japanese (the game draws
+// Text in the letters the game's font for mods lacks: Ukrainian, Russian, Korean, Hindi, Arabic, Japanese and Chinese (the game draws
 // ASCII and the Latin letters with their marks; Finnish is among those). Each language's letters are one picture,
 // mod/letters/<code>.png, and a table (letter_tables.h), made by tools/lang/letters.py, where Hindi and Arabic words are
 // shaped too (private characters, U+E000 on; an Arabic word's from left to right). Arabic lines are laid out here from
-// right to left, word by word, their numbers and Latin words kept as they are. Japanese lines have U+200B between their
+// right to left, word by word, their numbers and Latin words kept as they are. Japanese and Chinese lines have U+200B between their
 // phrases, where they may be broken (it draws nothing).
 #pragma once
 #include <stdint.h>

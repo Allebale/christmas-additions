@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The mod's translations: every T("...") and N_("...") in src/*.cpp, and lang/<code>.json (English -> the
 language's text) for French, German, Spanish, Italian, Polish, Brazilian Portuguese, Swedish, Danish, Norwegian, Finnish,
-Ukrainian, Russian, Korean, Hindi, Arabic and Japanese, made into src/translations.h (lang.h reads it), and the last six's
+Ukrainian, Russian, Korean, Hindi, Arabic, Japanese and Chinese, made into src/translations.h (lang.h reads it), and the last seven's
 letters (letters.py). Lists what has no translation yet, and lines whose %d, %s... differ
 from the English. Run from the mod's folder: python3 tools/lang/make.py [--missing CODE]"""
 import glob
@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-CODES = ['fr', 'de', 'es', 'it', 'pl', 'pt', 'sv', 'da', 'nb', 'fi', 'uk', 'ru', 'ko', 'hi', 'ar', 'ja']
+CODES = ['fr', 'de', 'es', 'it', 'pl', 'pt', 'sv', 'da', 'nb', 'fi', 'uk', 'ru', 'ko', 'hi', 'ar', 'ja', 'zh']
 # lines only the Mods menu shows (TM()) stay in English in these: the game's menu font lacks their letters
 MENU_ENGLISH = CODES[10:]
 LIT = r'"((?:[^"\\]|\\.)*)"'

@@ -1,6 +1,6 @@
 // The mod's text in the player's language (Allebale, Dec 24): English, French, German, Spanish, Italian,
 // Polish, Brazilian Portuguese, Swedish, Danish, Norwegian (bokmål),
-// Finnish, Ukrainian, Russian, Korean, Hindi, Arabic and Japanese, the languages the launcher has packs for. The setting "language":
+// Finnish, Ukrainian, Russian, Korean, Hindi, Arabic, Japanese and Chinese (simplified), the languages the launcher has packs for. The setting "language":
 // 0 the game's own (game->language), else one of them. T("English text") is the text in the language chosen
 // (the English as it is when the table has none). A game without game->language shows letters beyond ASCII
 // as '?': there the letters are given without their marks. The table: translations.h, made by
@@ -15,24 +15,24 @@
 #define N_(s) s
 
 namespace lang {
-enum { EN, FR, DE, ES, IT, PL, PT, SV, DA, NB, FI, UK, RU, KO, HI, AR, JA, COUNT }; // (from UK on: letters.h)
+enum { EN, FR, DE, ES, IT, PL, PT, SV, DA, NB, FI, UK, RU, KO, HI, AR, JA, ZH, COUNT }; // (from UK on: letters.h)
 
 struct Entry {
 	const char* en;
-	const char* t[COUNT - 1]; // fr, de, es, it, pl, pt-br, sv, da, nb, fi, uk, ru, ko, hi, ar, ja
+	const char* t[COUNT - 1]; // fr, de, es, it, pl, pt-br, sv, da, nb, fi, uk, ru, ko, hi, ar, ja, zh
 };
 
 // the setting's choices: the game's own, then each language in its own words
 static const char* const kChoices[COUNT + 1] = {"Same as the game", "English",  "Français",           "Deutsch", "Español",
                                                 "Italiano",         "Polski",   "Português (Brasil)", "Svenska",
-                                                "Dansk",            "Norsk (bokmål)", "Suomi", "Ukrainian", "Russian", "Korean", "Hindi", "Arabic", "Japanese"};
-// (the last six in English: the game's font for the Mods menu lacks their letters)
+                                                "Dansk",            "Norsk (bokmål)", "Suomi", "Ukrainian", "Russian", "Korean", "Hindi", "Arabic", "Japanese", "Chinese"};
+// (the last seven in English: the game's font for the Mods menu lacks their letters)
 
 inline char tolowerAscii(char ch) { return ch >= 'A' && ch <= 'Z' ? (char)(ch + 32) : ch; }
 
 inline int fromCode(const char* c)
 {
-	static const char* const kCodes[COUNT] = {"en", "fr", "de", "es", "it", "pl", "pt", "sv", "da", "nb", "fi", "uk", "ru", "ko", "hi", "ar", "ja"};
+	static const char* const kCodes[COUNT] = {"en", "fr", "de", "es", "it", "pl", "pt", "sv", "da", "nb", "fi", "uk", "ru", "ko", "hi", "ar", "ja", "zh"};
 	if (!c)
 		return EN;
 	for (int i = 0; i < COUNT; i++)

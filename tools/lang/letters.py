@@ -1,9 +1,9 @@
-"""The letters the game's font for mods lacks (Ukrainian, Russian, Korean, Hindi, Arabic, Japanese): each language's own, from the
+"""The letters the game's font for mods lacks (Ukrainian, Russian, Korean, Hindi, Arabic, Japanese, Chinese): each language's own, from the
 free fonts in fonts/ (OFL), into one picture (mod/letters/<code>.png, white on nothing) and a table (src/letter_tables.h,
 drawn by src/letters.h). Hindi and Arabic letters join and change shape: their words are shaped here (HarfBuzz) and
 written as private characters, U+E000 on, one a shaped letter, an Arabic word's from left to right as it is drawn.
-Japanese has no spaces: U+200B between its phrases (budoux), where a line may be broken.
-make.py calls it. Needs uharfbuzz, freetype-py, budoux and Pillow."""
+Japanese has no spaces: U+200B between its phrases (budoux), where a line may be broken; Chinese the same, between its words (jieba).
+make.py calls it. Needs uharfbuzz, freetype-py, budoux, jieba and Pillow."""
 import os
 import re
 
@@ -12,15 +12,15 @@ import uharfbuzz as hb
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONT = {'uk': 'nunito-800', 'ru': 'nunito-800', 'ko': 'nanum-gothic-800', 'hi': 'noto-sans-devanagari-700', 'ar': 'cairo-700', 'ja': 'mplus-rounded-1c-800'}
+FONT = {'uk': 'nunito-800', 'ru': 'nunito-800', 'ko': 'nanum-gothic-800', 'hi': 'noto-sans-devanagari-700', 'ar': 'cairo-700', 'ja': 'mplus-rounded-1c-800', 'zh': 'noto-sans-sc-700'}
 SHAPED = {'hi': '[\u0900-\u097f\u200c\u200d]', 'ar': '[\u0600-\u06ff]'}
 BREAK = '\u200b'
-MARKS = '、。，．・：！？…「」『』（）'   # Japanese marks: as wide as their ink, not a whole letter
+MARKS = '、。，．・：！？…「」『』（）“”'   # Japanese and Chinese marks: as wide as their ink, not a whole letter
 EM = 44        # the letters' size in the picture
 PAD = 3
 # how the letters sit in the game's text: its capitals are 7 of the line's 12 high, their foot 8 down
-SCALE = {'uk': 10.2, 'ru': 10.2, 'ko': 10.4, 'hi': 10.6, 'ar': 11.0, 'ja': 10.4}   # font units an em, of the line's 12
-BASE = {'uk': 8.4, 'ru': 8.4, 'ko': 8.6, 'hi': 8.8, 'ar': 8.0, 'ja': 8.6}
+SCALE = {'uk': 10.2, 'ru': 10.2, 'ko': 10.4, 'hi': 10.6, 'ar': 11.0, 'ja': 10.4, 'zh': 10.4}   # font units an em, of the line's 12
+BASE = {'uk': 8.4, 'ru': 8.4, 'ko': 8.6, 'hi': 8.8, 'ar': 8.0, 'ja': 8.6, 'zh': 8.6}
 
 
 class Letters:
@@ -43,6 +43,15 @@ class Letters:
             text = re.sub(BREAK + '+', BREAK, text)
             text = re.sub(BREAK + '(?=[ 、。！？…」）ー])|(?<=[ 「（])' + BREAK, '', text)
             text = re.sub('(?<=[ -~])' + BREAK + '(?=[ -~])', '', text)     # (not in %d, a Latin word)
+        if self.code == 'zh':
+            import logging
+            import jieba
+            jieba.setLogLevel(logging.ERROR)
+            jieba.add_word('快躲开')
+            # (a %d, a Latin word and its marks in one piece)
+            text = BREAK.join(w for p in re.split(r'([ -~]+)', text) if p for w in ([p] if p.isascii() else jieba.cut(p)))
+            text = re.sub(BREAK + '(?=[ 、。，：！？…”）])|(?<=[ “（])' + BREAK, '', text)
+            text = re.sub('(?<=…)' + BREAK + '(?=…)', '', text)
         if not rx:
             self.plain |= set(text)
             return text
@@ -78,7 +87,7 @@ class Letters:
             if adv is None:
                 adv = self.hb.get_glyph_h_advance(g)
             im = Image.frombytes('L', (b.pitch, b.rows), bytes(b.buffer)).crop((0, 0, b.width, b.rows)) if b.rows else None
-            if self.code == 'ja' and chr(cp) in MARKS:
+            if self.code in ('ja', 'zh') and chr(cp) in MARKS:
                 dx = (EM * 0.06 - s.bitmap_left) / k
                 adv = (b.width + EM * (0.34 if chr(cp) in '、。，．：！？' else 0.16)) / k
             cells.append((cp, im, s.bitmap_left + dx * k, s.bitmap_top + dy * k, adv * k))

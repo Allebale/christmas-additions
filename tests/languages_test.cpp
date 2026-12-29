@@ -44,10 +44,10 @@ int main()
 	d->canvas = f_canvas, d->text = f_text, d->rect = f_rect, d->image_region = f_region, d->image_load = f_load;
 	api.core = c, api.game = g, api.draw = d, api.config = cf;
 	for (int fail = 0; fail < 2; fail++)
-		for (const char* one : {"en", "sv", "fi", "uk", "ru", "ko", "hi", "ar", "ja"}) {
+		for (const char* one : {"en", "sv", "fi", "uk", "ru", "ko", "hi", "ar", "ja", "zh"}) {
 			code = std::string(one) + "-eclipse", noPicture = fail != 0;
 			ChristmasAdditions* mod = new ChristmasAdditions(nullptr, &api);
-			const bool own = strstr("uk ru ko hi ar ja", one) && !fail;
+			const bool own = strstr("uk ru ko hi ar ja zh", one) && !fail;
 			auto start = [&]() { mod->pickLanguage(); if (letterSet()) mod->lettersFor(letterSet()); };
 			// every line the mod has, as FLUDD's and as an NPC's
 			for (size_t i = 0; i < sizeof kTranslations / sizeof *kTranslations; i++) {

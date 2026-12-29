@@ -66,6 +66,7 @@ const letters::Set* letterSet()
 	case lang::HI: return &letters::kSet_hi;
 	case lang::AR: return &letters::kSet_ar;
 	case lang::JA: return &letters::kSet_ja;
+	case lang::ZH: return &letters::kSet_zh;
 	}
 	return nullptr;
 }

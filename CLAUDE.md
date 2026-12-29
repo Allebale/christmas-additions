@@ -356,6 +356,7 @@ Next, in order:
   gives the balloon "..." and talkHud() draws the line in a box low on the screen (talk() is the SMS_EV_TALK handler). The game's
   port_text_for_game has only Latin letters. TM() for the Mods menu's text (English in those six; not in their lang/*.json).
   tests/languages_test.cpp + tools/lang/preview.py make pictures.
+  And zh (Dec 29, simplified): names as sms-languages' zh pack has them (tools/world/text/zh.txt); U+200B between words by jieba.
   1.19.2 (Dec 26): Danish and Norwegian (lang/da.json, nb.json; lang.h's DA, NB, "no" as nb), as the launcher's new
   Dansk and Norsk (bokmål) packs (Santa Julemanden / Julenissen, elves nisser). Level 174 (tools/level174.py): names.da/nb.
 
