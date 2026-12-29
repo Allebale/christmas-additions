@@ -325,6 +325,12 @@ Next, in order:
   1.18.2 (Dec 23, Allebale): the costume's default Santa (1) again. 1.17.0-1.18.1 were rebuilt from the chat on Dec 23 (never
   pushed); the rebuilt 1.18.1 .so matched the released one byte for byte (.text, .rodata). Push the source with every release.
 
+- **Level 175** (Dec 29, Allebale: the Ice Cave only; tools/level175.py, tools/icetown): the Sunshine buildings and Floor pieces out,
+  an own town in their places (kit.py the building kit, houses.py the nine kinds, town.py where they stand and the walkways, textures.py
+  every picture); cave_fix.py closes the cave's gaps (round the shaft in the ceiling, the ledges' ends, the walls' foot under the lake),
+  the slide one smooth closed trough, ice floes, own water picture, the hard dark shadow plates out; holes.py finds faces seen from behind.
+  Only 5 (4 with a river) models get files of their own: big ones first in S['models']. Needs moderngl, shapely, mapbox_earcut.
+
 - **Dec 24, 1.19.0** (Allebale): the mod in 8 languages (src/lang.h, the same as Map Teleport 1.5.0's): T("English") for
   formats and at the sinks (wrap20, fluddSay, the HUD's message lines), N_("...") marks lines translated where they are
   used; lang/<code>.json (fr de es it pl pt sv) made into src/translations.h by tools/lang/make.py (lists what is missing,
