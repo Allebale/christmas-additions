@@ -402,3 +402,5 @@ the way the game does.
 
 el, fa, tr, cs, vi, th (letters of their own; tr, cs and vi lines drawn whole in Nunito, Set.latin), id and is (the game's letters).
 New ones go last in lang.h's enum: the setting "language" keeps their number. lang::ownLetters() in place of `>= UK`. Thai words by pythainlp, U+200B between.
+- **Level 180** (Dec 30, tools/level180.py): the level's and its episodes' names in id, is (names), tr, cs, vi, el, fa, th (packNames, each
+  letter checked against the launcher's language-letters.json).
