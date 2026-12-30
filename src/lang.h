@@ -18,7 +18,7 @@
 namespace lang {
 enum { EN, FR, DE, ES, IT, PL, PT, SV, DA, NB, FI, UK, RU, KO, HI, AR, JA, ZH, EL, FA, TR, CS, VI, TH, ID, IS, COUNT }; // (new ones last: the setting keeps their number)
 // its letters are the mod's own (letters.h): the game's font for mods lacks them
-inline bool ownLetters(int l) { return l >= UK && l != ID && l != IS; }
+inline bool ownLetters(int l) { return l >= UK && l != ID; }
 
 struct Entry {
 	const char* en;
@@ -29,7 +29,7 @@ struct Entry {
 static const char* const kChoices[COUNT + 1] = {"Same as the game", "English",  "Français",           "Deutsch", "Español",
                                                 "Italiano",         "Polski",   "Português (Brasil)", "Svenska",
                                                 "Dansk",            "Norsk (bokmål)", "Suomi", "Ukrainian", "Russian", "Korean", "Hindi", "Arabic", "Japanese", "Chinese",
-                                                "Greek", "Persian", "Turkish", "Czech", "Vietnamese", "Thai", "Bahasa Indonesia", "Íslenska"};
+                                                "Greek", "Persian", "Turkish", "Czech", "Vietnamese", "Thai", "Bahasa Indonesia", "Icelandic"};
 // (those with letters of their own in English: the game's font for the Mods menu lacks their letters)
 
 inline char tolowerAscii(char ch) { return ch >= 'A' && ch <= 'Z' ? (char)(ch + 32) : ch; }

@@ -1,5 +1,5 @@
 """The letters the game's font for mods lacks (Ukrainian, Russian, Korean, Hindi, Arabic, Japanese, Chinese, Greek, Persian, Turkish, Czech,
-Vietnamese, Thai): each language's own, from the
+Vietnamese, Thai, Icelandic): each language's own, from the
 free fonts in fonts/ (OFL), into one picture (mod/letters/<code>.png, white on nothing) and a table (src/letter_tables.h,
 drawn by src/letters.h). Hindi, Arabic, Persian and Thai letters join, change shape or stand over each other: their words are shaped here (HarfBuzz) and
 written as private characters, U+E000 on, one a shaped letter, an Arabic word's from left to right as it is drawn.
@@ -14,16 +14,21 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = {'uk': 'nunito-800', 'ru': 'nunito-800', 'ko': 'nanum-gothic-800', 'hi': 'noto-sans-devanagari-700', 'ar': 'cairo-700', 'ja': 'mplus-rounded-1c-800', 'zh': 'noto-sans-sc-700',
-        'el': 'mplus-rounded-1c-greek-800', 'fa': 'cairo-700', 'tr': 'nunito-latin-800', 'cs': 'nunito-latin-800', 'vi': 'nunito-latin-800', 'th': 'mitr-600'}
-LATIN = ('tr', 'cs', 'vi')      # their lines drawn whole in these letters
+        'el': 'mplus-rounded-1c-greek-800', 'fa': 'cairo-700', 'tr': 'nunito-latin-800', 'cs': 'nunito-latin-800', 'vi': 'nunito-latin-800', 'is': 'nunito-latin-800', 'th': 'mitr-600'}
+LATIN = ('tr', 'cs', 'vi', 'is')      # their lines drawn whole in these letters
+# (the whole alphabet, for a custom level's name)
+ALPHABET = {'is': 'ÁÐÉÍÓÚÝÞÆÖáðéíóúýþæö', 'tr': 'ÇĞİÖŞÜÂÎÛçğıöşüâîû', 'cs': 'ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽáčďéěíňóřšťúůýž',
+            'uk': 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя',
+            'ru': 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя',
+            'el': 'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩΆΈΉΊΌΎΏαβγδεζηθικλμνξοπρςστυφχψωάέήίόύώϊϋΐΰ'}
 SHAPED = {'hi': '[\u0900-\u097f\u200c\u200d]', 'ar': '[\u0600-\u06ff]', 'fa': '[\u0600-\u06ff\u200c]', 'th': '[\u0e00-\u0e7f]'}
 BREAK = '\u200b'
 MARKS = '、。，．・：！？…「」『』（）“”'   # Japanese and Chinese marks: as wide as their ink, not a whole letter
 EM = 44        # the letters' size in the picture
 PAD = 3
 # how the letters sit in the game's text: its capitals are 7 of the line's 12 high, their foot 8 down
-SCALE = {'uk': 10.2, 'ru': 10.2, 'ko': 10.4, 'hi': 10.6, 'ar': 11.0, 'ja': 10.4, 'zh': 10.4, 'el': 10.0, 'fa': 11.0, 'tr': 10.2, 'cs': 10.2, 'vi': 10.0, 'th': 9.6}   # font units an em, of the line's 12
-BASE = {'uk': 8.4, 'ru': 8.4, 'ko': 8.6, 'hi': 8.8, 'ar': 8.0, 'ja': 8.6, 'zh': 8.6, 'el': 8.4, 'fa': 8.0, 'tr': 8.4, 'cs': 8.4, 'vi': 8.8, 'th': 8.8}
+SCALE = {'uk': 10.2, 'ru': 10.2, 'ko': 10.4, 'hi': 10.6, 'ar': 11.0, 'ja': 10.4, 'zh': 10.4, 'el': 10.0, 'fa': 11.0, 'tr': 10.2, 'cs': 10.2, 'is': 10.2, 'vi': 10.0, 'th': 9.6}   # font units an em, of the line's 12
+BASE = {'uk': 8.4, 'ru': 8.4, 'ko': 8.6, 'hi': 8.8, 'ar': 8.0, 'ja': 8.6, 'zh': 8.6, 'el': 8.4, 'fa': 8.0, 'tr': 8.4, 'cs': 8.4, 'is': 8.4, 'vi': 8.8, 'th': 8.8}
 
 
 def thai(text):
@@ -47,7 +52,7 @@ class Letters:
         self.hb = hb.Font(hb.Face(hb.Blob.from_file_path(path)))
         self.upem = self.hb.face.upem
         self.units = {}     # (glyph, dx, dy, advance) in font units: its private character
-        self.plain = set(map(chr, range(32, 127)))
+        self.plain = set(map(chr, range(32, 127))) | set(ALPHABET.get(code, ''))
 
     def shape(self, text):
         """A line for the table: its Hindi or Arabic words shaped."""

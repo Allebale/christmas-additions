@@ -19,7 +19,7 @@ static void f_canvas(float* w, float* h) { *w = 853, *h = 480; }
 static float f_text(float x, float y, float s, SmsColor c, int f, const char* t)
 {
 	for (const char* q = t; *q; q++)
-		assert((unsigned char)*q < 0xE0 || !lang::ownLetters(lang::now())); // the game's font has none of these
+		assert((unsigned char)*q < (lang::now() == lang::IS ? 0x80 : 0xE0) || !lang::ownLetters(lang::now())); // the game's font has none of these
 	texts++;
 	if (shot) fprintf(shot, "T %f %f %f %u %d %s\n", x, y, s, (unsigned)c, f, t);
 	return 0;
@@ -94,7 +94,7 @@ int main()
 			mod->fluddTick();
 			if (shot) fclose(shot), shot = 0;
 			printf("%s%s: %d texts, %d letters, FLUDD's balloon %d, NPC \"%s\"\n", one, fail == 1 ? " (no picture)" : fail ? " (in the balloons)" : "", texts, regions, said, e.text);
-			assert(own && !packOn ? regions > 100 && !said : own ? said : !regions && said);
+			assert(own && !packOn ? regions > 100 && !said : own ? said : said && (!strcmp(one, "is") && fail != 1 ? regions > 20 : !regions)); // (Icelandic: the HUD in its own letters, talk in the game's)
 			if (balloons) fclose(balloons), balloons = 0;
 			delete mod;
 		}

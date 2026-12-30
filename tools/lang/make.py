@@ -13,7 +13,7 @@ import sys
 
 CODES = ['fr', 'de', 'es', 'it', 'pl', 'pt', 'sv', 'da', 'nb', 'fi', 'uk', 'ru', 'ko', 'hi', 'ar', 'ja', 'zh', 'el', 'fa', 'tr', 'cs', 'vi', 'th', 'id', 'is']
 # lines only the Mods menu shows (TM()) stay in English in these: the game's menu font lacks their letters
-MENU_ENGLISH = CODES[10:-2]
+MENU_ENGLISH = CODES[10:-2] + ['is']
 LIT = r'"((?:[^"\\]|\\.)*)"'
 
 

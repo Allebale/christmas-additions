@@ -74,10 +74,13 @@ const letters::Set* letterSet()
 	case lang::CS: return &letters::kSet_cs;
 	case lang::VI: return &letters::kSet_vi;
 	case lang::TH: return &letters::kSet_th;
+	case lang::IS: return &letters::kSet_is;
 	}
 	return nullptr;
 }
 // the letters of the language's pack, for the game's speech balloons (balloon.h)
+// the game's balloons have all its letters (Icelandic: only the font for mods' text on the screen lacks some)
+bool balloonHasIt() { return lang::now() == lang::IS; }
 const balloon::Set* packSet()
 {
 	switch (lang::now()) {
@@ -6196,7 +6199,7 @@ struct ChristmasAdditions : sms::Mod {
 		int at = 0, col = 0;
 		text = T(text); // (in the player's language: the lines are the English ones)
 		if (const letters::Set* set = letterSet()) // letters the balloon's font lacks: talkHud draws the line
-			if (letters::own(*set, text) && lettersFor(set)) {
+			if (!balloonHasIt() && letters::own(*set, text) && lettersFor(set)) {
 				std::vector<std::string> lines; // (in the pack's letters, where the game can show those)
 				if (packLines(text, 258, 30, lines)) {
 					for (size_t i = 0; i < lines.size() && at + lines[i].size() + 2 < sizeof wrapped; i++)
@@ -12378,7 +12381,7 @@ struct ChristmasAdditions : sms::Mod {
 	{
 		if (!fluddBalloon())
 			return false;
-		if (letterSet() && lettersFor(letterSet()) && text && text[0]) { // (letters the balloon's font may lack: then drawn)
+		if (!balloonHasIt() && letterSet() && lettersFor(letterSet()) && text && text[0]) { // (letters the balloon's font may lack: then drawn)
 			std::vector<std::string> lines;
 			if (packAsked != text)
 				packAsked = text, packCan = packLines(T(text), 350, 100, lines);

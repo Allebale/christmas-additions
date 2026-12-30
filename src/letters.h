@@ -26,7 +26,7 @@ struct Set {
 	size_t count;
 	float scale, base; // a picture's pixel, and the line's foot from its top, for a line 1 high
 	bool fromRight;
-	bool latin; // its lines have the Latin letters too (Turkish, Czech, Vietnamese): drawn whole in these, not mixed with the game's
+	bool latin; // its lines have the Latin letters too (Turkish, Czech, Vietnamese, Icelandic): drawn whole in these, not mixed with the game's
 };
 
 inline uint32_t next(const char*& t)
