@@ -1,4 +1,5 @@
-## 1.22.0
+## Christmas Additions 1.22.0
+**Mod API:** 1.8.
 
 - Eight more languages: Bahasa Indonesia, Türkçe, فارسی, Íslenska, Ελληνικά, Čeština, Tiếng Việt and ไทย. The mod follows the game's language, or choose one under Language in the Mods menu.
 
