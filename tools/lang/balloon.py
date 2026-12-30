@@ -7,9 +7,13 @@ import json
 import os
 import re
 
+import letters
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 HINDI = re.compile('(?:[\u0915-\u0939]\u093c?\u094d)*[\u0915-\u0939]\u093c?(?:\u094d|[\u093e-\u094c])?[\u0900-\u0903]*'
                    '|[\u0904-\u0914][\u0900-\u0903]*|.', re.S)
+THAI = re.compile('[\u0e01-\u0e2e][\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]*\u0e33?|.', re.S)
+WORDS = ('hi', 'ar', 'fa', 'th')     # shaped, so given word by word
 LTR = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9 .,:\'/&_+!*-]*[A-Za-z0-9])?')
 MIRROR = {'(': ')', ')': '('}
 SAME = {'«': '"', '»': '"', '“': '"', '”': '"', '—': '-', '–': '-', '…': '...'}    # (balloon.h has the same)
@@ -22,7 +26,7 @@ def arabic(word):
         import arabic_reshaper
         _shaper = arabic_reshaper.ArabicReshaper({'delete_harakat': True, 'delete_tatweel': False, 'support_ligatures': True,
                                                   'RIAL SIGN': False, 'ARABIC LIGATURE ALLAH': False})
-    s = _shaper.reshape(re.sub('[\u064b-\u0652]', '', word))
+    s = _shaper.reshape(re.sub('[\u064b-\u0652]', '', word)).replace('\u200c', '')
     runs, pos = [], 0
     for m in LTR.finditer(s):
         runs += list(s[pos:m.start()]) + [m.group(0)]
@@ -49,18 +53,19 @@ def table(raw, made, path):
             for a, b in SAME.items():
                 if a not in widths:
                     text = text.replace(a, b)
-            if code not in ('hi', 'ar'):
+            if code not in WORDS:
                 used |= {ch for ch in text if ch in widths}
                 for ch in text:
                     if ch not in widths and not ch.isascii():
                         lost.setdefault(code, set()).add(ch)
                 continue
-            for piece in re.split(r'(%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%]| )', text):
-                shown = made[code].shape(piece)
+            text = letters.thai(text) if code == 'th' else text
+            for piece in re.split(r'(%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%]| |\u200b)', text):
+                shown = made[code].glyphs(piece)
                 if shown == piece:
                     continue
-                given = arabic(piece) if code == 'ar' else piece
-                units = list(given) if code == 'ar' else HINDI.findall(given)
+                given = arabic(piece) if code in ('ar', 'fa') else piece
+                units = list(given) if code in ('ar', 'fa') else (HINDI if code == 'hi' else THAI).findall(given)
                 if all(u in widths or ' ' <= u <= '~' for u in units):
                     words[shown] = (given, sum(widths[u] if u in widths else plain[ord(u) - 32] for u in units))
                 else:
@@ -71,7 +76,7 @@ def table(raw, made, path):
         else:
             s.append('static const Word kWords_%s[] = {' % code)
             s += ['    {%s, %s, %d},' % (c(k), c(words[k][0]), words[k][1]) for k in sorted(words, key=lambda k: k.encode())]
-            s += ['};', 'static const Set kSet_%s = {0, 0, kWords_%s, sizeof kWords_%s / sizeof(Word), %s};' % (code, code, code, 'true' if code == 'ar' else 'false')]
+            s += ['};', 'static const Set kSet_%s = {0, 0, kWords_%s, sizeof kWords_%s / sizeof(Word), %s};' % (code, code, code, 'true' if code in ('ar', 'fa') else 'false')]
     s.append('} // namespace balloon')
     open(path, 'w', encoding='utf-8').write('\n'.join(s) + '\n')
     for code, what in lost.items():

@@ -56,7 +56,7 @@ namespace {
 // text in the player's language (lang.h)
 const char* T(const char* en) { return lang::tr(kTranslations, sizeof kTranslations / sizeof *kTranslations, en); }
 // the same for the Mods menu's settings: in English in a language whose letters the game's font for mods lacks
-const char* TM(const char* en) { return lang::now() >= lang::UK ? en : T(en); }
+const char* TM(const char* en) { return lang::ownLetters(lang::now()) ? en : T(en); }
 // that language's own letters (letters.h), or null: the game's
 const letters::Set* letterSet()
 {
@@ -68,6 +68,12 @@ const letters::Set* letterSet()
 	case lang::AR: return &letters::kSet_ar;
 	case lang::JA: return &letters::kSet_ja;
 	case lang::ZH: return &letters::kSet_zh;
+	case lang::EL: return &letters::kSet_el;
+	case lang::FA: return &letters::kSet_fa;
+	case lang::TR: return &letters::kSet_tr;
+	case lang::CS: return &letters::kSet_cs;
+	case lang::VI: return &letters::kSet_vi;
+	case lang::TH: return &letters::kSet_th;
 	}
 	return nullptr;
 }
@@ -82,6 +88,12 @@ const balloon::Set* packSet()
 	case lang::AR: return &balloon::kSet_ar;
 	case lang::JA: return &balloon::kSet_ja;
 	case lang::ZH: return &balloon::kSet_zh;
+	case lang::EL: return &balloon::kSet_el;
+	case lang::FA: return &balloon::kSet_fa;
+	case lang::TR: return &balloon::kSet_tr;
+	case lang::CS: return &balloon::kSet_cs;
+	case lang::VI: return &balloon::kSet_vi;
+	case lang::TH: return &balloon::kSet_th;
 	}
 	return nullptr;
 }

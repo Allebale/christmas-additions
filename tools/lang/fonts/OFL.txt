@@ -1,3 +1,7 @@
+Copyright 2018 The Mitr Project Authors (https://github.com/cadsondemak/Mitr) (mitr-600.ttf)
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) (nunito-latin-800.ttf)
+Copyright 2021 The M+ FONTS Project Authors (https://github.com/coz-m/MPLUS_FONTS) (mplus-rounded-1c-greek-800.ttf)
+
 Fonts (SIL Open Font License 1.1, below), cut down to the letters used:
 Nunito, Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 Nanum Gothic, Copyright (c) 2010, NAVER Corporation (http://www.nhncorp.com), with Reserved Font Name Nanum

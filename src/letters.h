@@ -1,8 +1,9 @@
-// Text in the letters the game's font for mods lacks: Ukrainian, Russian, Korean, Hindi, Arabic, Japanese and Chinese (the game draws
+// Text in the letters the game's font for mods lacks: Ukrainian, Russian, Korean, Hindi, Arabic, Japanese, Chinese, Greek, Persian,
+// Turkish, Czech, Vietnamese and Thai (the game draws
 // ASCII and the Latin letters with their marks; Finnish is among those). Each language's letters are one picture,
-// mod/letters/<code>.png, and a table (letter_tables.h), made by tools/lang/letters.py, where Hindi and Arabic words are
-// shaped too (private characters, U+E000 on; an Arabic word's from left to right). Arabic lines are laid out here from
-// right to left, word by word, their numbers and Latin words kept as they are. Japanese and Chinese lines have U+200B between their
+// mod/letters/<code>.png, and a table (letter_tables.h), made by tools/lang/letters.py, where Hindi, Arabic, Persian and Thai words are
+// shaped too (private characters, U+E000 on; an Arabic word's from left to right). Arabic and Persian lines are laid out here from
+// right to left, word by word, their numbers and Latin words kept as they are. Japanese, Chinese and Thai lines have U+200B between their
 // phrases, where they may be broken (it draws nothing).
 #pragma once
 #include <stdint.h>
@@ -25,6 +26,7 @@ struct Set {
 	size_t count;
 	float scale, base; // a picture's pixel, and the line's foot from its top, for a line 1 high
 	bool fromRight;
+	bool latin; // its lines have the Latin letters too (Turkish, Czech, Vietnamese): drawn whole in these, not mixed with the game's
 };
 
 inline uint32_t next(const char*& t)
@@ -69,10 +71,12 @@ inline bool own(const Set& s, const char* text)
 {
 	for (const char* t = text; *t;) {
 		const uint32_t cp = next(t);
-		if (cp >= 0x370 && find(s, cp))
+		if (s.latin && !find(s, cp))
+			return false;
+		if (!s.latin && cp >= 0x370 && find(s, cp))
 			return true;
 	}
-	return false;
+	return s.latin && *text;
 }
 
 inline char mirror(char c) { return c == '(' ? ')' : c == ')' ? '(' : c; }

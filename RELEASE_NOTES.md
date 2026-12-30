@@ -1,3 +1,7 @@
+## 1.22.0
+
+- Eight more languages: Bahasa Indonesia, Türkçe, فارسی, Íslenska, Ελληνικά, Čeština, Tiếng Việt and ไทย. The mod follows the game's language, or choose one under Language in the Mods menu.
+
 ## Christmas Additions 1.21.1
 
 - **In Suomi, Ukrainian, Russian, Korean, Hindi, Arabic, Japanese and Chinese (simplified) too**, the launcher's new languages: everything the mod says and Christmas Mountain's Piantas' lines. "Same as the game" follows the game into them.

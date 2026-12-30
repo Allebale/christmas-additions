@@ -9,7 +9,7 @@ S = 2
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 col = lambda c: tuple(int(c) >> k & 255 for k in (24, 16, 8, 0))
-for code in sys.argv[2:] or ['en', 'fi', 'uk', 'ru', 'ko', 'hi', 'ar', 'ja', 'zh', 'sv']:
+for code in sys.argv[2:] or ['en', 'fi', 'uk', 'ru', 'ko', 'hi', 'ar', 'ja', 'zh', 'el', 'fa', 'tr', 'cs', 'vi', 'th', 'id', 'is', 'sv']:
     atlas = Image.open('mod/letters/%s.png' % code).split()[3] if os.path.exists('mod/letters/%s.png' % code) else None
     for page in range(1):
         im = Image.new('RGBA', (853 * S, 480 * S), (30, 60, 90, 255))

@@ -1,9 +1,10 @@
-"""The letters the game's font for mods lacks (Ukrainian, Russian, Korean, Hindi, Arabic, Japanese, Chinese): each language's own, from the
+"""The letters the game's font for mods lacks (Ukrainian, Russian, Korean, Hindi, Arabic, Japanese, Chinese, Greek, Persian, Turkish, Czech,
+Vietnamese, Thai): each language's own, from the
 free fonts in fonts/ (OFL), into one picture (mod/letters/<code>.png, white on nothing) and a table (src/letter_tables.h,
-drawn by src/letters.h). Hindi and Arabic letters join and change shape: their words are shaped here (HarfBuzz) and
+drawn by src/letters.h). Hindi, Arabic, Persian and Thai letters join, change shape or stand over each other: their words are shaped here (HarfBuzz) and
 written as private characters, U+E000 on, one a shaped letter, an Arabic word's from left to right as it is drawn.
-Japanese has no spaces: U+200B between its phrases (budoux), where a line may be broken; Chinese the same, between its words (jieba).
-make.py calls it. Needs uharfbuzz, freetype-py, budoux, jieba and Pillow."""
+Japanese has no spaces: U+200B between its phrases (budoux), where a line may be broken; Chinese the same, between its words (jieba), and Thai (pythainlp).
+make.py calls it. Needs uharfbuzz, freetype-py, budoux, jieba, pythainlp and Pillow."""
 import os
 import re
 
@@ -12,15 +13,29 @@ import uharfbuzz as hb
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONT = {'uk': 'nunito-800', 'ru': 'nunito-800', 'ko': 'nanum-gothic-800', 'hi': 'noto-sans-devanagari-700', 'ar': 'cairo-700', 'ja': 'mplus-rounded-1c-800', 'zh': 'noto-sans-sc-700'}
-SHAPED = {'hi': '[\u0900-\u097f\u200c\u200d]', 'ar': '[\u0600-\u06ff]'}
+FONT = {'uk': 'nunito-800', 'ru': 'nunito-800', 'ko': 'nanum-gothic-800', 'hi': 'noto-sans-devanagari-700', 'ar': 'cairo-700', 'ja': 'mplus-rounded-1c-800', 'zh': 'noto-sans-sc-700',
+        'el': 'mplus-rounded-1c-greek-800', 'fa': 'cairo-700', 'tr': 'nunito-latin-800', 'cs': 'nunito-latin-800', 'vi': 'nunito-latin-800', 'th': 'mitr-600'}
+LATIN = ('tr', 'cs', 'vi')      # their lines drawn whole in these letters
+SHAPED = {'hi': '[\u0900-\u097f\u200c\u200d]', 'ar': '[\u0600-\u06ff]', 'fa': '[\u0600-\u06ff\u200c]', 'th': '[\u0e00-\u0e7f]'}
 BREAK = '\u200b'
 MARKS = '、。，．・：！？…「」『』（）“”'   # Japanese and Chinese marks: as wide as their ink, not a whole letter
 EM = 44        # the letters' size in the picture
 PAD = 3
 # how the letters sit in the game's text: its capitals are 7 of the line's 12 high, their foot 8 down
-SCALE = {'uk': 10.2, 'ru': 10.2, 'ko': 10.4, 'hi': 10.6, 'ar': 11.0, 'ja': 10.4, 'zh': 10.4}   # font units an em, of the line's 12
-BASE = {'uk': 8.4, 'ru': 8.4, 'ko': 8.6, 'hi': 8.8, 'ar': 8.0, 'ja': 8.6, 'zh': 8.6}
+SCALE = {'uk': 10.2, 'ru': 10.2, 'ko': 10.4, 'hi': 10.6, 'ar': 11.0, 'ja': 10.4, 'zh': 10.4, 'el': 10.0, 'fa': 11.0, 'tr': 10.2, 'cs': 10.2, 'vi': 10.0, 'th': 9.6}   # font units an em, of the line's 12
+BASE = {'uk': 8.4, 'ru': 8.4, 'ko': 8.6, 'hi': 8.8, 'ar': 8.0, 'ja': 8.6, 'zh': 8.6, 'el': 8.4, 'fa': 8.0, 'tr': 8.4, 'cs': 8.4, 'vi': 8.8, 'th': 8.8}
+
+
+def thai(text):
+    """Thai: U+200B between its words, but not where a line may not be broken"""
+    from pythainlp.tokenize import word_tokenize
+    out = ''
+    for piece in re.split(r'([ -~]+)', text.replace(BREAK, '')):
+        words = [piece] if not piece or piece.isascii() else word_tokenize(piece, engine='newmm')
+        for w in words:
+            glued = not out or not w or w[0] in 'ฯะาๅๆำ.,!?)" ' or '\u0e31' <= w[0] <= '\u0e3a' or '\u0e47' <= w[0] <= '\u0e4e' or out[-1] in 'เแโใไ("% '
+            out += ('' if glued or (w.isascii() and out[-1].isascii()) else BREAK) + w
+    return out
 
 
 class Letters:
@@ -55,12 +70,18 @@ class Letters:
             text = BREAK.join(w for p in re.split(r'([ -~]+)', text) if p for w in ([p] if p.isascii() else jieba.cut(p)))
             text = re.sub(BREAK + '(?=[ 、。，：！？…”）])|(?<=[ “（])' + BREAK, '', text)
             text = re.sub('(?<=…)' + BREAK + '(?=…)', '', text)
+        if self.code == 'th':
+            text = thai(text)
         if not rx:
             self.plain |= set(text)
             return text
+        return self.glyphs(text)
+
+    def glyphs(self, text):
+        rx = SHAPED[self.code]
         out = ''
-        for piece in re.split(r'(%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%]| )', text):
-            if not re.search(rx, piece):
+        for piece in re.split(r'(%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%]| |\u200b)', text):
+            if not re.search(rx.replace('\u200c', ''), piece):
                 self.plain |= set(piece)
                 out += piece
                 continue
@@ -125,8 +146,8 @@ def tables(made, path):
         s.append('static const Letter k_%s[] = {' % code)
         for i in range(0, len(rows), 4):
             s.append('    ' + ', '.join(rows[i:i + 4]) + ',')
-        s += ['};', 'static const Set kSet_%s = {"letters/%s.png", %d, %d, k_%s, sizeof k_%s / sizeof *k_%s, %.4ff, %.2ff, %s};'
-              % (code, code, w, h, code, code, code, SCALE[code] / 12 / EM, BASE[code] / 12, 'true' if code == 'ar' else 'false')]
+        s += ['};', 'static const Set kSet_%s = {"letters/%s.png", %d, %d, k_%s, sizeof k_%s / sizeof *k_%s, %.4ff, %.2ff, %s, %s};'
+              % (code, code, w, h, code, code, code, SCALE[code] / 12 / EM, BASE[code] / 12, str(code in ('ar', 'fa')).lower(), str(code in LATIN).lower())]
         print('%s: %d letters, %d x %d' % (code, len(rows), w, h))
     s.append('} // namespace letters')
     open(path, 'w', encoding='utf-8').write('\n'.join(s) + '\n')

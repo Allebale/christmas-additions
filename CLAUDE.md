@@ -397,3 +397,8 @@ The game's ground check (checkGroundList) takes, in each 1024 cell, the first fl
 the point with its height at most y + 78, not the highest one. A long sloping triangle (belt 4's) lost to the floor under it
 and Mario fell through. Solid sloping floors are cut into slabs 40 high (/tmp/sw/tess.py); /tmp/sw/gsim.py checks a level
 the way the game does.
+
+## Languages, 1.22.0 (Dec 30)
+
+el, fa, tr, cs, vi, th (letters of their own; tr, cs and vi lines drawn whole in Nunito, Set.latin), id and is (the game's letters).
+New ones go last in lang.h's enum: the setting "language" keeps their number. lang::ownLetters() in place of `>= UK`. Thai words by pythainlp, U+200B between.

@@ -19,7 +19,7 @@ static void f_canvas(float* w, float* h) { *w = 853, *h = 480; }
 static float f_text(float x, float y, float s, SmsColor c, int f, const char* t)
 {
 	for (const char* q = t; *q; q++)
-		assert((unsigned char)*q < 0xE0 || lang::now() < lang::UK); // the game's font has none of these
+		assert((unsigned char)*q < 0xE0 || !lang::ownLetters(lang::now())); // the game's font has none of these
 	texts++;
 	if (shot) fprintf(shot, "T %f %f %f %u %d %s\n", x, y, s, (unsigned)c, f, t);
 	return 0;
@@ -52,10 +52,10 @@ int main()
 	d->canvas = f_canvas, d->text = f_text, d->rect = f_rect, d->image_region = f_region, d->image_load = f_load;
 	api.core = c, api.game = g, api.draw = d, api.config = cf;
 	for (int fail = 0; fail < 3; fail++) // 0 the mod draws its letters, 1 its picture missing, 2 the game's balloons show them
-		for (const char* one : {"en", "sv", "fi", "uk", "ru", "ko", "hi", "ar", "ja", "zh"}) {
+		for (const char* one : {"en", "sv", "fi", "uk", "ru", "ko", "hi", "ar", "ja", "zh", "el", "fa", "tr", "cs", "vi", "th", "id", "is"}) {
 			code = std::string(one) + "-eclipse", noPicture = fail == 1, packOn = fail == 2;
 			ChristmasAdditions* mod = new ChristmasAdditions(nullptr, &api);
-			const bool own = strstr("uk ru ko hi ar ja zh", one) && fail != 1;
+			const bool own = strstr("uk ru ko hi ar ja zh el fa tr cs vi th", one) && fail != 1;
 			balloons = fail == 2 && own ? fopen(("/tmp/cb-" + std::string(one) + ".txt").c_str(), "w") : 0;
 			auto start = [&]() { mod->pickLanguage(); if (letterSet()) mod->lettersFor(letterSet()); };
 			// every line the mod has, as FLUDD's and as an NPC's
